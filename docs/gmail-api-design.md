@@ -32,14 +32,16 @@ signs in with its own OAuth client (`GmailApi.OAuthTokenSource`,
   * A random `state`.
   * A one-shot loopback redirect server on `http://127.0.0.1:<random
     port>/`.
-  * The system browser (`AppInfo.launch_default_for_uri`).
+  * The system browser (`AppInfo.launch_default_for_uri`), or the
+    command in `GEARY_OAUTH_BROWSER` (shell syntax, with the URL
+    appended) when that is set.
   * Scopes `https://mail.google.com/ openid email`, with
     `access_type=offline` and `prompt=consent`.
   * `login_hint` set to the account's address.
 
   The `email` claim of the returned ID token must match the Geary
   account, otherwise the sign-in is rejected. If the user does not
-  finish within 5 minutes, the sign-in fails as an authentication
+  finish within 15 minutes, the sign-in fails as an authentication
   failure.
 * **Refresh tokens** are stored in the session keyring via libsecret.
   The schema is `org.gnome.Geary.GmailApi.RefreshToken`, keyed by the

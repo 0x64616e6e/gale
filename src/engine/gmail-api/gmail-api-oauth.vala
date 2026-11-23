@@ -396,7 +396,7 @@ internal class Geary.GmailApi.OAuthTokenSource :
     public OAuthClient client { get; private set; }
 
     /** How long to wait for the user to complete signing in. */
-    public uint sign_in_timeout_sec { get; set; default = 300; }
+    public uint sign_in_timeout_sec { get; set; default = 900; }
 
     /** The number of interactive sign-ins started. */
     public uint sign_in_count { get; private set; default = 0; }
@@ -430,9 +430,29 @@ internal class Geary.GmailApi.OAuthTokenSource :
         this.session = new Soup.Session();
         this.session.timeout = TIMEOUT_SEC;
         this.session.user_agent = "Geary/" + Config.VERSION;
-        this.launcher = (uri) => {
+        this.launcher = launch_browser;
+    }
+
+    /**
+     * Opens the sign-in page in the user's browser.
+     *
+     * If the `GEARY_OAUTH_BROWSER` environment variable is set, it is
+     * parsed as a shell-style command line and run with the URL as
+     * its final argument (for example to use a specific browser
+     * profile). Otherwise the default browser is used.
+     */
+    public static void launch_browser(string uri) throws GLib.Error {
+        string? command = GLib.Environment.get_variable("GEARY_OAUTH_BROWSER");
+        if (!String.is_empty_or_whitespace(command)) {
+            string[] argv;
+            GLib.Shell.parse_argv(command, out argv);
+            argv += uri;
+            GLib.Process.spawn_async(
+                null, argv, null, GLib.SpawnFlags.SEARCH_PATH, null, null
+            );
+        } else {
             GLib.AppInfo.launch_default_for_uri(uri, null);
-        };
+        }
     }
 
     /** Sets the function used to open the sign-in page. */
