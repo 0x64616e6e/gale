@@ -243,6 +243,7 @@ class Geary.GmailApi.OAuthTest : TestCase {
         base("Geary.GmailApi.OAuthTest");
         add_test("pkce_challenge", pkce_challenge_test);
         add_test("random_string", random_string);
+        add_test("browser_command", browser_command);
         add_test("id_token_email", id_token_email_test);
         add_test("client_from_json", client_from_json);
         add_test("client_from_json_invalid", client_from_json_invalid);
@@ -285,6 +286,36 @@ class Geary.GmailApi.OAuthTest : TestCase {
             pkce_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
         );
+    }
+
+    public void browser_command() throws GLib.Error {
+        string dir = GLib.DirUtils.make_tmp("geary-oauth-browser-XXXXXX");
+        string out_path = GLib.Path.build_filename(dir, "out");
+        GLib.Environment.set_variable(
+            "GEARY_OAUTH_BROWSER",
+            "sh -c 'printf \"%s %s\" \"$GEARY_OAUTH_LOGIN_HINT\" \"$1\" > " +
+            out_path + "' sh",
+            true
+        );
+        try {
+            OAuthTokenSource.launch_browser(
+                "https://example.com/auth?a=1&b=2", "someone@example.com"
+            );
+        } finally {
+            GLib.Environment.unset_variable("GEARY_OAUTH_BROWSER");
+        }
+        string contents = "";
+        for (int i = 0; i < 100 && contents == ""; i++) {
+            GLib.Thread.usleep(20000);
+            try {
+                GLib.FileUtils.get_contents(out_path, out contents);
+            } catch (GLib.Error err) {
+                // Not written yet
+            }
+        }
+        assert_equal(contents, "someone@example.com https://example.com/auth?a=1&b=2");
+        GLib.FileUtils.remove(out_path);
+        GLib.DirUtils.remove(dir);
     }
 
     public void random_string() throws GLib.Error {

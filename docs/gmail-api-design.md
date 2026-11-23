@@ -34,7 +34,9 @@ signs in with its own OAuth client (`GmailApi.OAuthTokenSource`,
     port>/`.
   * The system browser (`AppInfo.launch_default_for_uri`), or the
     command in `GEARY_OAUTH_BROWSER` (shell syntax, with the URL
-    appended) when that is set.
+    appended) when that is set. The command gets the account's address
+    in `GEARY_OAUTH_LOGIN_HINT`, so it can pick the browser profile
+    signed in to that account (the dev launcher does this for Chrome).
   * Scopes `https://mail.google.com/ openid email`, with
     `access_type=offline` and `prompt=consent`.
   * `login_hint` set to the account's address.
