@@ -202,6 +202,12 @@ the sync fails. Server errors are retried 5 times with a short
 back-off. `GEARY_GMAIL_API_TRACE=1` logs each request's method, URL
 and status, never headers or bodies.
 
+Folder unread counts come from Gmail (`labels.get` `messagesUnread`
+for each label folder, after each sync that changed something and at
+least every 10 minutes), with local read/unread changes applied on top
+immediately. Only part of a label may be stored locally, so local counts
+would understate unread mail.
+
 Writes to the local store are serialised with one lock, held only
 while the local store is changed (never across message downloads), so
 user actions stay responsive during a large first sync.
@@ -243,4 +249,8 @@ messages are downloaded, as the IMAP backend does.
 * Send-as aliases from `users.settings.sendAs` (Geary's own sender
   aliases still work if Gmail accepts them).
 * Account-editor UI toggle for the backend (config key / env var only).
+  Server Settings shows "Mail access: Gmail API" instead of the unused
+  IMAP/SMTP rows. A failed Google sign-in is not retried automatically.
+  A "Google sign-in needed" info bar with a Sign In button asks the
+  user instead.
 * An in-app UI for choosing the OAuth client (the file is placed by hand).
