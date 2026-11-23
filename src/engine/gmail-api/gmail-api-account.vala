@@ -50,6 +50,24 @@ internal class Geary.GmailApi.Account : Geary.Account {
                    ImapDB.Account local,
                    Endpoint remote) {
         RestClient client = new RestClient(config);
+        OAuthClient? oauth = null;
+        try {
+            oauth = OAuthClient.load_default();
+        } catch (GLib.Error err) {
+            GLib.warning(
+                "Ignoring invalid %s: %s", OAUTH_CLIENT_FILE, err.message
+            );
+        }
+        if (oauth != null) {
+            // GOA's own OAuth client cannot access the Gmail API, so
+            // use Geary's when one is configured
+            client.token_source = new OAuthTokenSource(
+                oauth,
+                new SecretTokenStore(oauth.client_id),
+                config.id,
+                config.primary_mailbox.address
+            );
+        }
         ClientService api = new ClientService(
             config, config.incoming, remote, client
         );
@@ -60,6 +78,10 @@ internal class Geary.GmailApi.Account : Geary.Account {
 
         this.client = client;
         this.client.set_logging_parent(this);
+        var oauth_source = client.token_source as OAuthTokenSource;
+        if (oauth_source != null) {
+            oauth_source.set_logging_parent(this);
+        }
         this.api = api;
         this.api.set_logging_parent(this);
         this.api.ready.connect(on_api_ready);

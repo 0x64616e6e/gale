@@ -8,9 +8,9 @@
 /**
  * A minimal client for the Gmail REST API.
  *
- * Access tokens are obtained from the account's credentials mediator
- * (GNOME Online Accounts for Google accounts), cached, and refreshed
- * when the server rejects them. Tokens are never logged.
+ * Access tokens are obtained from a {@link TokenSource} (by default
+ * the account's credentials mediator), cached, and refreshed when the
+ * server rejects them. Tokens are never logged.
  */
 internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
 
@@ -34,6 +34,9 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
     /** The account this client is accessing. */
     public AccountInformation account { get; private set; }
 
+    /** Provides access tokens for API requests. */
+    public TokenSource token_source { get; set; }
+
     /** {@inheritDoc} */
     public override string logging_domain {
         get { return LOGGING_DOMAIN; }
@@ -48,6 +51,7 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
 
     private Soup.Session session;
     private string? token = null;
+    private bool force_token_refresh = false;
     private int in_flight = 0;
     private Gee.Queue<SourceFuncWrapper> waiting =
         new Gee.LinkedList<SourceFuncWrapper>();
@@ -65,6 +69,7 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
         this.session = new Soup.Session();
         this.session.timeout = TIMEOUT_SEC;
         this.session.user_agent = "Geary/" + Config.VERSION;
+        this.token_source = new MediatorTokenSource(account);
     }
 
     /** Discards any cached access token. */
@@ -138,7 +143,11 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
             int attempt = 0;
             while (true) {
                 if (this.token == null) {
-                    yield load_token(cancellable);
+                    bool force = this.force_token_refresh;
+                    this.force_token_refresh = false;
+                    this.token = yield this.token_source.get_access_token(
+                        force, cancellable
+                    );
                 }
                 var msg = new Soup.Message(method, full_url);
                 msg.request_headers.replace(
@@ -162,6 +171,7 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
                 if (status == 401 && !token_refreshed) {
                     debug("%s %s: token rejected, refreshing", method, url);
                     this.token = null;
+                    this.force_token_refresh = true;
                     token_refreshed = true;
                     continue;
                 }
@@ -217,30 +227,6 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
         } finally {
             release();
         }
-    }
-
-    private async void load_token(GLib.Cancellable? cancellable)
-        throws GLib.Error {
-        bool loaded = false;
-        try {
-            loaded = yield this.account.load_incoming_credentials(cancellable);
-        } catch (GLib.IOError.CANCELLED err) {
-            throw err;
-        } catch (GLib.Error err) {
-            throw new ApiError.AUTHENTICATION_FAILED(
-                "Unable to obtain access token: %s", err.message
-            );
-        }
-        Credentials? creds = this.account.incoming.credentials;
-        if (!loaded || creds == null || creds.token == null) {
-            throw new ApiError.AUTHENTICATION_FAILED("No access token available");
-        }
-        if (creds.supported_method != OAUTH2) {
-            throw new ApiError.AUTHENTICATION_FAILED(
-                "The Gmail API requires OAuth2 credentials"
-            );
-        }
-        this.token = creds.token;
     }
 
     private async void acquire(GLib.Cancellable? cancellable)

@@ -829,6 +829,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         );
         this.account = new GmailApi.Account(this.config, local, endpoint);
         this.account.client.base_url = this.server.base_url;
+        this.account.client.token_source = new MediatorTokenSource(this.config);
         this.account.open_async.begin(null, this.async_completion);
         this.account.open_async.end(async_result());
         if (start) {

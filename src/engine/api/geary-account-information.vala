@@ -156,13 +156,21 @@ public class Geary.AccountInformation : BaseObject {
      */
     public bool use_gmail_api { get; set; default = false; }
 
-    /** Determines if the Gmail REST API backend should be used. */
+    /**
+     * Determines if the Gmail REST API backend should be used.
+     *
+     * This is the case for Gmail accounts if {@link use_gmail_api} is
+     * set, `GEARY_GMAIL_API=1` is in the environment, or a Google
+     * OAuth client for the API has been configured (see {@link
+     * GmailApi.OAuthClient.default_file}).
+     */
     public bool should_use_gmail_api {
         get {
             return (
                 this.service_provider == ServiceProvider.GMAIL &&
                 (this.use_gmail_api ||
-                 GLib.Environment.get_variable("GEARY_GMAIL_API") == "1")
+                 GLib.Environment.get_variable("GEARY_GMAIL_API") == "1" ||
+                 GmailApi.OAuthClient.default_file().query_exists())
             );
         }
     }

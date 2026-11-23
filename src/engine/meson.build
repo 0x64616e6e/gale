@@ -203,6 +203,7 @@ engine_vala_sources = files(
   'gmail-api/gmail-api-folder-properties.vala',
   'gmail-api/gmail-api-labels.vala',
   'gmail-api/gmail-api-message.vala',
+  'gmail-api/gmail-api-oauth.vala',
   'gmail-api/gmail-api-rest-client.vala',
   'gmail-api/gmail-api-send-service.vala',
   'gmail-api/gmail-api-store.vala',
@@ -339,6 +340,7 @@ engine_dependencies = [
   json_glib,
   libmath,
   libsoup,
+  libsecret,
   libstemmer,
   libxml,
   posix,
@@ -415,7 +417,7 @@ engine_dep = declare_dependency(
   link_with: [
     engine_lib,
   ],
-  dependencies: [ json_glib, libsoup ],
+  dependencies: [ json_glib, libsecret, libsoup ],
   include_directories: include_directories('.')
 )
 

@@ -9,31 +9,56 @@ for a domain, which leaves Geary unable to use the account at all,
 although the same account still works with the Gmail REST API (what
 Mimestream, the Gmail mobile apps, etc. use).
 
-## Auth: reuse GNOME Online Accounts
+## Auth: Geary's own Google OAuth client
 
-Geary already signs Google accounts in via GOA and gets an OAuth2 access
-token (`GoaMediator.load_token()` → `Goa.OAuth2Based.call_get_access_token`).
-GOA's Google provider requests the `https://mail.google.com/` scope when
-"Mail" is enabled for the account, and that scope is the full-access
-scope for the Gmail REST API too. So the backend reuses the token GOA
-already hands to the IMAP service — no Geary-owned OAuth client ID.
+GOA's Google token cannot be used: Google rejects it for the Gmail
+REST API with HTTP 403 "Gmail API has not been used in project
+44438659992 before or it is disabled". That is GNOME's own Cloud
+project, and only GNOME could enable the API there. So the backend
+signs in with its own OAuth client (`GmailApi.OAuthTokenSource`,
+`src/engine/gmail-api/gmail-api-oauth.vala`):
 
-Caveats:
+* **Client config** is read at runtime from
+  `$XDG_CONFIG_HOME/geary/google-oauth-client.json`. This is the JSON
+  the Google Cloud console downloads for a "Desktop app" OAuth client
+  (`{"installed": {client_id, client_secret, auth_uri, token_uri, …}}`).
+  No client ID or secret is compiled in or committed. With the dev
+  launcher the file goes in
+  `~/.local/opt/geary-gmail/profile/config/geary/`. The Cloud project
+  needs the Gmail API enabled. An Internal consent screen is enough for
+  a Workspace domain.
+* **Sign-in** uses the installed-app flow:
+  * PKCE (S256).
+  * A random `state`.
+  * A one-shot loopback redirect server on `http://127.0.0.1:<random
+    port>/`.
+  * The system browser (`AppInfo.launch_default_for_uri`).
+  * Scopes `https://mail.google.com/ openid email`, with
+    `access_type=offline` and `prompt=consent`.
+  * `login_hint` set to the account's address.
 
-* The GOA account must have **Mail** switched on (that is what grants
-  the scope), even though IMAP itself will not be used.
-* A Workspace admin may block third-party OAuth apps (GOA's client ID)
-  entirely; that would also block this approach, and the only fix is
-  admin allow-listing or a Geary-owned client ID (out of scope).
-* Verifying from a shell:
-  `gdbus call --session --dest org.gnome.OnlineAccounts --object-path /org/gnome/OnlineAccounts/Accounts/<id> --method org.gnome.OnlineAccounts.OAuth2Based.GetAccessToken`
-  then `curl -H "Authorization: Bearer …" https://gmail.googleapis.com/gmail/v1/users/me/profile`.
-  (Do not paste the token anywhere.)
+  The `email` claim of the returned ID token must match the Geary
+  account, otherwise the sign-in is rejected. If the user does not
+  finish within 5 minutes, the sign-in fails as an authentication
+  failure.
+* **Refresh tokens** are stored in the session keyring via libsecret.
+  The schema is `org.gnome.Geary.GmailApi.RefreshToken`, keyed by the
+  Geary account id and the client id.
+* **Access tokens** are cached in memory until 60 s before they
+  expire, then refreshed with `grant_type=refresh_token`. If a refresh
+  returns `invalid_grant` (revoked or expired), the stored token is
+  deleted and the browser sign-in runs again. Only one token request
+  runs at a time.
+* **HTTP 401** from the API forces a refresh and a single retry. A
+  second 401, or a failed sign-in, is reported through the normal
+  `ClientService` authentication-failed path. The infobar's retry then
+  restarts the service, which signs in again.
+* Tokens and the client secret are never logged.
 
-On HTTP 401 the client re-requests a token from the mediator (GOA
-refreshes it) and retries once; a second 401 is reported as an
-authentication failure through the normal `ClientService` path, so the
-usual "re-authenticate" UI appears.
+Without the client file, the backend falls back to asking the account's
+credentials mediator (GOA) for a token
+(`GmailApi.MediatorTokenSource`). That only works for setups where the
+GOA client has Gmail API access.
 
 ## Where it plugs in
 
@@ -81,8 +106,9 @@ no client changes beyond account selection.
 
 * the account config has `use_gmail_api=true` in `[Account]`
   (`AccountInformation.use_gmail_api`), or
-* the environment variable `GEARY_GMAIL_API=1` is set (the launcher does
-  this).
+* the environment variable `GEARY_GMAIL_API=1` is set (the dev
+  launcher `geary-gmail-dev` does this), or
+* the Google OAuth client file above exists.
 
 Everything else — including Gmail accounts without the flag — still
 uses `ImapEngine.GmailAccount`, so IMAP users are unaffected. The API
@@ -187,6 +213,13 @@ messages are downloaded, as the IMAP backend does.
   incremental sync, history expiry, paging, nested labels,
   read/star/archive/undo, trash/delete/empty, failure rollback, token
   refresh, drafts, sending (incl. Bcc) and offline restart.
+  `gmail-api-oauth-test.vala` covers the OAuth flow against a fake
+  token endpoint and a fake browser:
+  * the RFC 7636 PKCE vector and client-file parsing;
+  * sign-in, caching, expiry and refresh;
+  * revoked refresh token → re-sign-in;
+  * wrong account, access denied, forged `state` and timeout;
+  * a 401 from the API forcing a refresh.
 
 ## Out of scope for v1
 
@@ -200,4 +233,4 @@ messages are downloaded, as the IMAP backend does.
 * Send-as aliases from `users.settings.sendAs` (Geary's own sender
   aliases still work if Gmail accepts them).
 * Account-editor UI toggle for the backend (config key / env var only).
-* A Geary-owned OAuth client for setups where GOA is blocked.
+* An in-app UI for choosing the OAuth client (the file is placed by hand).
