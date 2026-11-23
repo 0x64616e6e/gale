@@ -396,12 +396,15 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     }
 
     /**
-     * Takes the account's sender name from Gmail's send-as settings.
+     * Takes the account's sender name from Gmail.
      *
-     * The display name of the primary send-as address is used, but
-     * only when the account has no name yet, so a name the user
-     * set is never replaced. This is done once per account; after
-     * that the name is left to the user. Failures are not fatal.
+     * The display name of the primary send-as address is used. That
+     * is often empty, in which case Gmail sends with the Google
+     * account's name, which needs another scope to read, so the name
+     * on the account's most recent sent mail is used instead. This
+     * happens only when the account has no name yet, so a name the
+     * user set is never replaced, and once per account; after that
+     * the name is left to the user. Failures are not fatal.
      */
     private async void update_sender_name(GLib.Cancellable? cancellable)
         throws GLib.Error {
@@ -427,7 +430,19 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         }
 
         Geary.AccountInformation info = this.account.information;
-        string? name = find_primary_send_as_name(node, info.primary_mailbox.address);
+        string address = info.primary_mailbox.address;
+        string? name = find_primary_send_as_name(node, address);
+        if (name == null) {
+            try {
+                name = yield find_sent_mail_name(address, cancellable);
+            } catch (GLib.IOError.CANCELLED err) {
+                throw err;
+            } catch (GLib.Error err) {
+                debug("Unable to check sent mail for a sender name: %s",
+                      err.message);
+                return;
+            }
+        }
         if (name != null &&
             Geary.String.is_empty_or_whitespace(info.primary_mailbox.name)) {
             debug("Using the Gmail send-as display name as the sender name");
@@ -439,6 +454,93 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         }
         yield this.store.set_state(Store.SENDER_NAME_CHECKED, "1", cancellable);
         this.sender_name_checked = true;
+    }
+
+    /**
+     * Returns the sender name on the account's most recent sent mail.
+     *
+     * Looks at the From header of up to ten of the newest messages
+     * labelled SENT, returning the first non-empty display name used
+     * with the given address.
+     */
+    private async string? find_sent_mail_name(string address,
+                                               GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        Json.Node? list = yield this.client.call(
+            "GET", "messages",
+            { "labelIds", Label.SENT, "maxResults", "10" },
+            null, cancellable
+        );
+        if (list == null ||
+            list.get_node_type() != Json.NodeType.OBJECT ||
+            !list.get_object().has_member("messages")) {
+            return null;
+        }
+        var ids = new Gee.ArrayList<string>();
+        list.get_object().get_array_member("messages").foreach_element(
+            (array, i, element) => {
+                if (element.get_node_type() == Json.NodeType.OBJECT &&
+                    element.get_object().has_member("id")) {
+                    ids.add(element.get_object().get_string_member("id"));
+                }
+            }
+        );
+        foreach (string id in ids) {
+            Json.Node? message = yield this.client.call(
+                "GET", "messages/" + GLib.Uri.escape_string(id),
+                { "format", "metadata", "metadataHeaders", "From" },
+                null, cancellable
+            );
+            string? name = find_from_name(message, address);
+            if (name != null) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the From display name of a metadata-format message.
+     *
+     * Returns null unless the From address is the given address and
+     * has a non-empty display name.
+     */
+    internal static string? find_from_name(Json.Node? message,
+                                           string address) {
+        if (message == null ||
+            message.get_node_type() != Json.NodeType.OBJECT ||
+            !message.get_object().has_member("payload")) {
+            return null;
+        }
+        Json.Object payload = message.get_object().get_object_member("payload");
+        if (payload == null || !payload.has_member("headers")) {
+            return null;
+        }
+        string? from = null;
+        payload.get_array_member("headers").foreach_element((array, i, element) => {
+            if (element.get_node_type() == Json.NodeType.OBJECT) {
+                Json.Object header = element.get_object();
+                if (header.has_member("name") && header.has_member("value") &&
+                    Geary.String.stri_equal(header.get_string_member("name"), "From")) {
+                    from = header.get_string_member("value");
+                }
+            }
+        });
+        if (from == null) {
+            return null;
+        }
+        try {
+            var mailboxes = new RFC822.MailboxAddresses.from_rfc822_string(from);
+            foreach (var mailbox in mailboxes) {
+                if (mailbox.equal_normalized(address) &&
+                    !Geary.String.is_empty_or_whitespace(mailbox.name)) {
+                    return mailbox.name.strip();
+                }
+            }
+        } catch (GLib.Error err) {
+            GLib.debug("Unable to parse a sent message's From header: %s", err.message);
+        }
+        return null;
     }
 
     /**

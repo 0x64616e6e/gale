@@ -438,6 +438,24 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
             builder.set_member_name("raw");
             builder.add_string_value(base64url_encode(message.raw.data));
         }
+        if (format == "metadata") {
+            builder.set_member_name("payload");
+            builder.begin_object();
+            builder.set_member_name("headers");
+            builder.begin_array();
+            foreach (string line in message.raw.split("\r\n")) {
+                if (line.has_prefix("From: ")) {
+                    builder.begin_object();
+                    builder.set_member_name("name");
+                    builder.add_string_value("From");
+                    builder.set_member_name("value");
+                    builder.add_string_value(line.substring("From: ".length));
+                    builder.end_object();
+                }
+            }
+            builder.end_array();
+            builder.end_object();
+        }
         builder.end_object();
         return Json.to_string(builder.get_root(), false);
     }
@@ -480,6 +498,8 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("incremental_sync", incremental_sync);
         add_test("server_unread_counts", server_unread_counts);
         add_test("sender_name_from_send_as", sender_name_from_send_as);
+        add_test("sender_name_from_sent_mail", sender_name_from_sent_mail);
+        add_test("sender_name_none", sender_name_none);
         add_test("sender_name_kept", sender_name_kept);
         add_test("send_as_name_selection", send_as_name_selection);
         add_test("history_expired", history_expired);
@@ -774,6 +794,34 @@ class Geary.GmailApi.AccountTest : TestCase {
         sync();
         assert_true(this.config.primary_mailbox.name == null);
         assert_equal<int?>(this.server.send_as_requests, 1);
+    }
+
+    public void sender_name_from_sent_mail() throws GLib.Error {
+        // Gmail leaves the send-as name empty when it uses the Google
+        // account's name, so the name on sent mail is used
+        this.server.send_as_name = "";
+        var older = this.server.add("s1", 1700000400, { "SENT" }, false);
+        older.raw = older.raw.replace(
+            "From: Alice <alice@example.com>", "From: Sent Name <Test@Example.com>"
+        );
+        // Newest sent mail, but from an alias: skipped
+        var alias = this.server.add("s2", 1700000500, { "SENT" }, false);
+        alias.raw = alias.raw.replace(
+            "From: Alice <alice@example.com>", "From: Alias Name <alias@example.com>"
+        );
+        sync();
+        assert_equal(this.config.primary_mailbox.name, "Sent Name");
+        assert_equal(this.config.primary_mailbox.address, "test@example.com");
+    }
+
+    public void sender_name_none() throws GLib.Error {
+        // No name anywhere: the account is left without one
+        this.server.send_as_name = "";
+        int changed = 0;
+        this.config.changed.connect(() => { changed++; });
+        sync();
+        assert_true(this.config.primary_mailbox.name == null);
+        assert_equal<int?>(changed, 0);
     }
 
     public void sender_name_kept() throws GLib.Error {

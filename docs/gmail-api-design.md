@@ -213,8 +213,12 @@ would understate unread mail.
 The sender name is taken once from Gmail's send-as settings
 (`settings/sendAs`: the primary address's `displayName`, else the
 default's), after the first successful sync, and only when the
-account has no name. A name the user set, or later clears, is left
-alone (`sender_name_checked` in `GmailApiStateTable`). The client
+account has no name. Gmail often leaves that name empty and sends
+with the Google account's name, which needs the `profile` scope to
+read; then the From name on the newest of the account's sent mail
+(up to 10 `SENT` messages, `format=metadata`) from its own address is
+used. A name the user set, or later clears, is left alone
+(`sender_name_done` in `GmailApiStateTable`). The client
 shows the junk folder as "Spam", as Gmail does.
 
 Writes to the local store are serialised with one lock, held only
