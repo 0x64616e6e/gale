@@ -53,6 +53,8 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
     public Gee.Map<string,int> extra_unread = new Gee.HashMap<string,int>();
     /** Display name of the primary send-as address. */
     public string send_as_name = "Test Person";
+    /** Requests for history. */
+    public int history_requests = 0;
     /** Requests for the send-as settings. */
     public int send_as_requests = 0;
 
@@ -109,7 +111,11 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
         foreach (string label in remove) {
             msg.labels.remove(label);
         }
-        record_change(add.length > 0 ? "labelsAdded" : "labelsRemoved", msg, null);
+        record_change(
+            add.length > 0 ? "labelsAdded" : "labelsRemoved",
+            msg,
+            add.length > 0 ? add : remove
+        );
     }
 
     public void remove_message(string id) {
@@ -143,7 +149,22 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
         builder.begin_object();
         builder.set_member_name("id");
         builder.add_string_value(msg.id);
+        // Like Gmail, the message's current labels
+        builder.set_member_name("labelIds");
+        builder.begin_array();
+        foreach (string label in msg.labels) {
+            builder.add_string_value(label);
+        }
+        builder.end_array();
         builder.end_object();
+        if (labels != null) {
+            builder.set_member_name("labelIds");
+            builder.begin_array();
+            foreach (string label in labels) {
+                builder.add_string_value(label);
+            }
+            builder.end_array();
+        }
         builder.end_object();
         builder.end_array();
         builder.end_object();
@@ -219,7 +240,12 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
                 {"id": "TRASH", "name": "TRASH", "type": "system"},
                 {"id": "STARRED", "name": "STARRED", "type": "system"},
                 {"id": "UNREAD", "name": "UNREAD", "type": "system"},
+                {"id": "IMPORTANT", "name": "IMPORTANT", "type": "system"},
+                {"id": "CATEGORY_PERSONAL", "name": "CATEGORY_PERSONAL", "type": "system"},
                 {"id": "CATEGORY_SOCIAL", "name": "CATEGORY_SOCIAL", "type": "system"},
+                {"id": "CATEGORY_PROMOTIONS", "name": "CATEGORY_PROMOTIONS", "type": "system"},
+                {"id": "CATEGORY_UPDATES", "name": "CATEGORY_UPDATES", "type": "system"},
+                {"id": "CATEGORY_FORUMS", "name": "CATEGORY_FORUMS", "type": "system"},
                 {"id": "Label_1", "name": "Work/Clients", "type": "user"}
             ]}""";
         }
@@ -305,6 +331,7 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
             return null;
         }
         if (method == "GET" && rest == "history") {
+            this.history_requests++;
             int64 start = int64.parse(query.get("startHistoryId"));
             if (start < this.min_history_id) {
                 respond(msg, 404, """{"error": {"message": "history expired"}}""");
@@ -502,6 +529,10 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("sender_name_none", sender_name_none);
         add_test("sender_name_kept", sender_name_kept);
         add_test("send_as_name_selection", send_as_name_selection);
+        add_test("poll_intervals", poll_intervals);
+        add_test("active_syncs_at_once", active_syncs_at_once);
+        add_test("quiet_poll", quiet_poll);
+        add_test("counts_for_changed_labels", counts_for_changed_labels);
         add_test("history_expired", history_expired);
         add_test("remote_failure_reverts", remote_failure_reverts);
         add_test("token_refresh", token_refresh);
@@ -772,6 +803,12 @@ class Geary.GmailApi.AccountTest : TestCase {
         }
         assert_equal<int?>(get_folder("Starred").properties.email_total, 2);
         close_folder(inbox);
+
+        // Categories are not folders; Important is
+        foreach (var folder in this.account.list_folders()) {
+            assert_false("CATEGORY" in folder.path.to_string());
+        }
+        assert_true(get_folder("Important") != null);
     }
 
     public void sender_name_from_send_as() throws GLib.Error {
@@ -896,6 +933,73 @@ class Geary.GmailApi.AccountTest : TestCase {
         ((FolderSupport.Mark) inbox).mark_email_async.end(async_result());
         assert_equal<int?>(inbox.properties.email_unread, 10);
         close_folder(inbox);
+    }
+
+    public void poll_intervals() throws GLib.Error {
+        var synchronizer = this.account.synchronizer;
+        assert_equal<uint?>(synchronizer.poll_interval, Synchronizer.POLL_INTERVAL_SEC);
+        this.account.set_user_active(true);
+        assert_equal<uint?>(
+            synchronizer.poll_interval, Synchronizer.ACTIVE_POLL_INTERVAL_SEC
+        );
+        // Failures back off, up to a maximum
+        synchronizer.consecutive_failures = 2;
+        assert_equal<uint?>(
+            synchronizer.poll_interval, Synchronizer.ACTIVE_POLL_INTERVAL_SEC * 4
+        );
+        synchronizer.consecutive_failures = 20;
+        assert_equal<uint?>(
+            synchronizer.poll_interval, Synchronizer.MAX_POLL_INTERVAL_SEC
+        );
+        synchronizer.consecutive_failures = 0;
+        this.account.set_user_active(false);
+        assert_equal<uint?>(synchronizer.poll_interval, Synchronizer.POLL_INTERVAL_SEC);
+    }
+
+    public void active_syncs_at_once() throws GLib.Error {
+        sync();
+        var inbox = get_folder("INBOX");
+        assert_equal<int?>(inbox.properties.email_total, 2);
+        this.account.synchronizer.min_active_sync_gap = 0;
+
+        // Becoming active picks up new mail without waiting for a poll
+        this.server.add("m5", 1700000500, { "INBOX", "UNREAD" });
+        this.account.set_user_active(true);
+        wait_for(() => inbox.properties.email_total == 3);
+        assert_equal<int?>(inbox.properties.email_total, 3);
+
+        // Already active: no extra sync
+        int history = this.server.history_requests;
+        this.account.set_user_active(true);
+        wait_for(() => false);
+        assert_equal<int?>(this.server.history_requests, history);
+    }
+
+    public void quiet_poll() throws GLib.Error {
+        sync();
+        int progress = 0;
+        this.account.background_progress.start.connect(() => { progress++; });
+        int requests = this.server.requests;
+        sync();
+        // Just the history request: no counts, no progress shown
+        assert_equal<int?>(this.server.requests - requests, 1);
+        assert_equal<int?>(progress, 0);
+
+        this.server.add("m5", 1700000500, { "INBOX" });
+        sync();
+        assert_equal<int?>(progress, 1);
+    }
+
+    public void counts_for_changed_labels() throws GLib.Error {
+        sync();
+        int before = this.server.label_requests;
+        // m2 is in INBOX, STARRED and Label_1
+        this.server.modify("m2", { "UNREAD" }, {});
+        sync();
+        // Counts are fetched only for the labels of the changed
+        // message, not for every folder
+        assert_equal<int?>(this.server.label_requests - before, 3);
+        assert_equal<int?>(get_folder("INBOX").properties.email_unread, 2);
     }
 
     public void history_expired() throws GLib.Error {

@@ -60,13 +60,30 @@ internal class Geary.GmailApi.Label : BaseObject {
         );
     }
 
+    /** Prefix of Gmail's inbox category labels. */
+    public const string CATEGORY_PREFIX = "CATEGORY_";
+
+    /**
+     * Determines if this is one of Gmail's inbox categories.
+     *
+     * Categories (Personal, Social, Promotions, Updates, Forums) tab
+     * Gmail's inbox; they are not folders, so they are not listed.
+     */
+    public bool is_category {
+        get { return this.is_system && this.id.has_prefix(CATEGORY_PREFIX); }
+    }
+
     /**
      * Determines if this label is presented as a folder.
      *
      * Category, chat and other internal system labels are not
      * presented, and nor are user labels the user has hidden.
+     * Important is presented.
      */
     public bool is_materialised() {
+        if (this.is_category) {
+            return false;
+        }
         if (this.is_system) {
             return Labels.system_folder_name(this.id) != null;
         }

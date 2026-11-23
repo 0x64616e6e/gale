@@ -167,6 +167,26 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     /** Interval between incremental syncs while online. */
     public const uint POLL_INTERVAL_SEC = 60;
 
+    /**
+     * Interval between incremental syncs while the user is active.
+     *
+     * A poll that finds nothing costs one `users.history.list`
+     * request (2 quota units) and no local writes.
+     */
+    public const uint ACTIVE_POLL_INTERVAL_SEC = 10;
+
+    /** Longest interval between polls after repeated failures. */
+    public const uint MAX_POLL_INTERVAL_SEC = 5 * 60;
+
+    /** Minimum time between syncs started by the user becoming active. */
+    private const int64 MIN_ACTIVE_SYNC_GAP_SEC = 5;
+
+    /** Minimum gap before an active sync, in microseconds; for tests. */
+    internal int64 min_active_sync_gap =
+        MIN_ACTIVE_SYNC_GAP_SEC * GLib.TimeSpan.SECOND;
+    /** Number of syncs that failed in a row. */
+    internal int consecutive_failures = 0;
+
     /** Delay before syncing after a local change. */
     private const uint SYNC_SOON_MS = 1500;
 
@@ -194,6 +214,11 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     /** Label counts are refreshed at least this often while syncing. */
     private const int64 COUNTS_MAX_AGE_SEC = 10 * 60;
     private int64 counts_updated = 0;
+    /** Labels whose counts may have changed since they were fetched. */
+    private Gee.Set<string> dirty_labels = new Gee.HashSet<string>();
+    private bool user_active = false;
+    private int64 last_sync_started = 0;
+    private bool progress_started = false;
     private bool sender_name_checked = false;
 
     /** Fired when a sync fails. */
@@ -226,10 +251,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         this.account = account;
         this.client = client;
         this.store = store;
+        // Rescheduled after each sync, so polls never overlap
         this.poll_timer = new TimeoutManager.seconds(
-            POLL_INTERVAL_SEC, (t) => { sync_soon(); }
+            POLL_INTERVAL_SEC, (t) => { this.run_sync.begin(); }
         );
-        this.poll_timer.repetition = TimeoutManager.Repeat.FOREVER;
         this.soon_timer = new TimeoutManager.milliseconds(
             SYNC_SOON_MS, (t) => { this.run_sync.begin(); }
         );
@@ -275,6 +300,45 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         }
     }
 
+    /** The current interval between polls, in seconds. */
+    public uint poll_interval {
+        get {
+            uint interval = this.user_active
+                ? ACTIVE_POLL_INTERVAL_SEC
+                : POLL_INTERVAL_SEC;
+            // Back off after failures: 2x, 4x, ... up to the maximum
+            for (int i = 0; i < this.consecutive_failures &&
+                     interval < MAX_POLL_INTERVAL_SEC; i++) {
+                interval *= 2;
+            }
+            return uint.min(interval, MAX_POLL_INTERVAL_SEC);
+        }
+    }
+
+    /**
+     * Sets whether the user is looking at mail.
+     *
+     * While active, the account is polled every {@link
+     * ACTIVE_POLL_INTERVAL_SEC} seconds rather than {@link
+     * POLL_INTERVAL_SEC}, and becoming active syncs at once, unless
+     * a sync started very recently.
+     */
+    public void set_user_active(bool active) {
+        if (this.user_active == active) {
+            return;
+        }
+        this.user_active = active;
+        if (this.running == null) {
+            return;
+        }
+        int64 since = GLib.get_monotonic_time() - this.last_sync_started;
+        if (active && since >= this.min_active_sync_gap) {
+            sync_soon();
+        } else if (!this.sync_in_progress) {
+            schedule_poll();
+        }
+    }
+
     /** Schedules a sync to happen soon. */
     public void sync_soon() {
         if (this.running != null && !this.soon_timer.is_running) {
@@ -305,9 +369,11 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     /** {@inheritDoc} */
     public Logging.State to_logging_state() {
         return new Logging.State(
-            this, "running: %s, in_progress: %s",
+            this, "running: %s, in_progress: %s, active: %s, poll: %us",
             (this.running != null).to_string(),
-            this.sync_in_progress.to_string()
+            this.sync_in_progress.to_string(),
+            this.user_active.to_string(),
+            this.poll_interval
         );
     }
 
@@ -321,24 +387,30 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         }
         this.sync_in_progress = true;
         this.soon_timer.reset();
+        this.poll_timer.reset();
         GLib.Cancellable cancellable = this.running;
         do {
+            this.last_sync_started = GLib.get_monotonic_time();
             this.sync_requested = false;
             var waiters = this.sync_waiters;
             this.sync_waiters = new Gee.LinkedList<Nonblocking.Semaphore>();
             GLib.Error? sync_err = null;
-            this.account.background_progress.notify_start();
             try {
                 yield sync_locked(cancellable);
             } catch (GLib.Error err) {
                 sync_err = err;
             }
-            this.account.background_progress.notify_finish();
+            if (this.progress_started) {
+                this.progress_started = false;
+                this.account.background_progress.notify_finish();
+            }
             this.last_sync_error = sync_err;
             if (sync_err == null) {
+                this.consecutive_failures = 0;
                 synced();
             } else if (!(sync_err is GLib.IOError.CANCELLED)) {
                 debug("Sync failed: %s", sync_err.message);
+                this.consecutive_failures++;
                 sync_failed(sync_err);
             }
             foreach (var waiter in waiters) {
@@ -346,10 +418,37 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             }
         } while (this.sync_requested && !cancellable.is_cancelled());
         this.sync_in_progress = false;
+        if (this.running != null && !this.soon_timer.is_running) {
+            if (this.running != cancellable) {
+                // Restarted while syncing, e.g. after resuming from
+                // suspend, so sync again now
+                sync_soon();
+            } else {
+                schedule_poll();
+            }
+        }
         var waiting = this.idle_waiters.to_array();
         this.idle_waiters.clear();
         foreach (var holder in waiting) {
             GLib.Idle.add((owned) holder.callback);
+        }
+    }
+
+    private void schedule_poll() {
+        this.poll_timer.interval = this.poll_interval;
+        this.poll_timer.start();
+    }
+
+    /**
+     * Shows background progress for the current sync.
+     *
+     * Only syncs that do work show progress, so frequent polls that
+     * find nothing do not animate the UI.
+     */
+    private void begin_progress() {
+        if (!this.progress_started) {
+            this.progress_started = true;
+            this.account.background_progress.notify_start();
         }
     }
 
@@ -378,17 +477,20 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             }
         }
         if (full) {
+            begin_progress();
             yield full_sync(cancellable);
         }
 
-        string? latest = yield this.store.get_state(
-            Store.HISTORY_ID, cancellable
-        );
         int64 now = GLib.get_monotonic_time();
-        if (full || latest != history ||
+        if (full ||
             now - this.counts_updated > COUNTS_MAX_AGE_SEC * GLib.TimeSpan.SECOND) {
-            yield update_label_counts(cancellable);
+            this.dirty_labels.clear();
+            yield update_label_counts(null, cancellable);
             this.counts_updated = now;
+        } else if (!this.dirty_labels.is_empty) {
+            var dirty = this.dirty_labels;
+            this.dirty_labels = new Gee.HashSet<string>();
+            yield update_label_counts(dirty, cancellable);
         }
         if (!this.sender_name_checked) {
             yield update_sender_name(cancellable);
@@ -601,11 +703,13 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
      * window), so local counts would understate unread mail compared
      * with Gmail. Failures are not fatal.
      */
-    private async void update_label_counts(GLib.Cancellable? cancellable)
+    private async void update_label_counts(Gee.Set<string>? only,
+                                           GLib.Cancellable? cancellable)
         throws GLib.Error {
         var folders = new Gee.ArrayList<Folder>();
         foreach (Folder folder in this.account.list_api_folders()) {
-            if (folder.label_id != null && folder.label_id != Label.ALL_MAIL) {
+            if (folder.label_id != null && folder.label_id != Label.ALL_MAIL &&
+                (only == null || folder.label_id in only)) {
                 folders.add(folder);
             }
         }
@@ -878,6 +982,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                     collect_history_ids(record, "labelsAdded", changed);
                     collect_history_ids(record, "labelsRemoved", changed);
                     collect_history_ids(record, "messagesDeleted", deleted);
+                    collect_history_labels(record, this.dirty_labels);
                     if (record.has_member("labelsAdded") ||
                         record.has_member("labelsRemoved")) {
                         labels_changed = true;
@@ -899,11 +1004,15 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         }
 
         if (changed.is_empty && deleted.is_empty) {
-            yield this.store.set_state(
-                Store.HISTORY_ID, latest.to_string(), cancellable
-            );
+            // Usual for a poll: avoid writing when nothing changed
+            if (latest != start_history) {
+                yield this.store.set_state(
+                    Store.HISTORY_ID, latest.to_string(), cancellable
+                );
+            }
             return;
         }
+        begin_progress();
         debug("Incremental sync: %d changed, %d deleted",
               changed.size, deleted.size);
 
@@ -959,6 +1068,43 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         yield this.store.set_state(
             Store.HISTORY_ID, latest.to_string(), cancellable
         );
+    }
+
+    /** Adds the labels of all messages in a history record. */
+    private static void collect_history_labels(Json.Object record,
+                                               Gee.Collection<string> labels) {
+        foreach (string member in new string[] {
+                "messagesAdded", "messagesDeleted", "labelsAdded", "labelsRemoved"
+            }) {
+            if (!record.has_member(member)) {
+                continue;
+            }
+            foreach (var node in record.get_array_member(member).get_elements()) {
+                if (node.get_node_type() != Json.NodeType.OBJECT) {
+                    continue;
+                }
+                Json.Object item = node.get_object();
+                read_string_array(item, "labelIds", labels);
+                if (item.has_member("message")) {
+                    read_string_array(
+                        item.get_object_member("message"), "labelIds", labels
+                    );
+                }
+            }
+        }
+    }
+
+    private static void read_string_array(Json.Object obj,
+                                          string member,
+                                          Gee.Collection<string> values) {
+        if (obj.has_member(member) &&
+            obj.get_member(member).get_node_type() == Json.NodeType.ARRAY) {
+            foreach (var node in obj.get_array_member(member).get_elements()) {
+                if (node.get_value_type() == typeof(string)) {
+                    values.add(node.get_string());
+                }
+            }
+        }
     }
 
     private static void collect_history_ids(Json.Object record,

@@ -132,7 +132,8 @@ UIDs and switching backends back and forth is safe.
 | user label `A/B`              | nested folder `A` → `B`                        |
 | `UNREAD` label                | absence of `\Seen` (Geary UNREAD flag)         |
 | `STARRED` label               | `\Flagged` (Geary FLAGGED / starred)           |
-| `CATEGORY_*`, `CHAT`, hidden  | not shown in v1                                |
+| `CATEGORY_*` (inbox tabs)     | never shown as folders (`Label.is_category`)   |
+| `CHAT`, hidden user labels    | not shown                                      |
 | threadId                      | not used; Geary threads by References headers as usual |
 
 ImapDB orders messages in a folder by an IMAP UID. The API has no UIDs,
@@ -163,8 +164,21 @@ sets), run by `GmailApi.Synchronizer`, serialised on one queue.
 The window is the account's existing “Download mail” setting
 (`prefetch_period_days`).
 
-**Incremental sync** every 60 s while online (and right after any local
-change or on network reconnect):
+**Incremental sync** polls while online: every 10 s while a Geary
+window has focus, every 60 s otherwise (`Account.set_user_active`,
+driven by the controller's window focus tracking with a 2 s grace
+period so moving between Geary's own windows doesn't flap), and at
+once when a window gains focus (unless a sync started in the last
+5 s), after any local change, on network reconnect and on resume from
+suspend (the client service is restarted; a restart during a sync
+syncs again straight away). The next poll is scheduled only after a
+sync finishes, so polls never overlap, and consecutive failures double
+the interval up to 5 minutes on top of the per-request rate-limit
+back-off. A poll that finds nothing is one `history.list` request
+(2 quota units, about 12 units a minute per account while focused) with
+no local writes and no progress indicator; label counts are refetched
+only for labels of changed messages, plus all of them every 10 minutes.
+Each sync is:
 `users.history.list?startHistoryId=…` (all pages). Each record's
 `messagesAdded` / `labelsAdded` / `labelsRemoved` mark ids as changed;
 `messagesDeleted` ids are removed locally. Changed ids are re-read with
@@ -252,12 +266,21 @@ messages are downloaded, as the IMAP backend does.
 
 ## Out of scope for v1
 
-* Push notifications (Pub/Sub `users.watch`); we poll history every 60 s.
+* Push notifications. `users.watch` needs a Cloud Pub/Sub topic that
+  `gmail-api-push@system.gserviceaccount.com` may publish to, and the
+  client then needs a subscriber: a pull subscription would need the
+  user's credentials to have Pub/Sub IAM on that project (not true of
+  ordinary Gmail users), so in practice it would need a small relay
+  service holding the subscription and pushing to clients (e.g. over a
+  WebSocket), plus re-calling `watch` at least every 7 days. A push
+  would just trigger the same history sync, so polling stays as the
+  fallback. Until then, focused polling every 10 s gives near-instant
+  pickup.
 * Loading mail older than the download window on scroll.
 * Lazy body download (`format=metadata` first). v1 fetches `raw` for
   everything in the window, like Geary's IMAP prefetcher does.
 * Creating/renaming/deleting labels from Geary; label colours.
-* Gmail categories (Primary/Social/…) as folders; thread-level actions.
+* Thread-level actions.
 * HTTP batch requests (`/batch/gmail/v1`); v1 uses parallel requests.
 * Send-as aliases from `users.settings.sendAs` (Geary's own sender
   aliases still work if Gmail accepts them).

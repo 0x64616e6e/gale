@@ -117,7 +117,21 @@ Hi there!
         assert_true(new Label("INBOX", "INBOX", true, false).is_materialised());
         assert_true(new Label("TRASH", "TRASH", true, false).is_materialised());
         assert_false(new Label("UNREAD", "UNREAD", true, false).is_materialised());
-        assert_false(new Label("CATEGORY_SOCIAL", "CATEGORY_SOCIAL", true, false).is_materialised());
+        // Inbox categories are hidden, Important is listed
+        foreach (string category in new string[] {
+                "CATEGORY_PERSONAL", "CATEGORY_SOCIAL", "CATEGORY_PROMOTIONS",
+                "CATEGORY_UPDATES", "CATEGORY_FORUMS"
+            }) {
+            var label = new Label(category, category, true, false);
+            assert_true(label.is_category, category);
+            assert_false(label.is_materialised(), category);
+        }
+        assert_true(new Label("IMPORTANT", "IMPORTANT", true, false).is_materialised());
+        // A user label that happens to be named like a category is
+        // the user's own and is listed
+        var user = new Label("Label_40", "Promotions", false, false);
+        assert_false(user.is_category);
+        assert_true(user.is_materialised());
         assert_false(new Label("CHAT", "CHAT", true, false).is_materialised());
         assert_true(new Label("Label_1", "Work", false, false).is_materialised());
         assert_false(new Label("Label_2", "Hidden", false, true).is_materialised());

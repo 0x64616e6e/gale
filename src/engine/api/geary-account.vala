@@ -404,6 +404,17 @@ public abstract class Geary.Account : BaseObject, Logging.Source {
         throws EngineError.NOT_FOUND;
 
     /**
+     * Sets whether the user is currently looking at the application.
+     *
+     * Accounts that poll for new mail may poll more often while the
+     * user is active, and check for new mail at once when they
+     * become active. The default implementation does nothing.
+     */
+    public virtual void set_user_active(bool active) {
+        // no-op
+    }
+
+    /**
      * Returns a folder for the given special folder type, it is exists.
      */
     public virtual Geary.Folder? get_special_folder(Folder.SpecialUse use) {

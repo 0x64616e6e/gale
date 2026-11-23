@@ -194,6 +194,11 @@ internal class Geary.GmailApi.Account : Geary.Account {
     }
 
     /** {@inheritDoc} */
+    public override void set_user_active(bool active) {
+        this.synchronizer.set_user_active(active);
+    }
+
+    /** {@inheritDoc} */
     public override bool is_open() {
         return this.open;
     }

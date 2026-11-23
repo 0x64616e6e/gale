@@ -93,6 +93,8 @@ internal class Application.Controller :
 
     // Timeout to do work in idle after all windows have been sent to the background
     private Geary.TimeoutManager all_windows_backgrounded_timeout;
+    private Geary.TimeoutManager user_inactive_timeout;
+    private bool user_active = false;
 
     private GLib.Cancellable? storage_cleanup_cancellable;
 
@@ -154,6 +156,11 @@ internal class Application.Controller :
 
         this.all_windows_backgrounded_timeout =
             new Geary.TimeoutManager.seconds(CLEANUP_CHECK_AFTER_IDLE_BACKGROUND_MINUTES * 60, on_unfocused_idle);
+        // Moving focus between Geary's own windows briefly unfocuses
+        // all of them, so wait a little before telling accounts
+        this.user_inactive_timeout = new Geary.TimeoutManager.seconds(
+            2, (t) => { set_user_active(false); }
+        );
 
         this.folks = Folks.IndividualAggregator.dup();
         if (!this.folks.is_prepared) {
@@ -990,6 +997,7 @@ internal class Application.Controller :
             new Application.ContactStore(account, this.folks)
         );
         this.accounts.set(account.information, context);
+        account.set_user_active(this.user_active);
 
         this.database_manager.add_account(account, this.controller_open);
 
@@ -1437,6 +1445,8 @@ internal class Application.Controller :
      */
     public void window_focus_in() {
         this.all_windows_backgrounded_timeout.reset();
+        this.user_inactive_timeout.reset();
+        set_user_active(true);
 
         if (this.storage_cleanup_cancellable != null) {
             this.storage_cleanup_cancellable.cancel();
@@ -1459,6 +1469,16 @@ internal class Application.Controller :
      */
     public void window_focus_out() {
         this.all_windows_backgrounded_timeout.start();
+        if (this.user_active) {
+            this.user_inactive_timeout.start();
+        }
+    }
+
+    private void set_user_active(bool active) {
+        this.user_active = active;
+        foreach (AccountContext context in this.accounts.values) {
+            context.account.set_user_active(active);
+        }
     }
 
     /** Attempts to make the composer visible on the active monitor. */
