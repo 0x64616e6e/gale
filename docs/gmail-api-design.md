@@ -210,6 +210,13 @@ least every 10 minutes), with local read/unread changes applied on top
 immediately. Only part of a label may be stored locally, so local counts
 would understate unread mail.
 
+The sender name is taken once from Gmail's send-as settings
+(`settings/sendAs`: the primary address's `displayName`, else the
+default's), after the first successful sync, and only when the
+account has no name. A name the user set, or later clears, is left
+alone (`sender_name_checked` in `GmailApiStateTable`). The client
+shows the junk folder as "Spam", as Gmail does.
+
 Writes to the local store are serialised with one lock, held only
 while the local store is changed (never across message downloads), so
 user actions stay responsive during a large first sync.

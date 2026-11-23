@@ -51,6 +51,10 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
     public int label_requests = 0;
     /** Unread messages per label not visible in message listings. */
     public Gee.Map<string,int> extra_unread = new Gee.HashMap<string,int>();
+    /** Display name of the primary send-as address. */
+    public string send_as_name = "Test Person";
+    /** Requests for the send-as settings. */
+    public int send_as_requests = 0;
 
     public Soup.Server server;
     public int port;
@@ -218,6 +222,34 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
                 {"id": "CATEGORY_SOCIAL", "name": "CATEGORY_SOCIAL", "type": "system"},
                 {"id": "Label_1", "name": "Work/Clients", "type": "user"}
             ]}""";
+        }
+        if (method == "GET" && rest == "settings/sendAs") {
+            this.send_as_requests++;
+            var builder = new Json.Builder();
+            builder.begin_object();
+            builder.set_member_name("sendAs");
+            builder.begin_array();
+            builder.begin_object();
+            builder.set_member_name("sendAsEmail");
+            builder.add_string_value("alias@example.com");
+            builder.set_member_name("displayName");
+            builder.add_string_value("Alias Name");
+            builder.set_member_name("isDefault");
+            builder.add_boolean_value(false);
+            builder.end_object();
+            builder.begin_object();
+            builder.set_member_name("sendAsEmail");
+            builder.add_string_value("test@example.com");
+            builder.set_member_name("displayName");
+            builder.add_string_value(this.send_as_name);
+            builder.set_member_name("isPrimary");
+            builder.add_boolean_value(true);
+            builder.set_member_name("isDefault");
+            builder.add_boolean_value(true);
+            builder.end_object();
+            builder.end_array();
+            builder.end_object();
+            return Json.to_string(builder.get_root(), false);
         }
         if (method == "GET" && rest.has_prefix("labels/")) {
             this.label_requests++;
@@ -447,6 +479,9 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("trash_and_delete", trash_and_delete);
         add_test("incremental_sync", incremental_sync);
         add_test("server_unread_counts", server_unread_counts);
+        add_test("sender_name_from_send_as", sender_name_from_send_as);
+        add_test("sender_name_kept", sender_name_kept);
+        add_test("send_as_name_selection", send_as_name_selection);
         add_test("history_expired", history_expired);
         add_test("remote_failure_reverts", remote_failure_reverts);
         add_test("token_refresh", token_refresh);
@@ -717,6 +752,72 @@ class Geary.GmailApi.AccountTest : TestCase {
         }
         assert_equal<int?>(get_folder("Starred").properties.email_total, 2);
         close_folder(inbox);
+    }
+
+    public void sender_name_from_send_as() throws GLib.Error {
+        int changed = 0;
+        this.config.changed.connect(() => { changed++; });
+        sync();
+        assert_equal(this.config.primary_mailbox.name, "Test Person");
+        assert_equal(this.config.primary_mailbox.address, "test@example.com");
+        assert_equal<int?>(changed, 1);
+        assert_equal<int?>(this.server.send_as_requests, 1);
+
+        // Done once: a name the user clears later is not refilled,
+        // and the settings are not fetched again, even after a restart
+        this.config.replace_sender(
+            0, new RFC822.MailboxAddress(null, "test@example.com")
+        );
+        sync();
+        close_account();
+        open_account();
+        sync();
+        assert_true(this.config.primary_mailbox.name == null);
+        assert_equal<int?>(this.server.send_as_requests, 1);
+    }
+
+    public void sender_name_kept() throws GLib.Error {
+        this.config.replace_sender(
+            0, new RFC822.MailboxAddress("Chosen Name", "test@example.com")
+        );
+        int changed = 0;
+        this.config.changed.connect(() => { changed++; });
+        sync();
+        assert_equal(this.config.primary_mailbox.name, "Chosen Name");
+        assert_equal<int?>(changed, 0);
+    }
+
+    public void send_as_name_selection() throws GLib.Error {
+        var parser = new Json.Parser();
+        // Primary wins over default
+        parser.load_from_data("""{"sendAs": [
+            {"sendAsEmail": "a@example.com", "displayName": "Default", "isDefault": true},
+            {"sendAsEmail": "b@example.com", "displayName": "Primary", "isPrimary": true}
+        ]}""");
+        assert_equal(
+            Synchronizer.find_primary_send_as_name(parser.get_root(), "x@example.com"),
+            "Primary"
+        );
+        // An empty primary name falls back to the default one
+        parser.load_from_data("""{"sendAs": [
+            {"sendAsEmail": "a@example.com", "displayName": "Default", "isDefault": true},
+            {"sendAsEmail": "b@example.com", "displayName": "  ", "isPrimary": true}
+        ]}""");
+        assert_equal(
+            Synchronizer.find_primary_send_as_name(parser.get_root(), "x@example.com"),
+            "Default"
+        );
+        // No name anywhere
+        parser.load_from_data("""{"sendAs": [
+            {"sendAsEmail": "b@example.com", "isPrimary": true}
+        ]}""");
+        assert_true(
+            Synchronizer.find_primary_send_as_name(parser.get_root(), "b@example.com") == null
+        );
+        parser.load_from_data("""{}""");
+        assert_true(
+            Synchronizer.find_primary_send_as_name(parser.get_root(), "b@example.com") == null
+        );
     }
 
     public void server_unread_counts() throws GLib.Error {

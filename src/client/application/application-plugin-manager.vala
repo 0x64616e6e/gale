@@ -258,7 +258,7 @@ public class Application.PluginManager : GLib.Object {
 
            Geary.Folder? target = this.globals.folders.to_engine_folder(folder);
            if (target != null) {
-               if (!main.prompt_empty_folder(target.used_as)) {
+               if (!main.prompt_empty_folder(target)) {
                    throw new Plugin.Error.PERMISSION_DENIED(
                        "Permission not granted"
                    );

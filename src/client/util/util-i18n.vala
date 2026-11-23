@@ -251,7 +251,15 @@ namespace Util.I18n {
      * folder path step is returned.
      */
     public string? to_folder_display_name(Geary.Folder folder) {
-        var name = to_folder_type_display_name(folder.used_as);
+        string? name = null;
+        if (folder.used_as == JUNK &&
+            folder.account.information.should_use_gmail_api) {
+            // Gmail calls this folder Spam; use its name for
+            // accounts that talk to the Gmail API.
+            name = _("Spam");
+        } else {
+            name = to_folder_type_display_name(folder.used_as);
+        }
         if (Geary.String.is_empty_or_whitespace(name)) {
             name = folder.path.name;
         }

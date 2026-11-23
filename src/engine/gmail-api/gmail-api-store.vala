@@ -20,6 +20,9 @@ internal class Geary.GmailApi.Store : BaseObject {
     /** State key for the window used by the last full sync. */
     public const string SYNC_WINDOW = "sync_window";
 
+    /** State key set once the sender name has been taken from Gmail. */
+    public const string SENDER_NAME_CHECKED = "sender_name_checked";
+
 
     /** A local message's Gmail details. */
     public class Entry {

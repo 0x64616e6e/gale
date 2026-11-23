@@ -1446,8 +1446,8 @@ public class Application.MainWindow :
         return base.key_release_event(event);
     }
 
-    internal bool prompt_empty_folder(Geary.Folder.SpecialUse type) {
-        var folder_name = Util.I18n.to_folder_type_display_name(type);
+    internal bool prompt_empty_folder(Geary.Folder folder) {
+        var folder_name = Util.I18n.to_folder_display_name(folder);
         ConfirmationDialog dialog = new ConfirmationDialog(
             this,
             _("Empty all email from your %s folder?").printf(folder_name),

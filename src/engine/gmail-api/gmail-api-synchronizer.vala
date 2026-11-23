@@ -194,6 +194,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     /** Label counts are refreshed at least this often while syncing. */
     private const int64 COUNTS_MAX_AGE_SEC = 10 * 60;
     private int64 counts_updated = 0;
+    private bool sender_name_checked = false;
 
     /** Fired when a sync fails. */
     public signal void sync_failed(GLib.Error err);
@@ -389,6 +390,106 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             yield update_label_counts(cancellable);
             this.counts_updated = now;
         }
+        if (!this.sender_name_checked) {
+            yield update_sender_name(cancellable);
+        }
+    }
+
+    /**
+     * Takes the account's sender name from Gmail's send-as settings.
+     *
+     * The display name of the primary send-as address is used, but
+     * only when the account has no name yet, so a name the user
+     * set is never replaced. This is done once per account; after
+     * that the name is left to the user. Failures are not fatal.
+     */
+    private async void update_sender_name(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        string? checked = yield this.store.get_state(
+            Store.SENDER_NAME_CHECKED, cancellable
+        );
+        if (checked != null) {
+            this.sender_name_checked = true;
+            return;
+        }
+
+        Json.Node? node = null;
+        try {
+            node = yield this.client.call(
+                "GET", "settings/sendAs", null, null, cancellable
+            );
+        } catch (GLib.IOError.CANCELLED err) {
+            throw err;
+        } catch (GLib.Error err) {
+            // Try again on the next sync
+            debug("Unable to get send-as settings: %s", err.message);
+            return;
+        }
+
+        Geary.AccountInformation info = this.account.information;
+        string? name = find_primary_send_as_name(node, info.primary_mailbox.address);
+        if (name != null &&
+            Geary.String.is_empty_or_whitespace(info.primary_mailbox.name)) {
+            debug("Using the Gmail send-as display name as the sender name");
+            info.replace_sender(
+                0,
+                new RFC822.MailboxAddress(name, info.primary_mailbox.address)
+            );
+            info.changed();
+        }
+        yield this.store.set_state(Store.SENDER_NAME_CHECKED, "1", cancellable);
+        this.sender_name_checked = true;
+    }
+
+    /**
+     * Returns the display name of the primary send-as address.
+     *
+     * Falls back to the default send-as address, then to the one
+     * matching the account's address. Returns null if none has a
+     * non-empty display name.
+     */
+    internal static string? find_primary_send_as_name(Json.Node? node,
+                                                      string account_address) {
+        if (node == null || node.get_node_type() != Json.NodeType.OBJECT) {
+            return null;
+        }
+        Json.Object root = node.get_object();
+        if (!root.has_member("sendAs") ||
+            root.get_member("sendAs").get_node_type() != Json.NodeType.ARRAY) {
+            return null;
+        }
+        Json.Object? primary = null;
+        Json.Object? default_as = null;
+        Json.Object? matching = null;
+        root.get_array_member("sendAs").foreach_element((array, i, element) => {
+            if (element.get_node_type() != Json.NodeType.OBJECT) {
+                return;
+            }
+            Json.Object entry = element.get_object();
+            if (entry.has_member("isPrimary") &&
+                entry.get_boolean_member("isPrimary")) {
+                primary = entry;
+            }
+            if (entry.has_member("isDefault") &&
+                entry.get_boolean_member("isDefault")) {
+                default_as = entry;
+            }
+            if (entry.has_member("sendAsEmail") &&
+                Geary.String.stri_equal(
+                    entry.get_string_member("sendAsEmail"), account_address
+                )) {
+                matching = entry;
+            }
+        });
+        foreach (Json.Object? entry in new Json.Object?[] { primary, default_as, matching }) {
+            if (entry != null && entry.has_member("displayName")) {
+                string name = entry.get_string_member("displayName").strip();
+                if (name != "") {
+                    return name;
+                }
+            }
+        }
+        return null;
     }
 
     /**
