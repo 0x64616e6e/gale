@@ -47,6 +47,11 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
 
     private const int PAGE_SIZE = 2;
 
+    /** Requests for label details (counts). */
+    public int label_requests = 0;
+    /** Unread messages per label not visible in message listings. */
+    public Gee.Map<string,int> extra_unread = new Gee.HashMap<string,int>();
+
     public Soup.Server server;
     public int port;
     public Gee.Map<string,Msg> messages = new Gee.HashMap<string,Msg>();
@@ -213,6 +218,24 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
                 {"id": "CATEGORY_SOCIAL", "name": "CATEGORY_SOCIAL", "type": "system"},
                 {"id": "Label_1", "name": "Work/Clients", "type": "user"}
             ]}""";
+        }
+        if (method == "GET" && rest.has_prefix("labels/")) {
+            this.label_requests++;
+            string label = rest.substring("labels/".length);
+            int total = 0;
+            int unread = 0;
+            foreach (var stored in this.messages.values) {
+                if (label in stored.labels) {
+                    total++;
+                    if ("UNREAD" in stored.labels) {
+                        unread++;
+                    }
+                }
+            }
+            unread += this.extra_unread.has_key(label) ? this.extra_unread.get(label) : 0;
+            return """{"id": "%s", "messagesTotal": %d, "messagesUnread": %d}""".printf(
+                label, total, unread
+            );
         }
         if (method == "GET" && rest == "messages") {
             return list_messages(query);
@@ -423,6 +446,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("archive_revoke", archive_revoke);
         add_test("trash_and_delete", trash_and_delete);
         add_test("incremental_sync", incremental_sync);
+        add_test("server_unread_counts", server_unread_counts);
         add_test("history_expired", history_expired);
         add_test("remote_failure_reverts", remote_failure_reverts);
         add_test("token_refresh", token_refresh);
@@ -664,7 +688,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         inbox.email_appended.connect((ids) => { appended.add_all(ids); });
         inbox.email_locally_appended.connect((ids) => { locally_appended.add_all(ids); });
 
-        int before = this.server.requests;
+        int before = this.server.requests - this.server.label_requests;
         this.server.add("m5", 1700000500, { "INBOX", "UNREAD" });
         this.server.modify("m1", { "STARRED" }, {});
         this.server.modify("m2", {}, { "INBOX" });
@@ -673,7 +697,9 @@ class Geary.GmailApi.AccountTest : TestCase {
 
         // Only history, one minimal fetch per changed message, and
         // one raw fetch for the new one, not a full re-list
-        assert_true(this.server.requests - before <= 5);
+        assert_true(
+            this.server.requests - this.server.label_requests - before <= 5
+        );
 
         assert_equal<int?>(inbox.properties.email_total, 2);
         assert_equal<int?>(inbox.properties.email_unread, 2);
@@ -690,6 +716,36 @@ class Geary.GmailApi.AccountTest : TestCase {
             assert_false(email.subject.to_string() == "Message m3");
         }
         assert_equal<int?>(get_folder("Starred").properties.email_total, 2);
+        close_folder(inbox);
+    }
+
+    public void server_unread_counts() throws GLib.Error {
+        // Gmail has more unread mail than is stored locally, e.g.
+        // older than the download window
+        this.server.extra_unread.set("INBOX", 10);
+        sync();
+        var inbox = get_folder("INBOX");
+        assert_equal<int?>(inbox.properties.email_total, 2);
+        assert_equal<int?>(inbox.properties.email_unread, 11);
+
+        // Local changes apply on top at once
+        open_folder(inbox);
+        var emails = list(inbox);
+        Email? unread = null;
+        foreach (var email in emails) {
+            if (email.email_flags.is_unread()) {
+                unread = email;
+            }
+        }
+        ((FolderSupport.Mark) inbox).mark_email_async.begin(
+            Geary.Collection.single(unread.id),
+            null,
+            new EmailFlags.with(EmailFlags.UNREAD),
+            null,
+            this.async_completion
+        );
+        ((FolderSupport.Mark) inbox).mark_email_async.end(async_result());
+        assert_equal<int?>(inbox.properties.email_unread, 10);
         close_folder(inbox);
     }
 

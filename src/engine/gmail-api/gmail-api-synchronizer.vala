@@ -191,6 +191,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     /** Fired when a sync completes successfully. */
     public signal void synced();
 
+    /** Label counts are refreshed at least this often while syncing. */
+    private const int64 COUNTS_MAX_AGE_SEC = 10 * 60;
+    private int64 counts_updated = 0;
+
     /** Fired when a sync fails. */
     public signal void sync_failed(GLib.Error err);
 
@@ -375,6 +379,65 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         if (full) {
             yield full_sync(cancellable);
         }
+
+        string? latest = yield this.store.get_state(
+            Store.HISTORY_ID, cancellable
+        );
+        int64 now = GLib.get_monotonic_time();
+        if (full || latest != history ||
+            now - this.counts_updated > COUNTS_MAX_AGE_SEC * GLib.TimeSpan.SECOND) {
+            yield update_label_counts(cancellable);
+            this.counts_updated = now;
+        }
+    }
+
+    /**
+     * Fetches Gmail's own unread counts for all label folders.
+     *
+     * Only part of a label may be stored locally (the download
+     * window), so local counts would understate unread mail compared
+     * with Gmail. Failures are not fatal.
+     */
+    private async void update_label_counts(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var folders = new Gee.ArrayList<Folder>();
+        foreach (Folder folder in this.account.list_api_folders()) {
+            if (folder.label_id != null && folder.label_id != Label.ALL_MAIL) {
+                folders.add(folder);
+            }
+        }
+        int pending = folders.size;
+        if (pending == 0) {
+            return;
+        }
+        foreach (Folder folder in folders) {
+            this.client.call.begin(
+                "GET", "labels/" + GLib.Uri.escape_string(folder.label_id),
+                null, null, cancellable,
+                (obj, res) => {
+                    try {
+                        Json.Node? node = this.client.call.end(res);
+                        if (node != null &&
+                            node.get_node_type() == Json.NodeType.OBJECT &&
+                            node.get_object().has_member("messagesUnread")) {
+                            folder.set_remote_unread(
+                                (int) node.get_object().get_int_member("messagesUnread")
+                            );
+                        }
+                    } catch (GLib.Error err) {
+                        if (!(err is GLib.IOError.CANCELLED)) {
+                            debug("Unable to get counts for %s: %s",
+                                  folder.label_id, err.message);
+                        }
+                    }
+                    pending--;
+                    if (pending == 0) {
+                        GLib.Idle.add(update_label_counts.callback);
+                    }
+                }
+            );
+        }
+        yield;
     }
 
     //

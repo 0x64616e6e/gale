@@ -129,6 +129,12 @@ internal class Application.Controller :
         // the actions are created (as they refer to some of Geary's
         // custom icons)
         IconFactory.init(application.get_resource_directory());
+        GLib.File? icon_dir = application.get_icon_theme_directory();
+        if (icon_dir != null) {
+            // No-op if the prefix is already on XDG_DATA_DIRS: the
+            // theme just has one more place to look
+            Gtk.IconTheme.get_default().append_search_path(icon_dir.get_path());
+        }
 
         // Create DB upgrade dialog.
         this.database_manager = new DatabaseManager(application);
@@ -1121,6 +1127,7 @@ internal class Application.Controller :
         // proven incorrect.
         Geary.Account.Status effective_status = ONLINE;
         bool has_auth_error = false;
+        bool only_google_sign_in = true;
         bool has_cert_error = false;
         Geary.Account? service_problem_source = null;
         foreach (AccountContext context in this.accounts.values) {
@@ -1135,6 +1142,10 @@ internal class Application.Controller :
                 }
             }
             has_auth_error |= context.authentication_failed;
+            if (context.authentication_failed &&
+                !context.account.information.should_use_gmail_api) {
+                only_google_sign_in = false;
+            }
             has_cert_error |= context.tls_validation_failed;
         }
 
@@ -1142,6 +1153,7 @@ internal class Application.Controller :
             window.update_account_status(
                 effective_status,
                 has_auth_error,
+                has_auth_error && only_google_sign_in,
                 has_cert_error,
                 service_problem_source
             );
@@ -1168,7 +1180,13 @@ internal class Application.Controller :
             : account.get_outgoing_credentials();
 
         bool handled = true;
-        if (context.authentication_attempts > MAX_AUTH_ATTEMPTS ||
+        if (account.should_use_gmail_api) {
+            // The Gmail API backend signs in with Google itself, in
+            // the web browser. Retrying automatically would open the
+            // sign-in page again and again, so wait for the user to
+            // ask via the info bar.
+            handled = false;
+        } else if (context.authentication_attempts > MAX_AUTH_ATTEMPTS ||
             credentials == null) {
             // We have run out of authentication attempts or have
             // been asked for creds but don't even have a login. So

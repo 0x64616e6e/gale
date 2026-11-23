@@ -62,6 +62,14 @@ internal class Accounts.EditorServersPane :
 
     [GtkChild] private unowned Gtk.ListBox receiving_list;
 
+    [GtkChild] private unowned Gtk.Widget receiving_frame;
+
+    [GtkChild] private unowned Gtk.Widget receiving_heading;
+
+    [GtkChild] private unowned Gtk.Widget sending_frame;
+
+    [GtkChild] private unowned Gtk.Widget sending_heading;
+
     [GtkChild] private unowned Gtk.ListBox sending_list;
 
     [GtkChild] private unowned Gtk.Button apply_button;
@@ -105,6 +113,16 @@ internal class Accounts.EditorServersPane :
         service_provider.set_dim_label(true);
         service_provider.activatable = false;
         add_row(this.details_list, service_provider);
+
+        if (this.account.should_use_gmail_api) {
+            // IMAP and SMTP are not used at all, so don't show their
+            // (unused) server settings
+            add_row(this.details_list, new MailAccessRow(this.account));
+            this.receiving_frame.hide();
+            this.receiving_heading.hide();
+            this.sending_frame.hide();
+            this.sending_heading.hide();
+        }
 
         this.save_drafts = new SaveDraftsRow(
             this.account, this.commands, this.op_cancellable
@@ -578,6 +596,31 @@ private class Accounts.AccountProviderRow :
                     }
                 });
         }
+    }
+
+}
+
+
+private class Accounts.MailAccessRow :
+    AccountRow<EditorServersPane,Gtk.Label> {
+
+    public MailAccessRow(Geary.AccountInformation account) {
+        base(
+            account,
+            // Translators: This label describes how the account's
+            // mail is accessed, the value is e.g. "Gmail API".
+            _("Mail access"),
+            new Gtk.Label("")
+        );
+        this.activatable = false;
+        update();
+    }
+
+    public override void update() {
+        // Translators: Describes an account whose mail is read and
+        // sent using Google's Gmail API instead of IMAP and SMTP.
+        this.value.set_text(_("Gmail API (no IMAP or SMTP)"));
+        this.value.get_style_context().add_class(Gtk.STYLE_CLASS_DIM_LABEL);
     }
 
 }

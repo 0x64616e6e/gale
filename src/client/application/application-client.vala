@@ -773,6 +773,22 @@ public class Application.Client : Gtk.Application {
             : GLib.File.new_for_path(Config.SOURCE_ROOT_DIR);
     }
 
+    /**
+     * Returns the directory holding the application's themed icons.
+     *
+     * Geary installs its own symbolic icons into the hicolor theme
+     * under its installation prefix. That is only on the icon theme's
+     * search path if the prefix's data directory is in
+     * `XDG_DATA_DIRS`, which is not the case for a prefix such as
+     * `~/.local` or `/opt`; without it, these icons are missing.
+     * Returns null when running from the build directory.
+     */
+    public GLib.File? get_icon_theme_directory() {
+        return (is_installed)
+            ? this.install_prefix.get_child("share").get_child("icons")
+            : null;
+    }
+
     /** Returns the location of the application's desktop files. */
     public GLib.File get_desktop_directory() {
         return (is_installed)

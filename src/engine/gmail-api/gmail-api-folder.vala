@@ -53,6 +53,11 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
      */
     public string? label_id { get; private set; }
 
+    // Gmail's unread count for the label, -1 if not known
+    private int remote_unread = -1;
+    // The local unread count when remote_unread was set
+    private int remote_unread_local_base = 0;
+
     /** The folder's local storage. */
     internal ImapDB.Folder local_folder { get; private set; }
 
@@ -382,8 +387,28 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         } catch (GLib.Error err) {
             debug("Unable to update count: %s", err.message);
         }
+        refresh_unread();
+    }
+
+    /**
+     * Sets the folder's unread count as reported by Gmail.
+     *
+     * Later local changes are applied on top of it until the next
+     * update, so marking messages read updates the count at once.
+     */
+    internal void set_remote_unread(int unread) {
+        this.remote_unread = unread;
+        this.remote_unread_local_base =
+            this.local_folder.get_properties().email_unread;
+        refresh_unread();
+    }
+
+    private void refresh_unread() {
+        int local = this.local_folder.get_properties().email_unread;
         this._properties.set_unread(
-            this.local_folder.get_properties().email_unread
+            (this.remote_unread < 0)
+            ? local
+            : int.max(0, this.remote_unread + local - this.remote_unread_local_base)
         );
     }
 
@@ -476,9 +501,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     }
 
     private void on_local_unread_changed() {
-        this._properties.set_unread(
-            this.local_folder.get_properties().email_unread
-        );
+        refresh_unread();
     }
 
     private void on_email_complete(Gee.Collection<Geary.EmailIdentifier> ids) {

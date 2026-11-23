@@ -419,6 +419,7 @@ public class Application.MainWindow :
     private Components.InfoBar offline_infobar;
     private Components.InfoBar cert_problem_infobar;
     private Components.InfoBar auth_problem_infobar;
+    private Gtk.Button auth_retry_button;
     private Components.ProblemReportInfoBar? service_problem_infobar = null;
 
     /** Fired when the user requests an account status be retried. */
@@ -646,6 +647,7 @@ public class Application.MainWindow :
             "Retry login, you will be prompted for your password"
         );
         auth_retry.clicked.connect(on_auth_problem_retry);
+        this.auth_retry_button = auth_retry;
         this.auth_problem_infobar.get_action_area().add(auth_retry);
 
         this.cert_problem_infobar = new Components.InfoBar(
@@ -723,9 +725,38 @@ public class Application.MainWindow :
         this.conversation_list_headerbar.folder = folder_name?? "";
     }
 
+    private void update_auth_problem_infobar(bool google_sign_in) {
+        if (google_sign_in) {
+            // Translators: An info bar status label, shown when an
+            // account using the Gmail API needs the user to sign in
+            // to Google again
+            this.auth_problem_infobar.status.label = _("Google sign-in needed");
+            // Translators: An info bar description label
+            this.auth_problem_infobar.description.label = _(
+                "Sign in to Google again to keep receiving and sending email."
+            );
+            // Translators: An info bar button label
+            this.auth_retry_button.label = _("Sign In");
+            // Translators: An info bar button tool-tip
+            this.auth_retry_button.tooltip_text = _(
+                "Opens the Google sign-in page in your web browser"
+            );
+        } else {
+            this.auth_problem_infobar.status.label = _("Login problem");
+            this.auth_problem_infobar.description.label = _(
+                "An account has reported an incorrect login or password."
+            );
+            this.auth_retry_button.label = _("Login");
+            this.auth_retry_button.tooltip_text = _(
+                "Retry login, you will be prompted for your password"
+            );
+        }
+    }
+
     /** Updates the window's account status info bars. */
     public void update_account_status(Geary.Account.Status status,
                                       bool has_auth_error,
+                                      bool needs_google_sign_in,
                                       bool has_cert_error,
                                       Geary.Account? problem_source) {
         // Only ever show one info bar at a time. Offline is primary
@@ -754,6 +785,7 @@ public class Application.MainWindow :
         } else if (has_cert_error) {
             this.info_bars.add(this.cert_problem_infobar);
         } else if (has_auth_error) {
+            update_auth_problem_infobar(needs_google_sign_in);
             this.info_bars.add(this.auth_problem_infobar);
         } else {
             this.info_bars.remove_all();
