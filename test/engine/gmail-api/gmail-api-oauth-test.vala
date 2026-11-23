@@ -19,6 +19,8 @@ private class Geary.GmailApi.FakeGoogle : GLib.Object {
     public string email = "test@example.com";
     public int64 expires_in = 3600;
     public bool issue_refresh_token = true;
+    public string granted_scope = "https://mail.google.com/ openid https://www.googleapis.com/auth/userinfo.email";
+    public Gee.Map<string,string> refresh_scopes = new Gee.HashMap<string,string>();
 
     public int code_exchanges = 0;
     public int refreshes = 0;
@@ -110,11 +112,12 @@ private class Geary.GmailApi.FakeGoogle : GLib.Object {
             string access = issue_access();
             var builder = new GLib.StringBuilder();
             builder.append_printf(
-                """{"access_token": "%s", "expires_in": %s, "token_type": "Bearer", "id_token": "%s" """,
-                access, this.expires_in.to_string(), make_id_token(this.email)
+                """{"access_token": "%s", "expires_in": %s, "token_type": "Bearer", "scope": "%s", "id_token": "%s" """,
+                access, this.expires_in.to_string(), this.granted_scope, make_id_token(this.email)
             );
             if (this.issue_refresh_token) {
                 this.valid_refresh_tokens.add(refresh);
+                this.refresh_scopes.set(refresh, this.granted_scope);
                 builder.append_printf(""", "refresh_token": "%s" """, refresh);
             }
             builder.append("}");
@@ -127,8 +130,9 @@ private class Geary.GmailApi.FakeGoogle : GLib.Object {
             }
             respond(
                 msg, 200,
-                """{"access_token": "%s", "expires_in": %s, "token_type": "Bearer"}""".printf(
-                    issue_access(), this.expires_in.to_string()
+                """{"access_token": "%s", "expires_in": %s, "token_type": "Bearer", "scope": "%s"}""".printf(
+                    issue_access(), this.expires_in.to_string(),
+                    this.refresh_scopes.get(form.lookup("refresh_token")) ?? this.granted_scope
                 )
             );
         } else {
@@ -243,6 +247,7 @@ class Geary.GmailApi.OAuthTest : TestCase {
         add_test("wrong_account", wrong_account);
         add_test("access_denied", access_denied);
         add_test("forged_state_ignored", forged_state_ignored);
+        add_test("gmail_scope_not_granted", gmail_scope_not_granted);
         add_test("sign_in_timeout", sign_in_timeout);
         add_test("rest_client_refreshes", rest_client_refreshes);
     }
@@ -433,6 +438,29 @@ class Geary.GmailApi.OAuthTest : TestCase {
         this.browser.forge_first = true;
         assert_equal(get_token(), "access-1");
         assert_equal<int?>(this.google.code_exchanges, 1);
+    }
+
+    public void gmail_scope_not_granted() throws GLib.Error {
+        // User unticked the Gmail permission on the consent screen
+        this.google.granted_scope = "openid https://www.googleapis.com/auth/userinfo.email";
+        try {
+            get_token();
+            assert_not_reached();
+        } catch (ApiError.AUTHENTICATION_FAILED err) {
+            assert_true("Gmail" in err.message);
+        }
+        assert_false(this.store.tokens.has_key(KEY));
+
+        // A stored token without Gmail access is discarded and the
+        // user is asked to sign in again
+        this.google.valid_refresh_tokens.add("no-gmail");
+        this.google.refresh_scopes.set("no-gmail", this.google.granted_scope);
+        this.store.tokens.set(KEY, "no-gmail");
+        this.google.granted_scope = "https://mail.google.com/ openid email";
+        assert_equal(get_token(), "access-3");
+        assert_equal<int?>(this.google.refreshes, 1);
+        assert_equal<int?>(this.browser.opened, 2);
+        assert_equal(this.store.tokens.get(KEY), "refresh-3");
     }
 
     public void sign_in_timeout() throws GLib.Error {

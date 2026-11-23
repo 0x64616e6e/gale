@@ -27,13 +27,19 @@ namespace Geary.GmailApi {
     /** File name of the OAuth client configuration. */
     internal const string OAUTH_CLIENT_FILE = "google-oauth-client.json";
 
+    /** The OAuth scope required for the Gmail API. */
+    internal const string GMAIL_SCOPE = "https://mail.google.com/";
+
     /** OAuth scopes requested when signing in. */
     internal const string OAUTH_SCOPE = "https://mail.google.com/ openid email";
 
     /** Errors internal to the OAuth token handling. */
     internal errordomain OAuthError {
         /** The refresh token was revoked or has expired. */
-        INVALID_GRANT;
+        INVALID_GRANT,
+
+        /** The user did not grant access to Gmail. */
+        INSUFFICIENT_SCOPE;
     }
 
     /** Returns a cryptographically random, URL-safe string. */
@@ -490,6 +496,9 @@ internal class Geary.GmailApi.OAuthTokenSource :
                 } catch (OAuthError.INVALID_GRANT err) {
                     debug("Refresh token rejected, signing in again");
                     yield clear_refresh_token(cancellable);
+                } catch (OAuthError.INSUFFICIENT_SCOPE err) {
+                    debug("Refresh token lacks Gmail access, signing in again");
+                    yield clear_refresh_token(cancellable);
                 }
             }
 
@@ -676,7 +685,13 @@ internal class Geary.GmailApi.OAuthTokenSource :
                 }
             }
 
-            yield update_tokens(response, cancellable);
+            try {
+                yield update_tokens(response, cancellable);
+            } catch (OAuthError.INSUFFICIENT_SCOPE err) {
+                throw new ApiError.AUTHENTICATION_FAILED(
+                    "Access to Gmail was not granted when signing in to Google (the Gmail permission must be selected)"
+                );
+            }
             debug("Signed in to Google");
         } finally {
             if (timeout_id != 0) {
@@ -692,6 +707,12 @@ internal class Geary.GmailApi.OAuthTokenSource :
     private async void update_tokens(Json.Object response,
                                      GLib.Cancellable? cancellable)
         throws GLib.Error {
+        // Google's consent screen lets users deselect scopes, so
+        // check Gmail access was actually granted
+        string? scope = get_string(response, "scope");
+        if (scope != null && !(GMAIL_SCOPE in scope.split(" "))) {
+            throw new OAuthError.INSUFFICIENT_SCOPE("Gmail scope not granted");
+        }
         string? access = get_string(response, "access_token");
         if (String.is_empty(access)) {
             throw new ApiError.AUTHENTICATION_FAILED(
