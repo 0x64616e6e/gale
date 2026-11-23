@@ -39,6 +39,8 @@ test_engine_sources = [
   'engine/common/common-fts-search-query-test.vala',
   'engine/db/db-database-test.vala',
   'engine/db/db-versioned-database-test.vala',
+  'engine/gmail-api/gmail-api-account-test.vala',
+  'engine/gmail-api/gmail-api-util-test.vala',
   'engine/imap/command/imap-create-command-test.vala',
   'engine/imap/command/imap-fetch-command-test.vala',
   'engine/imap/message/imap-data-format-test.vala',

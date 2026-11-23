@@ -45,6 +45,8 @@ int main(string[] args) {
     engine.add_suite(new Geary.Db.DatabaseTest().steal_suite());
     engine.add_suite(new Geary.Db.VersionedDatabaseTest().steal_suite());
     engine.add_suite(new Geary.HTML.UtilTest().steal_suite());
+    engine.add_suite(new Geary.GmailApi.UtilTest().steal_suite());
+    engine.add_suite(new Geary.GmailApi.AccountTest().steal_suite());
 
     // Other IMAP tests rely on these working, so test them first
     engine.add_suite(new Geary.Imap.DataFormatTest().steal_suite());

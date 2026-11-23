@@ -1080,7 +1080,7 @@ private abstract class Geary.ImapEngine.GenericAccount : Geary.Account {
             throw new EngineError.OPEN_REQUIRED("Account %s not opened", to_string());
     }
 
-    private string find_appropriate_search_stemmer() {
+    internal static string find_appropriate_search_stemmer() {
         // Unfortunately, the stemmer library only accepts the full
         // language name for the stemming algorithm. This translates
         // between the desktop sessions's preferred language ISO 639-1

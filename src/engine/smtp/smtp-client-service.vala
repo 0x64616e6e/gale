@@ -121,19 +121,8 @@ public class Geary.Smtp.ClientService : Geary.ClientService {
         debug("Saving composed email: %s", email_subject(composed));
 
         // Detect server encoding constraint
-        GMime.EncodingConstraint constraint = GMime.EncodingConstraint.7BIT;
-        try {
-
-            ClientConnection smtp = new ClientConnection(this.remote);
-            yield smtp.connect_async(cancellable);
-            yield smtp.say_hello_async(cancellable);
-            if (smtp.capabilities.has_capability(Capabilities.8BITMIME)) {
-                constraint = GMime.EncodingConstraint.8BIT;
-            }
-            yield smtp.disconnect_async(cancellable);
-        } catch (Error err) {
-            // Oh well
-        }
+        GMime.EncodingConstraint constraint =
+            yield get_encoding_constraint(cancellable);
 
         // XXX work out what our public IP address is somehow and use
         // that in preference to the originator's domain
@@ -154,6 +143,30 @@ public class Geary.Smtp.ClientService : Geary.ClientService {
         );
         debug("Saved composed email as %s", id.to_string());
         return id;
+    }
+
+    /**
+     * Determines the transfer encoding constraint for new messages.
+     *
+     * The default implementation asks the SMTP server if it supports
+     * 8BITMIME. Subclasses using a different transport may override
+     * this.
+     */
+    protected virtual async GMime.EncodingConstraint
+        get_encoding_constraint(GLib.Cancellable? cancellable) {
+        GMime.EncodingConstraint constraint = GMime.EncodingConstraint.7BIT;
+        try {
+            ClientConnection smtp = new ClientConnection(this.remote);
+            yield smtp.connect_async(cancellable);
+            yield smtp.say_hello_async(cancellable);
+            if (smtp.capabilities.has_capability(Capabilities.8BITMIME)) {
+                constraint = GMime.EncodingConstraint.8BIT;
+            }
+            yield smtp.disconnect_async(cancellable);
+        } catch (Error err) {
+            // Oh well
+        }
+        return constraint;
     }
 
     /**
@@ -315,7 +328,17 @@ public class Geary.Smtp.ClientService : Geary.ClientService {
         yield this.outbox.remove_email_async(Collection.single(email.id), null);
     }
 
-    private async void send_email_internal(Geary.RFC822.Message rfc822, Cancellable? cancellable)
+    /**
+     * Transmits a message to the remote service.
+     *
+     * The default implementation delivers the message via SMTP.
+     * Subclasses using a different transport may override this, and
+     * should throw {@link SmtpError.AUTHENTICATION_FAILED} if
+     * authentication fails so the service's status is updated
+     * correctly.
+     */
+    protected virtual async void send_email_internal(Geary.RFC822.Message rfc822,
+                                                     Cancellable? cancellable)
         throws Error {
         Credentials? login = this.account.get_outgoing_credentials();
         if (login != null && !login.is_complete()) {

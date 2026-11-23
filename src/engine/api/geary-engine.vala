@@ -198,6 +198,30 @@ public class Geary.Engine : BaseObject {
             throw new EngineError.ALREADY_EXISTS("Account already exists");
         }
 
+        if (config.should_use_gmail_api) {
+            // The API backend keeps its own database in a
+            // sub-directory, so its synthetic UIDs never mix with
+            // IMAP UIDs if the account is switched between backends.
+            ImapDB.Account api_local = new ImapDB.Account(
+                config,
+                config.data_dir.get_child(GmailApi.DATA_DIR_NAME),
+                this.resource_dir.get_child("sql")
+            );
+            Endpoint api_remote = new Endpoint(
+                new NetworkAddress(GmailApi.API_HOST, GmailApi.API_PORT),
+                TlsNegotiationMethod.TRANSPORT,
+                GmailApi.TIMEOUT_SEC
+            );
+            Geary.Account api_account = new GmailApi.Account(
+                config, api_local, api_remote
+            );
+            config.notify["ordinal"].connect(on_account_ordinal_changed);
+            this.accounts.add(api_account);
+            sort_accounts();
+            account_available(config);
+            return;
+        }
+
         ImapDB.Account local = new ImapDB.Account(
             config,
             config.data_dir,

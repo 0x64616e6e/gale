@@ -145,6 +145,29 @@ public class Geary.AccountInformation : BaseObject {
     public bool save_drafts { get; set; default = true; }
 
     /**
+     * Determines if a Gmail account uses the Gmail REST API.
+     *
+     * If true and {@link service_provider} is {@link
+     * ServiceProvider.GMAIL}, the account is accessed using the Gmail
+     * REST API instead of IMAP and SMTP. This allows using accounts
+     * where IMAP has been disabled by the domain administrator. The
+     * `GEARY_GMAIL_API` environment variable can be set to `1` to
+     * enable this for all Gmail accounts.
+     */
+    public bool use_gmail_api { get; set; default = false; }
+
+    /** Determines if the Gmail REST API backend should be used. */
+    public bool should_use_gmail_api {
+        get {
+            return (
+                this.service_provider == ServiceProvider.GMAIL &&
+                (this.use_gmail_api ||
+                 GLib.Environment.get_variable("GEARY_GMAIL_API") == "1")
+            );
+        }
+    }
+
+    /**
      * The source of authentication credentials for this account.
      */
     public CredentialsMediator mediator { get; private set; }
@@ -264,6 +287,7 @@ public class Geary.AccountInformation : BaseObject {
         this.prefetch_period_days = other.prefetch_period_days;
         this.save_sent = other.save_sent;
         this.save_drafts = other.save_drafts;
+        this.use_gmail_api = other.use_gmail_api;
         this.use_signature = other.use_signature;
         this.signature = other.signature;
 
@@ -515,6 +539,7 @@ public class Geary.AccountInformation : BaseObject {
                 ) &&
                 this.prefetch_period_days == other.prefetch_period_days &&
                 this.save_sent == other.save_sent &&
+                this.use_gmail_api == other.use_gmail_api &&
                 this.save_drafts == other.save_drafts &&
                 this.use_signature == other.use_signature &&
                 this.signature == other.signature &&

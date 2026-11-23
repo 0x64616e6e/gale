@@ -196,6 +196,18 @@ engine_vala_sources = files(
   'imap-engine/imap-engine-revokable-move.vala',
   'imap-engine/imap-engine-revokable-committed-move.vala',
   'imap-engine/imap-engine-send-replay-operation.vala',
+  'gmail-api/gmail-api.vala',
+  'gmail-api/gmail-api-account.vala',
+  'gmail-api/gmail-api-client-service.vala',
+  'gmail-api/gmail-api-folder.vala',
+  'gmail-api/gmail-api-folder-properties.vala',
+  'gmail-api/gmail-api-labels.vala',
+  'gmail-api/gmail-api-message.vala',
+  'gmail-api/gmail-api-rest-client.vala',
+  'gmail-api/gmail-api-send-service.vala',
+  'gmail-api/gmail-api-store.vala',
+  'gmail-api/gmail-api-synchronizer.vala',
+
   'imap-engine/gmail/imap-engine-gmail-account.vala',
   'imap-engine/gmail/imap-engine-gmail-all-mail-folder.vala',
   'imap-engine/gmail/imap-engine-gmail-drafts-folder.vala',
@@ -324,7 +336,9 @@ engine_dependencies = [
   glib,
   gmime,
   icu_uc,
+  json_glib,
   libmath,
+  libsoup,
   libstemmer,
   libxml,
   posix,
@@ -401,6 +415,7 @@ engine_dep = declare_dependency(
   link_with: [
     engine_lib,
   ],
+  dependencies: [ json_glib, libsoup ],
   include_directories: include_directories('.')
 )
 

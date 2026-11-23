@@ -1016,6 +1016,7 @@ public class Accounts.AccountConfigV1 : AccountConfig, GLib.Object {
     private const string ACCOUNT_PROVIDER = "service_provider";
     private const string ACCOUNT_SAVE_DRAFTS = "save_drafts";
     private const string ACCOUNT_SAVE_SENT = "save_sent";
+    private const string ACCOUNT_USE_GMAIL_API = "use_gmail_api";
     private const string ACCOUNT_SENDERS = "sender_mailboxes";
     private const string ACCOUNT_SIG = "signature";
     private const string ACCOUNT_USE_SIG = "use_signature";
@@ -1096,6 +1097,9 @@ public class Accounts.AccountConfigV1 : AccountConfig, GLib.Object {
         account.save_sent = account_config.get_bool(
             ACCOUNT_SAVE_SENT, account.save_sent
         );
+        account.use_gmail_api = account_config.get_bool(
+            ACCOUNT_USE_GMAIL_API, account.use_gmail_api
+        );
         account.use_signature = account_config.get_bool(
             ACCOUNT_USE_SIG, account.use_signature
         );
@@ -1145,6 +1149,7 @@ public class Accounts.AccountConfigV1 : AccountConfig, GLib.Object {
         account_config.set_int(ACCOUNT_PREFETCH, account.prefetch_period_days);
         account_config.set_bool(ACCOUNT_SAVE_DRAFTS, account.save_drafts);
         account_config.set_bool(ACCOUNT_SAVE_SENT, account.save_sent);
+        account_config.set_bool(ACCOUNT_USE_GMAIL_API, account.use_gmail_api);
         account_config.set_bool(ACCOUNT_USE_SIG, account.use_signature);
         account_config.set_string(ACCOUNT_SIG, account.signature);
         account_config.set_string_list(

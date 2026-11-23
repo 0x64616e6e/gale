@@ -1404,6 +1404,202 @@ private class Geary.ImapDB.Folder : BaseObject, Geary.ReferenceSemantics {
         return (map.size > 0) ? map : null;
     }
 
+    /** Returns this folder's database row id. */
+    internal int64 get_folder_id() {
+        return this.folder_id;
+    }
+
+    /**
+     * Lists the message ids and UIDs of all messages in this folder.
+     *
+     * Messages marked for removal are not included. This is used by
+     * backends that do not have IMAP UIDs, such as the Gmail API
+     * backend, to reconcile folder contents.
+     */
+    internal async Gee.Map<int64?,Imap.UID>
+        list_message_ids_async(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var map = new Gee.HashMap<int64?,Imap.UID>(
+            Collection.int64_hash_func, Collection.int64_equal_func
+        );
+        yield db.exec_transaction_async(Db.TransactionType.RO, (cx) => {
+            Db.Statement stmt = cx.prepare(
+                "SELECT message_id, ordering FROM MessageLocationTable " +
+                "WHERE folder_id=? AND remove_marker=0"
+            );
+            stmt.bind_rowid(0, this.folder_id);
+            Db.Result results = stmt.exec(cancellable);
+            while (!results.finished) {
+                map.set(
+                    results.rowid_at(0), new Imap.UID(results.int64_at(1))
+                );
+                results.next(cancellable);
+            }
+            return Db.TransactionOutcome.DONE;
+        }, cancellable);
+        return map;
+    }
+
+    /**
+     * Finds an unused UID in this folder, starting at the given one.
+     *
+     * This is used by backends without IMAP UIDs to allocate
+     * synthetic, ordered UIDs.
+     */
+    internal async Imap.UID find_free_uid_async(int64 preferred,
+                                                GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        int64 uid = preferred.clamp(Imap.UID.MIN, Imap.UID.MAX);
+        yield db.exec_transaction_async(Db.TransactionType.RO, (cx) => {
+            uid = do_find_free_uid(cx, uid, cancellable);
+            return Db.TransactionOutcome.DONE;
+        }, cancellable);
+        return new Imap.UID(uid);
+    }
+
+    /**
+     * Adds an existing message to this folder.
+     *
+     * If the message is not already in this folder, it is added at a
+     * free UID at or after the given preferred UID, the folder's
+     * unread count is updated, and its new identifier is
+     * returned. Otherwise null is returned.
+     *
+     * This is used by backends without IMAP UIDs, such as the Gmail
+     * API backend, where messages are associated with multiple
+     * folders.
+     */
+    internal async ImapDB.EmailIdentifier?
+        associate_message_async(int64 message_id,
+                                int64 preferred_uid,
+                                GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        ImapDB.EmailIdentifier? added = null;
+        bool is_unread = false;
+        yield db.exec_transaction_async(Db.TransactionType.RW, (cx) => {
+            Db.Statement stmt = cx.prepare(
+                "SELECT ordering, remove_marker FROM MessageLocationTable " +
+                "WHERE folder_id=? AND message_id=?"
+            );
+            stmt.bind_rowid(0, this.folder_id);
+            stmt.bind_rowid(1, message_id);
+            Db.Result results = stmt.exec(cancellable);
+            if (!results.finished) {
+                if (results.bool_at(1)) {
+                    // Was marked for removal, so just un-mark it
+                    Db.Statement unmark = cx.prepare(
+                        "UPDATE MessageLocationTable SET remove_marker=0 " +
+                        "WHERE folder_id=? AND message_id=?"
+                    );
+                    unmark.bind_rowid(0, this.folder_id);
+                    unmark.bind_rowid(1, message_id);
+                    unmark.exec(cancellable);
+                    added = new ImapDB.EmailIdentifier(
+                        message_id, new Imap.UID(results.int64_at(0))
+                    );
+                } else {
+                    return Db.TransactionOutcome.DONE;
+                }
+            } else {
+                int64 uid = do_find_free_uid(
+                    cx,
+                    preferred_uid.clamp(Imap.UID.MIN, Imap.UID.MAX),
+                    cancellable
+                );
+                do_associate_with_folder(
+                    cx, message_id, new Imap.UID(uid), cancellable
+                );
+                added = new ImapDB.EmailIdentifier(
+                    message_id, new Imap.UID(uid)
+                );
+            }
+
+            Db.Statement flags_stmt = cx.prepare(
+                "SELECT flags FROM MessageTable WHERE id=?"
+            );
+            flags_stmt.bind_rowid(0, message_id);
+            Db.Result flags_result = flags_stmt.exec(cancellable);
+            if (!flags_result.finished) {
+                string? flags = flags_result.string_at(0);
+                if (flags != null) {
+                    is_unread = new Imap.EmailFlags(
+                        Imap.MessageFlags.deserialize(flags)
+                    ).is_unread();
+                }
+            }
+            if (is_unread) {
+                do_add_to_unread_count(cx, 1, cancellable);
+            }
+            return Db.TransactionOutcome.COMMIT;
+        }, cancellable);
+
+        if (added != null && is_unread) {
+            this.properties.set_status_unseen(
+                (this.properties.email_unread + 1).clamp(0, int.MAX)
+            );
+        }
+        return added;
+    }
+
+    /**
+     * Returns the identifiers of a message in this folder, if any.
+     *
+     * Messages marked for removal are not included.
+     */
+    internal async Gee.Collection<ImapDB.EmailIdentifier>?
+        get_ids_for_message_async(int64 message_id,
+                                  GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        Gee.List<ImapDB.EmailIdentifier>? ids = null;
+        yield db.exec_transaction_async(Db.TransactionType.RO, (cx) => {
+            Db.Statement stmt = cx.prepare(
+                "SELECT ordering FROM MessageLocationTable " +
+                "WHERE folder_id=? AND message_id=? AND remove_marker=0"
+            );
+            stmt.bind_rowid(0, this.folder_id);
+            stmt.bind_rowid(1, message_id);
+            Db.Result results = stmt.exec(cancellable);
+            while (!results.finished) {
+                if (ids == null) {
+                    ids = new Gee.ArrayList<ImapDB.EmailIdentifier>();
+                }
+                ids.add(new ImapDB.EmailIdentifier(
+                    message_id, new Imap.UID(results.int64_at(0))
+                ));
+                results.next(cancellable);
+            }
+            return Db.TransactionOutcome.DONE;
+        }, cancellable);
+        return ids;
+    }
+
+    private int64 do_find_free_uid(Db.Connection cx,
+                                   int64 uid,
+                                   GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        Db.Statement stmt = cx.prepare(
+            "SELECT ordering FROM MessageLocationTable " +
+            "WHERE folder_id=? AND ordering>=? ORDER BY ordering ASC"
+        );
+        stmt.bind_rowid(0, this.folder_id);
+        stmt.bind_int64(1, uid);
+        Db.Result results = stmt.exec(cancellable);
+        while (!results.finished) {
+            int64 taken = results.int64_at(0);
+            if (taken > uid) {
+                break;
+            }
+            uid = taken + 1;
+            results.next(cancellable);
+        }
+        if (uid > Imap.UID.MAX) {
+            throw new EngineError.BAD_PARAMETERS(
+                "No free UIDs left in folder %s", this.path.to_string()
+            );
+        }
+        return uid;
+    }
+
     public string to_string() {
         return path.to_string();
     }
