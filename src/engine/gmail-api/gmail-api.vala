@@ -53,8 +53,11 @@ namespace Geary.GmailApi {
 
     /** Decodes a base64url string, with or without padding. */
     internal uint8[] base64url_decode(string encoded) {
-        var builder = new GLib.StringBuilder.sized(encoded.length + 4);
-        for (int i = 0; i < encoded.length; i++) {
+        // Note string.length is strlen(), so only call it once: raw
+        // messages can be many megabytes
+        int len = encoded.length;
+        var builder = new GLib.StringBuilder.sized(len + 4);
+        for (int i = 0; i < len; i++) {
             char c = encoded[i];
             switch (c) {
             case '-':
@@ -81,8 +84,9 @@ namespace Geary.GmailApi {
     /** Encodes data as base64url without padding. */
     internal string base64url_encode(uint8[] data) {
         string encoded = GLib.Base64.encode(data);
-        var builder = new GLib.StringBuilder.sized(encoded.length);
-        for (int i = 0; i < encoded.length; i++) {
+        int len = encoded.length;
+        var builder = new GLib.StringBuilder.sized(len);
+        for (int i = 0; i < len; i++) {
             char c = encoded[i];
             switch (c) {
             case '+':

@@ -194,6 +194,14 @@ overrides only the wire transport (`send_email_internal` is now
 `protected virtual`). Gmail files the sent copy itself, so
 `save_sent` stays off as for IMAP Gmail.
 
+Requests are limited to 8 in flight. Gmail's quotas are mostly per
+user per minute, so a rate-limit response (429, or 403
+`rateLimitExceeded`) pauses *all* requests with exponential back-off
+of 2–64 s, honouring `Retry-After`, for up to about 4 minutes before
+the sync fails. Server errors are retried 5 times with a short
+back-off. `GEARY_GMAIL_API_TRACE=1` logs each request's method, URL
+and status, never headers or bodies.
+
 Writes to the local store are serialised with one lock, held only
 while the local store is changed (never across message downloads), so
 user actions stay responsive during a large first sync.

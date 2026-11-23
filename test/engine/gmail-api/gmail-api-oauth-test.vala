@@ -23,6 +23,8 @@ private class Geary.GmailApi.FakeGoogle : GLib.Object {
     public Gee.Map<string,string> refresh_scopes = new Gee.HashMap<string,string>();
 
     public int code_exchanges = 0;
+    public int rate_limit_responses = 0;
+    public int profile_requests = 0;
     public int refreshes = 0;
     public Gee.Set<string> valid_refresh_tokens = new Gee.HashSet<string>();
     public string? current_access_token = null;
@@ -78,6 +80,12 @@ private class Geary.GmailApi.FakeGoogle : GLib.Object {
             );
             handle_token(msg, form);
         } else if (path == "/gmail/v1/users/me/profile") {
+            this.profile_requests++;
+            if (this.rate_limit_responses > 0) {
+                this.rate_limit_responses--;
+                respond(msg, 403, """{"error": {"message": "Quota exceeded for quota metric 'Total Query Cost'", "errors": [{"reason": "rateLimitExceeded"}]}}""");
+                return;
+            }
             string? auth = msg.get_request_headers().get_one("Authorization");
             if (this.current_access_token == null ||
                 auth != "Bearer " + this.current_access_token) {
@@ -250,6 +258,7 @@ class Geary.GmailApi.OAuthTest : TestCase {
         add_test("gmail_scope_not_granted", gmail_scope_not_granted);
         add_test("sign_in_timeout", sign_in_timeout);
         add_test("rest_client_refreshes", rest_client_refreshes);
+        add_test("rest_client_rate_limited", rest_client_rate_limited);
     }
 
     public override void set_up() throws GLib.Error {
@@ -500,6 +509,35 @@ class Geary.GmailApi.OAuthTest : TestCase {
         client.call.end(async_result());
         assert_equal<int?>(this.google.refreshes, 1);
         assert_equal<int?>(this.browser.opened, 1);
+    }
+
+    public void rest_client_rate_limited() throws GLib.Error {
+        var config = new AccountInformation(
+            "test",
+            ServiceProvider.GMAIL,
+            new Mock.CredentialsMediator(),
+            new RFC822.MailboxAddress(null, "test@example.com")
+        );
+        var client = new RestClient(config);
+        client.base_url = this.google.base_url;
+        client.token_source = this.source;
+        client.rate_limit_base_ms = 20;
+
+        // More than the 5 retries used for server errors
+        this.google.rate_limit_responses = 6;
+        client.call.begin("GET", "profile", null, null, null, this.async_completion);
+        client.call.end(async_result());
+        assert_equal<int?>(this.google.profile_requests, 7);
+
+        // Eventually gives up
+        this.google.rate_limit_responses = 100;
+        client.call.begin("GET", "profile", null, null, null, this.async_completion);
+        try {
+            client.call.end(async_result());
+            assert_not_reached();
+        } catch (ApiError.RATE_LIMITED err) {
+            // expected
+        }
     }
 
     private string get_token(bool force = false) throws GLib.Error {

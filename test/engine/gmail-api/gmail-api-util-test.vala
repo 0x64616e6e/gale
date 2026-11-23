@@ -21,6 +21,7 @@ Hi there!
         base("Geary.GmailApi.UtilTest");
         add_test("base64url_round_trip", base64url_round_trip);
         add_test("base64url_decode_padding", base64url_decode_padding);
+        add_test("base64url_large", base64url_large);
         add_test("uid_for_internal_date", uid_for_internal_date_test);
         add_test("window_query", window_query_test);
         add_test("build_query", build_query);
@@ -33,6 +34,21 @@ Hi there!
         add_test("move_change", move_change);
         add_test("message_from_json", message_from_json);
         add_test("message_to_email", message_to_email);
+    }
+
+    public void base64url_large() throws GLib.Error {
+        // Raw messages can be many MB; this must be linear time
+        uint8[] data = new uint8[8 * 1024 * 1024];
+        for (int i = 0; i < data.length; i++) {
+            data[i] = (uint8) (i * 7);
+        }
+        int64 start = GLib.get_monotonic_time();
+        string encoded = base64url_encode(data);
+        uint8[] decoded = base64url_decode(encoded);
+        int64 elapsed_ms = (GLib.get_monotonic_time() - start) / 1000;
+        assert_equal<int?>(decoded.length, data.length);
+        assert_true(GLib.Memory.cmp(decoded, data, data.length) == 0);
+        assert_true(elapsed_ms < 5000, "took %lldms".printf(elapsed_ms));
     }
 
     public void base64url_round_trip() throws GLib.Error {

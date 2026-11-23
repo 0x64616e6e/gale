@@ -12,6 +12,9 @@
  * the account's credentials mediator), cached, and refreshed when the
  * server rejects them. Tokens are never logged.
  */
+/** Logs each request when GEARY_GMAIL_API_TRACE=1 is set. */
+private bool GEARY_GMAIL_API_TRACE = false;
+
 internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
 
     private const string DEFAULT_BASE = "https://gmail.googleapis.com/";
@@ -22,6 +25,17 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
     public const int MAX_CONCURRENT = 8;
 
     private const int MAX_RETRIES = 5;
+
+    /*
+     * Rate limits are mostly per minute per user, so back off for
+     * long enough for the quota to recover: 2, 4, ... 64s (about 4
+     * minutes in all), shared by all requests.
+     */
+    private const int MAX_RATE_LIMIT_RETRIES = 7;
+    private const uint MAX_RATE_LIMIT_DELAY_SEC = 64;
+
+    /** Base delay for rate limit back-off, may be changed for testing. */
+    internal uint rate_limit_base_ms = 2000;
 
 
     /**
@@ -52,6 +66,8 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
     private Soup.Session session;
     private string? token = null;
     private bool force_token_refresh = false;
+    // Monotonic time before which no request should be sent
+    private int64 paused_until = 0;
     private int in_flight = 0;
     private Gee.Queue<SourceFuncWrapper> waiting =
         new Gee.LinkedList<SourceFuncWrapper>();
@@ -70,6 +86,8 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
         this.session.timeout = TIMEOUT_SEC;
         this.session.user_agent = "Geary/" + Config.VERSION;
         this.token_source = new MediatorTokenSource(account);
+        GEARY_GMAIL_API_TRACE =
+            GLib.Environment.get_variable("GEARY_GMAIL_API_TRACE") == "1";
     }
 
     /** Discards any cached access token. */
@@ -142,6 +160,7 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
             bool token_refreshed = false;
             int attempt = 0;
             while (true) {
+                yield wait_while_paused(cancellable);
                 if (this.token == null) {
                     bool force = this.force_token_refresh;
                     this.force_token_refresh = false;
@@ -162,6 +181,10 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
                     msg, GLib.Priority.DEFAULT, cancellable
                 );
                 uint status = msg.status_code;
+                if (GEARY_GMAIL_API_TRACE) {
+                    debug("%s %s: HTTP %u, %zu bytes",
+                          method, url, status, response.get_size());
+                }
 
                 if (status >= 200 && status < 300) {
                     return parse_body(response);
@@ -189,8 +212,34 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
                     status == 429 ||
                     (status == 403 && ("ateLimitExceeded" in reason))
                 );
-                if ((rate_limited || status >= 500) &&
-                    attempt < MAX_RETRIES) {
+                if (rate_limited && attempt < MAX_RATE_LIMIT_RETRIES) {
+                    uint delay_ms = uint.min(
+                        this.rate_limit_base_ms * (1 << attempt),
+                        MAX_RATE_LIMIT_DELAY_SEC * 1000
+                    );
+                    string? retry_after = msg.response_headers.get_one("Retry-After");
+                    if (retry_after != null) {
+                        uint64 secs = 0;
+                        if (uint64.try_parse(retry_after, out secs) && secs > 0) {
+                            delay_ms = uint.max(
+                                delay_ms,
+                                (uint) uint64.min(secs, MAX_RATE_LIMIT_DELAY_SEC) * 1000
+                            );
+                        }
+                    }
+                    delay_ms += (uint) GLib.Random.int_range(0, 500);
+                    // Pause every request, not just this one, so the
+                    // quota can recover
+                    int64 until = GLib.get_monotonic_time() +
+                        ((int64) delay_ms) * 1000;
+                    if (until > this.paused_until) {
+                        this.paused_until = until;
+                        debug("Rate limited, pausing requests for %ums", delay_ms);
+                    }
+                    attempt++;
+                    continue;
+                }
+                if (status >= 500 && attempt < MAX_RETRIES) {
                     uint delay_ms = (uint) (500 * (1 << attempt)) +
                         (uint) GLib.Random.int_range(0, 250);
                     debug("%s %s: HTTP %u, retrying in %ums",
@@ -229,8 +278,23 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
         }
     }
 
+    private async void wait_while_paused(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        int64 now = GLib.get_monotonic_time();
+        while (now < this.paused_until) {
+            yield sleep_ms(
+                (uint) ((this.paused_until - now) / 1000) + 1, cancellable
+            );
+            now = GLib.get_monotonic_time();
+        }
+    }
+
     private async void acquire(GLib.Cancellable? cancellable)
         throws GLib.Error {
+        if (GEARY_GMAIL_API_TRACE && this.in_flight >= MAX_CONCURRENT) {
+            debug("Request queued, %d in flight, %d waiting",
+                  this.in_flight, this.waiting.size);
+        }
         while (this.in_flight >= MAX_CONCURRENT) {
             var wrapper = new SourceFuncWrapper(acquire.callback);
             this.waiting.offer(wrapper);
