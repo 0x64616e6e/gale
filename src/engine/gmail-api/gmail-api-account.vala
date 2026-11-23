@@ -146,8 +146,8 @@ internal class Geary.GmailApi.Account : Geary.Account {
         } catch (GLib.Error err) {
             debug("Error stopping send service: %s", err.message);
         }
-        this.synchronizer.stop();
         this.open_cancellable.cancel();
+        yield this.synchronizer.stop_and_wait();
         try {
             yield this.api.stop();
         } catch (GLib.Error err) {

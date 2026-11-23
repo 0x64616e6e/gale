@@ -85,11 +85,10 @@ no client changes beyond account selection.
   this).
 
 Everything else — including Gmail accounts without the flag — still
-uses `ImapEngine.GmailAccount`, so IMAP users are unaffected. Both
-backends share the account data directory; switching backend triggers
-a one-off local rebuild (the backend kind is remembered in the
-`GmailApiStateTable`, and on mismatch the IMAP data is discarded) so
-IMAP UIDs and synthetic API UIDs never mix.
+uses `ImapEngine.GmailAccount`, so IMAP users are unaffected. The API
+backend keeps its database in a `gmail-api/` sub-directory of the
+account's data directory, so its synthetic UIDs never mix with IMAP
+UIDs and switching backends back and forth is safe.
 
 ## Data model mapping
 
@@ -125,7 +124,7 @@ sets), run by `GmailApi.Synchronizer`, serialised on one queue.
    `users.messages.list?labelIds=L&q=after:<window>` (500 ids/page) →
    the set of ids that should be in that folder.
 4. Ids not stored locally → `users.messages.get?format=raw`
-   (8 in flight), parsed with GMime into a full `Geary.Email`
+   (8 in flight, stored in chunks of 40), parsed with GMime into a full `Geary.Email`
    (headers, body, attachments, preview), stored once in ImapDB.
 5. Reconcile every folder: associate missing ids, detach extras.
    Flags come from the `UNREAD` / `STARRED` listings.
@@ -166,6 +165,28 @@ retry on reconnect, “sent” notification) through a subclass that
 overrides only the wire transport (`send_email_internal` is now
 `protected virtual`). Gmail files the sent copy itself, so
 `save_sent` stays off as for IMAP Gmail.
+
+Writes to the local store are serialised with one lock, held only
+while the local store is changed (never across message downloads), so
+user actions stay responsive during a large first sync.
+
+Scrolling past the oldest local message in a folder fetches older mail
+on demand: `messages.list?labelIds=L&q=before:<oldest>` and the missing
+messages are downloaded, as the IMAP backend does.
+
+## Code
+
+* `src/engine/gmail-api/` — the backend (`GmailApi.*`).
+* `src/engine/api/geary-engine.vala` — backend selection.
+* `src/engine/smtp/smtp-client-service.vala` — `send_email_internal()`
+  and `get_encoding_constraint()` made `protected virtual`.
+* `src/engine/imap-db/imap-db-folder.vala` — small internal helpers to
+  file an existing message into another folder at a synthetic UID.
+* `test/engine/gmail-api/` — unit tests, plus end-to-end tests against
+  an in-process fake Gmail API (`Soup.Server`) covering full and
+  incremental sync, history expiry, paging, nested labels,
+  read/star/archive/undo, trash/delete/empty, failure rollback, token
+  refresh, drafts, sending (incl. Bcc) and offline restart.
 
 ## Out of scope for v1
 
