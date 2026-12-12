@@ -143,6 +143,9 @@ if valadoc.found()
     sqlite,
     webkit2gtk
   ]
+  if calendar_enabled
+    valadoc_dependencies += [ libecal, libedataserver, libical_glib ]
+  endif
 
   valadoc_vapi_dirs = [
     vapi_dir,
@@ -180,6 +183,7 @@ if valadoc.found()
       '--verbose',
       '--force',
       '--internal',
+    ] + client_calendar_vala_args + [
       '--package-name=@0@'.format(meson.project_name()),
       '--package-version=@0@'.format(meson.project_version()),
       '-b', meson.current_source_dir(),

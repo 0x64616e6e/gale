@@ -1180,6 +1180,17 @@ public class ConversationMessage : Gtk.Grid, Geary.BaseInterface {
         }
     }
 
+    /**
+     * Adds a widget above the message's body.
+     *
+     * This is used for content about the message that is not part
+     * of its body, such as a meeting invitation.
+     */
+    internal void add_body_header(Gtk.Widget widget) {
+        this.body_container.insert_row(0);
+        this.body_container.attach(widget, 0, 0, 1, 1);
+    }
+
     private void show_placeholder_pane(Gtk.Widget? placeholder) {
         if (this.body_placeholder != null) {
             this.body_placeholder.hide();

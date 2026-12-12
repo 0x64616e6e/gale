@@ -371,6 +371,24 @@ geary-composer-widget-header-row label {
   border-radius: 3px;
 }
 
+/* ConversationInvitationCard */
+
+.geary-invitation-card {
+  margin: 12px 12px 6px 12px;
+  padding: 12px;
+  border: 1px solid @borders;
+  border-radius: 6px;
+}
+
+.geary-invitation-card .title {
+  font-weight: bold;
+  font-size: larger;
+}
+
+.geary-invitation-card .warning {
+  color: @warning_color;
+}
+
 /* PlaceholderPane  */
 
 .geary-placeholder-pane.geary-has-text > image {

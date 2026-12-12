@@ -685,6 +685,10 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
         }
         this.attachments_button.set_visible(!this.displayed_attachments.is_empty);
 
+#if WITH_CALENDAR
+        this.load_invitation.begin();
+#endif
+
         // Load all messages
 
         this.primary_message.add_internal_resources(cid_resources);
@@ -810,6 +814,38 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
         }
     }
 
+
+#if WITH_CALENDAR
+    /** Shows a card for a meeting invitation sent with the email. */
+    private async void load_invitation() {
+        Geary.Attachment? attachment =
+            Calendar.Invitation.find_attachment(this.email.attachments);
+        if (attachment == null) {
+            return;
+        }
+        try {
+            uint8[] data;
+            yield attachment.file.load_contents_async(
+                this.load_cancellable, out data, null
+            );
+            string text = ((string) data).make_valid();
+            var card = new ConversationInvitationCard(
+                new Calendar.Invitation.from_string(text),
+                this.email_store.account,
+                this.email,
+                this.config,
+                this.load_cancellable
+            );
+            card.show();
+            this.primary_message.add_body_header(card);
+            yield card.load();
+        } catch (GLib.IOError.CANCELLED err) {
+            // All good
+        } catch (GLib.Error err) {
+            debug("Could not show meeting invitation: %s", err.message);
+        }
+    }
+#endif
 
     private void update_displayed_attachments() {
         bool has_attachments = !this.displayed_attachments.is_empty;
