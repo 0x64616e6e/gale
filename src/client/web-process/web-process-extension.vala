@@ -6,47 +6,47 @@
  */
 
 /**
- * Initialises GearyWebExtension for WebKit web processes.
+ * Initialises GaleWebExtension for WebKit web processes.
  */
 public void webkit_web_extension_initialize_with_user_data(WebKit.WebExtension extension,
                                                            Variant data) {
     bool logging_enabled = data.get_boolean();
 
-    Geary.Logging.init();
+    Gale.Logging.init();
     if (logging_enabled) {
-        GLib.Log.set_writer_func(Geary.Logging.default_log_writer);
-        Geary.Logging.log_to(GLib.stdout);
+        GLib.Log.set_writer_func(Gale.Logging.default_log_writer);
+        Gale.Logging.log_to(GLib.stdout);
     }
 
     debug("Initialising...");
 
     // Ref it so it doesn't get free'ed right away
-    GearyWebExtension instance = new GearyWebExtension(extension);
+    GaleWebExtension instance = new GaleWebExtension(extension);
     instance.ref();
 }
 
 /**
- * A WebExtension that manages Geary-specific behaviours in web processes.
+ * A WebExtension that manages Gale-specific behaviours in web processes.
  */
-public class GearyWebExtension : Object {
+public class GaleWebExtension : Object {
 
-    private const string PAGE_STATE_OBJECT_NAME = "geary";
+    private const string PAGE_STATE_OBJECT_NAME = "gale";
 
     // Keep these in sync with Components.WebView
     private const string MESSAGE_EXCEPTION = "__exception__";
     private const string MESSAGE_ENABLE_REMOTE_LOAD = "__enable_remote_load__";
     private const string MESSAGE_RETURN_VALUE = "__return__";
 
-    private const string[] ALLOWED_SCHEMES = { "cid", "geary", "data", "blob" };
+    private const string[] ALLOWED_SCHEMES = { "cid", "gale", "data", "blob" };
 
-    private const string EXTENSION_CLASS_VAR = "_GearyWebExtension";
+    private const string EXTENSION_CLASS_VAR = "_GaleWebExtension";
     private const string EXTENSION_CLASS_SEND = "send";
     private const string EXTENSION_CLASS_ALLOW_REMOTE_LOAD = "allowRemoteResourceLoad";
 
     private WebKit.WebExtension extension;
 
 
-    public GearyWebExtension(WebKit.WebExtension extension) {
+    public GaleWebExtension(WebKit.WebExtension extension) {
         this.extension = extension;
         extension.page_created.connect(on_page_created);
         WebKit.ScriptWorld.get_default().window_object_cleared.connect(on_window_object_cleared);
@@ -58,7 +58,7 @@ public class GearyWebExtension : Object {
         debug("Console: [%s] %s %s:%u: %s",
               message.get_level().to_string().substring("WEBKIT_CONSOLE_MESSAGE_LEVEL_".length),
               message.get_source().to_string().substring("WEBKIT_CONSOLE_MESSAGE_SOURCE_".length),
-              Geary.String.is_empty(source) ? "unknown" : source,
+              Gale.String.is_empty(source) ? "unknown" : source,
               message.get_line(),
               message.get_text()
         );

@@ -283,7 +283,7 @@ public class Sidebar.Tree : Gtk.TreeView {
     }
 
     private string get_name_for_entry(Sidebar.Entry entry) {
-        string name = Geary.HTML.escape_markup(entry.get_sidebar_name());
+        string name = Gale.HTML.escape_markup(entry.get_sidebar_name());
 
         Sidebar.EmphasizableEntry? emphasizable_entry = entry as Sidebar.EmphasizableEntry;
         if (emphasizable_entry != null && emphasizable_entry.is_emphasized())
@@ -496,7 +496,7 @@ public class Sidebar.Tree : Gtk.TreeView {
             Columns.ICON, entry.get_sidebar_icon(),
             Columns.NAME, get_name_for_entry(entry),
             Columns.TOOLTIP, entry.get_sidebar_tooltip() != null ?
-                Geary.HTML.escape_markup(entry.get_sidebar_tooltip()) : null,
+                Gale.HTML.escape_markup(entry.get_sidebar_tooltip()) : null,
             Columns.COUNTER, entry.get_count()
         );
         entry.entry_changed.connect(on_entry_changed);
@@ -517,7 +517,7 @@ public class Sidebar.Tree : Gtk.TreeView {
             Columns.ICON, entry.get_sidebar_icon(),
             Columns.NAME, get_name_for_entry(entry),
             Columns.TOOLTIP, entry.get_sidebar_tooltip() != null ?
-                Geary.HTML.escape_markup(entry.get_sidebar_tooltip()) : null,
+                Gale.HTML.escape_markup(entry.get_sidebar_tooltip()) : null,
             Columns.COUNTER, entry.get_count()
         );
         return new_wrapper;
@@ -730,7 +730,7 @@ public class Sidebar.Tree : Gtk.TreeView {
         if (wrapper != null) {
             var tooltip = entry.get_sidebar_tooltip();
             if (tooltip != null) {
-                tooltip = Geary.HTML.escape_markup(tooltip);
+                tooltip = Gale.HTML.escape_markup(tooltip);
             }
             store.set(
                 wrapper.get_iter(),

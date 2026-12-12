@@ -100,7 +100,7 @@
       </packing>
     </child>
     <style>
-      <class name="geary-inspector-log-viewer"/>
+      <class name="gale-inspector-log-viewer"/>
     </style>
   </template>
 </interface>

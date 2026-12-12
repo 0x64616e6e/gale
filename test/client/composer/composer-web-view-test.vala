@@ -190,11 +190,11 @@ long, long, long, long, long, long, long, long, long, long,
     }
 
     public void get_text_with_named_link() throws Error {
-        load_body_fixture("Check out <a href=\"https://wiki.gnome.org/Apps/Geary\">Geary</a>!");
+        load_body_fixture("Check out <a href=\"https://wiki.gnome.org/Apps/Geary\">Gale</a>!");
         this.test_view.get_text.begin(this.async_completion);
         try {
             assert(this.test_view.get_text.end(async_result()) ==
-                   "Check out Geary <https://wiki.gnome.org/Apps/Geary>!\n\n\n\n");
+                   "Check out Gale <https://wiki.gnome.org/Apps/Geary>!\n\n\n\n");
         } catch (Error err) {
             print("Error: %s\n", err.message);
             assert_not_reached();

@@ -1,11 +1,11 @@
-# Greek translation for geary.
+# Greek translation for gale.
 # Copyright (C) 2014 geary's COPYRIGHT HOLDER
-# This file is distributed under the same license as the geary package.
+# This file is distributed under the same license as the gale package.
 # Dimitris Spingos <dmtrs32@gmail.com>, 2014.
 # Dimitris Spingos (Δημήτρης Σπίγγος) <dmtrs32@gmail.com>, 2014.
 msgid ""
 msgstr ""
-"Project-Id-Version: geary master\n"
+"Project-Id-Version: gale master\n"
 "POT-Creation-Date: 2014-06-10 17:00+0000\n"
 "PO-Revision-Date: 2014-06-15 19:01+0200\n"
 "Last-Translator: Efstathios Iosifidis <iosifidis@opensuse.org>\n"
@@ -22,8 +22,8 @@ msgid "Write a message"
 msgstr "Συγγραφή μηνύματος"
 
 #: C/write.page:12(p)
-msgid "To compose a new message in Geary, press the <gui>New Message</gui> button on the toolbar."
-msgstr "Για να συνθέσετε ένα νέο μήνυμα στο Geary, πατήστε το πλήκτρο <gui>Νέο μήνυμα</gui> στην εργαλειοθήκη."
+msgid "To compose a new message in Gale, press the <gui>New Message</gui> button on the toolbar."
+msgstr "Για να συνθέσετε ένα νέο μήνυμα στο Gale, πατήστε το πλήκτρο <gui>Νέο μήνυμα</gui> στην εργαλειοθήκη."
 
 #: C/write.page:15(p)
 msgid "To reply to a message, open the message menu in the upper right corner of the message and choose <gui>Reply</gui>, <gui>Reply All</gui> or <gui>Forward</gui>. You can also reply to the last message in a conversation via the <gui>Reply</gui>, <gui>Reply All</gui> or <gui>Forward</gui> buttons on the toolbar."
@@ -34,12 +34,12 @@ msgid "Features"
 msgstr "Λειτουργίες"
 
 #: C/write.page:22(p)
-msgid "Geary's email composer lets you adjust the font, size and color of text. You can also insert hyperlinks into messages."
-msgstr "Η σύνταξη μηνύματος στο Geary σας επιτρέπει να ρυθμίσετε τη γραμματοσειρά, το μέγεθος και το χρώμα του κειμένου. Μπορείτε επίσης να παρεμβάλετε υπερσυνδέσμους στα μηνύματα."
+msgid "Gale's email composer lets you adjust the font, size and color of text. You can also insert hyperlinks into messages."
+msgstr "Η σύνταξη μηνύματος στο Gale σας επιτρέπει να ρυθμίσετε τη γραμματοσειρά, το μέγεθος και το χρώμα του κειμένου. Μπορείτε επίσης να παρεμβάλετε υπερσυνδέσμους στα μηνύματα."
 
 #: C/write.page:24(p)
-msgid "Geary can also send plain text messages. In the drop-down menu, check or uncheck \"Rich Text\" to toggle between plain text and rich text mode."
-msgstr "Το Geary μπορεί επίσης να στείλει απλά μηνύματα κειμένου. Στο αναπτυσσόμενο μενού, επιλέξτε ή αποεπιλέξτε \"Πλούσιο κείμενο\" για εναλλαγή μεταξύ κατάστασης απλού και πλούσιου κειμένου."
+msgid "Gale can also send plain text messages. In the drop-down menu, check or uncheck \"Rich Text\" to toggle between plain text and rich text mode."
+msgstr "Το Gale μπορεί επίσης να στείλει απλά μηνύματα κειμένου. Στο αναπτυσσόμενο μενού, επιλέξτε ή αποεπιλέξτε \"Πλούσιο κείμενο\" για εναλλαγή μεταξύ κατάστασης απλού και πλούσιου κειμένου."
 
 #: C/write.page:27(p)
 msgid "You can attach a file to a message you're writing in either of these ways:"
@@ -58,16 +58,16 @@ msgid "Drafts"
 msgstr "Πρόχειρα"
 
 #: C/write.page:39(p)
-msgid "For mail servers that support drafts, Geary will automatically save the message as you type. If you close the composer without sending, Geary will prompt you to keep the draft or to discard it."
-msgstr "Για διακομιστές αλληλογραφίας που υποστηρίζουν πρόχειρα, το Geary θα αποθηκεύσει αυτόματα το μήνυμα καθώς πληκτρολογείτε. Αν κλείσετε τη σύνταξη χωρίς αποστολή, το Geary θα σας προτρέψει να κρατήσετε το πρόχειρο ή να το απορρίψετε."
+msgid "For mail servers that support drafts, Gale will automatically save the message as you type. If you close the composer without sending, Gale will prompt you to keep the draft or to discard it."
+msgstr "Για διακομιστές αλληλογραφίας που υποστηρίζουν πρόχειρα, το Gale θα αποθηκεύσει αυτόματα το μήνυμα καθώς πληκτρολογείτε. Αν κλείσετε τη σύνταξη χωρίς αποστολή, το Gale θα σας προτρέψει να κρατήσετε το πρόχειρο ή να το απορρίψετε."
 
 #: C/write.page:42(p)
 msgid "To edit an existing draft, select the Drafts folder in the folder list, select the message, and click \"Edit Draft\" in the message viewer."
 msgstr "Για να επεξεργαστείτε ένα υπάρχον πρόχειρο, επιλέξτε τον φάκελο προχείρων στον κατάλογο φακέλων, επιλέξτε το μήνυμα και πατήστε \"Επεξεργασία προχείρου\" στην προβολή μηνυμάτων."
 
 #: C/write.page:45(p)
-msgid "Geary deletes the draft when you send the message."
-msgstr "Το Geary διαγράφει το πρόχειρο όταν στέλνετε το μήνυμα."
+msgid "Gale deletes the draft when you send the message."
+msgstr "Το Gale διαγράφει το πρόχειρο όταν στέλνετε το μήνυμα."
 
 #: C/star.page:10(title)
 msgid "Star a message or mark it as read/unread"
@@ -90,8 +90,8 @@ msgid "Mark messages as read or unread"
 msgstr "Σημείωση μηνυμάτων ως διαβασμένα ή αδιάβαστα"
 
 #: C/star.page:19(p)
-msgid "Geary marks messages as read automatically as you read them. To manually toggle a conversation as read or unread, click the circle icon in the conversation list."
-msgstr "Το Geary σημειώνει τα μηνύματα ως διαβασμένα αυτόματα καθώς τα διαβάζετε. Για χειροκίνητη εναλλαγή μιας συνομιλίας ως διαβασμένης ή αδιάβαστης, πατήστε το εικονίδιο κύκλου στον κατάλογο συνομιλιών."
+msgid "Gale marks messages as read automatically as you read them. To manually toggle a conversation as read or unread, click the circle icon in the conversation list."
+msgstr "Το Gale σημειώνει τα μηνύματα ως διαβασμένα αυτόματα καθώς τα διαβάζετε. Για χειροκίνητη εναλλαγή μιας συνομιλίας ως διαβασμένης ή αδιάβαστης, πατήστε το εικονίδιο κύκλου στον κατάλογο συνομιλιών."
 
 #: C/star.page:22(p)
 msgid "Alternately, the <gui>Mark as Unread</gui> in the <gui>Mark</gui> menu on the toolbar can be used to toggle the read status of the selected conversation(s)."
@@ -106,8 +106,8 @@ msgid "Keyboard shortcuts"
 msgstr "Συντομεύσεις πληκτρολογίου"
 
 #: C/shortcuts.page:12(p)
-msgid "Geary has keyboard shortcuts for most common operations."
-msgstr "Το Geary έχει συντομεύσεις πληκτρολογίου για τις πιο συνηθισμένες λειτουργίες."
+msgid "Gale has keyboard shortcuts for most common operations."
+msgstr "Το Gale έχει συντομεύσεις πληκτρολογίου για τις πιο συνηθισμένες λειτουργίες."
 
 #: C/shortcuts.page:15(p)
 msgid "Compose a new message"
@@ -309,24 +309,24 @@ msgid "Search"
 msgstr "Αναζήτηση"
 
 #: C/search.page:12(p)
-msgid "Geary supports a per-account full text search. To start a search, select a folder associated with the account you'd like to search against. Then click the search box in the toolbar (or press <keyseq><key>Ctrl</key><key>S</key></keyseq>) and start typing. Results will appear after a brief delay."
-msgstr "Το Geary υποστηρίζει μια πλήρη αναζήτηση κειμένου ανά λογαριασμό. Για να αρχίσετε μια αναζήτηση, επιλέξτε έναν φάκελο που συσχετίζεται με τον λογαριασμό που θα θέλατε να αναζητήσετε. Έπειτα πατήστε στο πλαίσιο αναζήτησης στην εργαλειοθήκη (ή πατήστε <keyseq><key>Ctrl</key><key>S</key></keyseq>) και αρχίστε να πληκτρολογείτε. Τα αποτελέσματα θα εμφανιστούν μετά από μια σύντομη καθυστέρηση."
+msgid "Gale supports a per-account full text search. To start a search, select a folder associated with the account you'd like to search against. Then click the search box in the toolbar (or press <keyseq><key>Ctrl</key><key>S</key></keyseq>) and start typing. Results will appear after a brief delay."
+msgstr "Το Gale υποστηρίζει μια πλήρη αναζήτηση κειμένου ανά λογαριασμό. Για να αρχίσετε μια αναζήτηση, επιλέξτε έναν φάκελο που συσχετίζεται με τον λογαριασμό που θα θέλατε να αναζητήσετε. Έπειτα πατήστε στο πλαίσιο αναζήτησης στην εργαλειοθήκη (ή πατήστε <keyseq><key>Ctrl</key><key>S</key></keyseq>) και αρχίστε να πληκτρολογείτε. Τα αποτελέσματα θα εμφανιστούν μετά από μια σύντομη καθυστέρηση."
 
 #: C/search.page:16(p)
 msgid "The full text search includes email text, email addresses (to, from, and cc), subject lines and attachment filenames."
 msgstr "Η πλήρης αναζήτηση κειμένου περιλαμβάνει κείμενο μηνύματος, διευθύνσεων αλληλογραφίας (πρός, από, και κοινοποίηση), γραμμές θέματος και ονόματα αρχείων συνημμένων."
 
 #: C/search.page:19(p)
-msgid "Keywords that match your search are highlighted in the message view. Geary will match different forms of the same word, for example searching for \"walk\" will also match \"walking\" and \"walked.\""
-msgstr "Οι λέξεις-κλειδιά που ταιριάζουν με την αναζήτησή σας επισημαίνονται στην προβολή μηνυμάτων. Το Geary θα ταιριάξει διαφορετικές μορφές της ίδιας λέξης, για παράδειγμα η αναζήτηση για \"walk\" θα ταιριάξει επίσης \"walking\" και \"walked\"."
+msgid "Keywords that match your search are highlighted in the message view. Gale will match different forms of the same word, for example searching for \"walk\" will also match \"walking\" and \"walked.\""
+msgstr "Οι λέξεις-κλειδιά που ταιριάζουν με την αναζήτησή σας επισημαίνονται στην προβολή μηνυμάτων. Το Gale θα ταιριάξει διαφορετικές μορφές της ίδιας λέξης, για παράδειγμα η αναζήτηση για \"walk\" θα ταιριάξει επίσης \"walking\" και \"walked\"."
 
 #: C/search.page:23(title)
 msgid "Search operators"
 msgstr "Τελεστές αναζήτησης"
 
 #: C/search.page:24(p)
-msgid "Geary supports the following operators to limit the scope of searches:"
-msgstr "Το Geary υποστηρίζει τους ακόλουθους τελεστές για να περιορίσουν το πεδίο των αναζητήσεων:"
+msgid "Gale supports the following operators to limit the scope of searches:"
+msgstr "Το Gale υποστηρίζει τους ακόλουθους τελεστές για να περιορίσουν το πεδίο των αναζητήσεων:"
 
 #: C/search.page:27(var)
 msgid "filename"
@@ -408,8 +408,8 @@ msgid "As a special case, the <input>bcc</input>, <input>cc</input>, <input>from
 msgstr "Σαν μια ειδική περίπτωση οι τελεστές <input>κρυφή κοιν.</input>, <input>κοιν.</input>, <input>από</input>, και <input>προς</input> υποστηρίζουν και το <input>εμένα</input> ως επιχείρημά τους, που κάνει αναζήτηση για τη διεύθυνση ηλεκτρονικού ταχυδρομείου του λογαριασμού σας στο κατάλληλο πλαίσιο."
 
 #: C/preferences.page:11(p)
-msgid "The <gui>Preferences</gui> option is available in either Geary's application menu or the gear menu in the upper-right of the toolbar. (The location depends on the install desktop shell. For GNOME Shell and Unity, the application menu is available near the top-left corner of the screen.)"
-msgstr "Η επιλογή <gui>Προτιμήσεις</gui> είναι διαθέσιμη είτε στο μενού εφαρμογών του Geary ή το μενού με το γρανάζι στην επάνω δεξιά γωνία της γραμμής εργαλείων. (Η θέση εξαρτάται από την εγκατάσταση του κελύφους επιφάνειας εργασίας. Για το κέλυφος GNOME και το Unity, το μενού της εφαρμογής είναι διαθέσιμο κοντά στην επάνω αριστερή γωνία της οθόνης.)"
+msgid "The <gui>Preferences</gui> option is available in either Gale's application menu or the gear menu in the upper-right of the toolbar. (The location depends on the install desktop shell. For GNOME Shell and Unity, the application menu is available near the top-left corner of the screen.)"
+msgstr "Η επιλογή <gui>Προτιμήσεις</gui> είναι διαθέσιμη είτε στο μενού εφαρμογών του Gale ή το μενού με το γρανάζι στην επάνω δεξιά γωνία της γραμμής εργαλείων. (Η θέση εξαρτάται από την εγκατάσταση του κελύφους επιφάνειας εργασίας. Για το κέλυφος GNOME και το Unity, το μενού της εφαρμογής είναι διαθέσιμο κοντά στην επάνω αριστερή γωνία της οθόνης.)"
 
 #: C/preferences.page:17(title)
 msgid "Reading"
@@ -420,8 +420,8 @@ msgid "Automatically select next message"
 msgstr "Αυτόματη επιλογή επόμενου μηνύματος"
 
 #: C/preferences.page:21(p)
-msgid "When this option is enabled, Geary automatically selects the latest message in a folder when you enter the folder. In addition, after archiving a message, Geary automatically selects an adjacent message."
-msgstr "Όταν αυτή η επιλογή είναι ενεργή, το Geary επιλέγει αυτόματα το τελευταίο μήνυμα στον φάκελο όταν μπαίνετε στον φάκελο. Επιπλέον, μετά την αρχειοθέτηση ενός μηνύματος, το Geary επιλέγει αυτόματα ένα παρακείμενο μήνυμα."
+msgid "When this option is enabled, Gale automatically selects the latest message in a folder when you enter the folder. In addition, after archiving a message, Gale automatically selects an adjacent message."
+msgstr "Όταν αυτή η επιλογή είναι ενεργή, το Gale επιλέγει αυτόματα το τελευταίο μήνυμα στον φάκελο όταν μπαίνετε στον φάκελο. Επιπλέον, μετά την αρχειοθέτηση ενός μηνύματος, το Gale επιλέγει αυτόματα ένα παρακείμενο μήνυμα."
 
 #: C/preferences.page:26(gui)
 msgid "Display conversation preview"
@@ -440,8 +440,8 @@ msgid "Enable spell checking"
 msgstr "Ενεργοποίηση ορθογραφικού ελέγχου"
 
 #: C/preferences.page:38(p)
-msgid "When set, Geary automatically spell checks a message as you write it, underlying each misspelled word in red."
-msgstr "Αν οριστεί, το Geary ελέγχει αυτόματα ορθογραφικά ένα μήνυμα καθώς γράφετε, υπογραμμίζοντας κάθε ανορθόγραφη λέξη με κόκκινο."
+msgid "When set, Gale automatically spell checks a message as you write it, underlying each misspelled word in red."
+msgstr "Αν οριστεί, το Gale ελέγχει αυτόματα ορθογραφικά ένα μήνυμα καθώς γράφετε, υπογραμμίζοντας κάθε ανορθόγραφη λέξη με κόκκινο."
 
 #: C/preferences.page:45(title)
 msgid "Notifications"
@@ -452,40 +452,40 @@ msgid "Play notification sounds"
 msgstr "Αναπαραγωγή ήχων ειδοποίησης"
 
 #: C/preferences.page:49(p)
-msgid "When set, Geary plays a sound whenever a new message arrives."
-msgstr "Αν οριστεί, το Geary παίζει έναν ήχο όποτε φτάνει ένα νέο μήνυμα."
+msgid "When set, Gale plays a sound whenever a new message arrives."
+msgstr "Αν οριστεί, το Gale παίζει έναν ήχο όποτε φτάνει ένα νέο μήνυμα."
 
 #: C/preferences.page:52(gui)
 msgid "Show notifications for new mail"
 msgstr "Εμφάνιση ειδοποιήσεων για νέα μηνύματα"
 
 #: C/preferences.page:53(p)
-msgid "When set, Geary displays a <em>notification</em> each time a new message arrives. Notifications are displayed in a system-dependent manner. On GNOME Shell, notifications appear at the bottom of the display. In Ubuntu Unity, notifications appear at the upper right of the display."
-msgstr "Αν οριστεί, το Geary εμφανίζει μια <em>ειδοποίηση</em> κάθε φορά που φτάνει ένα νέο μήνυμα. Οι ειδοποιήσεις εμφανίζονται με έναν τρόπο εξαρτημένου συστήματος. Στο κέλυφος GNOME, οι ειδοποιήσεις εμφανίζονται στο κάτω μέρος της οθόνης. Στο Ubuntu Unity, οι ειδοποιήσεις εμφανίζονται στο πάνω δεξιά μέρος της οθόνης."
+msgid "When set, Gale displays a <em>notification</em> each time a new message arrives. Notifications are displayed in a system-dependent manner. On GNOME Shell, notifications appear at the bottom of the display. In Ubuntu Unity, notifications appear at the upper right of the display."
+msgstr "Αν οριστεί, το Gale εμφανίζει μια <em>ειδοποίηση</em> κάθε φορά που φτάνει ένα νέο μήνυμα. Οι ειδοποιήσεις εμφανίζονται με έναν τρόπο εξαρτημένου συστήματος. Στο κέλυφος GNOME, οι ειδοποιήσεις εμφανίζονται στο κάτω μέρος της οθόνης. Στο Ubuntu Unity, οι ειδοποιήσεις εμφανίζονται στο πάνω δεξιά μέρος της οθόνης."
 
 #: C/overview.page:8(title)
 msgid "Overview"
 msgstr "Επισκόπηση"
 
 #: C/overview.page:10(p)
-msgid "Geary is a lightweight email reader for the <link href=\"http://gnome.org\">GNOME</link> desktop. It works with mail servers that support the IMAP protocol, including popular services such as Gmail, Yahoo Mail, and Outlook.com."
-msgstr "Το Geary είναι μια ελαφρυά εφαρμογή ανάγνωσης αλληλογραφίας για την επιφάνεια εργασίας <link href=\"http://gnome.org\">GNOME</link>. Δουλεύει με διακομιστές αλληλογραφίας που υποστηρίζουν το πρωτόκολλο IMAP, συμπεριλαμβανομένων δημοφιλών υπηρεσιών όπως Gmail, Yahoo Mail και Outlook.com."
+msgid "Gale is a lightweight email reader for the <link href=\"http://gnome.org\">GNOME</link> desktop. It works with mail servers that support the IMAP protocol, including popular services such as Gmail, Yahoo Mail, and Outlook.com."
+msgstr "Το Gale είναι μια ελαφρυά εφαρμογή ανάγνωσης αλληλογραφίας για την επιφάνεια εργασίας <link href=\"http://gnome.org\">GNOME</link>. Δουλεύει με διακομιστές αλληλογραφίας που υποστηρίζουν το πρωτόκολλο IMAP, συμπεριλαμβανομένων δημοφιλών υπηρεσιών όπως Gmail, Yahoo Mail και Outlook.com."
 
 #: C/overview.page:14(p)
-msgid "Geary groups mail messages into <em>conversations</em>. A conversation contains all messages in a single thread of discussion."
-msgstr "Το Geary ομαδοποιεί τα μηνύματα αλληλογραφίας σε <em>συνομιλίες</em>. Μια συνομιλία περιέχει όλα τα μηνύματα σε ένα μοναδικό νήμα συζήτησης."
+msgid "Gale groups mail messages into <em>conversations</em>. A conversation contains all messages in a single thread of discussion."
+msgstr "Το Gale ομαδοποιεί τα μηνύματα αλληλογραφίας σε <em>συνομιλίες</em>. Μια συνομιλία περιέχει όλα τα μηνύματα σε ένα μοναδικό νήμα συζήτησης."
 
 #: C/overview.page:17(p)
-msgid "The main Geary window is divided into several areas:"
-msgstr "Το κυρίως παράθυρο του Geary διαιρείται σε αρκετές περιοχές:"
+msgid "The main Gale window is divided into several areas:"
+msgstr "Το κυρίως παράθυρο του Gale διαιρείται σε αρκετές περιοχές:"
 
 #: C/overview.page:20(title)
 msgid "Folder list"
 msgstr "Λίστα φακέλων"
 
 #: C/overview.page:21(p)
-msgid "The <em>folder list</em> at the left displays all <em>folders</em> and <em>labels</em> in your mail account. Geary uses the term <em>label</em> for any folder that you have created to help organize your messages. (The Gmail web interface also uses this term; most other mail services do not.)"
-msgstr "Η <em>λίστα φακέλων</em> στα αριστερά εμφανίζει όλους τους <em>φακέλους</em> και τις <em>ετικέτες</em> στον λογαριασμό αλληλογραφίας σας. Το Geary χρησιμοποιεί τον όρο <em>ετικέτα</em> για οποιονδήποτε φάκελο έχετε δημιουργήσει για να βοηθήσει την οργάνωση των μηνυμάτων σας. (Η διεπαφή ιστού Gmail χρησιμοποιεί επίσης αυτόν τον όρο· οι περισσότερες άλλες υπηρεσίες δεν τον χρησιμοποιούν.)"
+msgid "The <em>folder list</em> at the left displays all <em>folders</em> and <em>labels</em> in your mail account. Gale uses the term <em>label</em> for any folder that you have created to help organize your messages. (The Gmail web interface also uses this term; most other mail services do not.)"
+msgstr "Η <em>λίστα φακέλων</em> στα αριστερά εμφανίζει όλους τους <em>φακέλους</em> και τις <em>ετικέτες</em> στον λογαριασμό αλληλογραφίας σας. Το Gale χρησιμοποιεί τον όρο <em>ετικέτα</em> για οποιονδήποτε φάκελο έχετε δημιουργήσει για να βοηθήσει την οργάνωση των μηνυμάτων σας. (Η διεπαφή ιστού Gmail χρησιμοποιεί επίσης αυτόν τον όρο· οι περισσότερες άλλες υπηρεσίες δεν τον χρησιμοποιούν.)"
 
 #: C/overview.page:28(title)
 msgid "Conversation list"
@@ -496,16 +496,16 @@ msgid "The <em>conversation list</em> displays a list of conversations in the se
 msgstr "Η <em>λίστα συνομιλιών</em> εμφανίζει μια λίστα συνομιλιών στον επιλεγμένο φάκελο. Οι νεότερες συνομιλίες εμφανίζονται στην κορυφή."
 
 #: C/overview.page:31(p)
-msgid "Each sender's name appears bold if there are unread messages from that sender. If a conversation has more than one message, Geary displays a count of messages in the conversation."
-msgstr "Κάθε όνομα αποστολέα εμφανίζεται έντονα αν υπάρχουν αδιάβαστα μηνύματα από αυτόν τον αποστολέα. Αν μια συνομιλία έχει περισσότερα από ένα μηνύματα, το Geary εμφανίζει ένα αριθμό μηνυμάτων στη συνομιλία."
+msgid "Each sender's name appears bold if there are unread messages from that sender. If a conversation has more than one message, Gale displays a count of messages in the conversation."
+msgstr "Κάθε όνομα αποστολέα εμφανίζεται έντονα αν υπάρχουν αδιάβαστα μηνύματα από αυτόν τον αποστολέα. Αν μια συνομιλία έχει περισσότερα από ένα μηνύματα, το Gale εμφανίζει ένα αριθμό μηνυμάτων στη συνομιλία."
 
 #: C/overview.page:34(p)
-msgid "Geary does not automatically download all messages in all of your mail folders. When you first visit your Inbox or any other folder, Geary downloads the 50 most recent messages in that folder. To see more messages, simply scroll down the conversation list and Geary will fetch more messages automatically."
-msgstr "Το Geary δεν κάνει αυτόματη λήψη όλων των μηνυμάτων σε όλους τους φακέλους αλληλογραφίας. Όταν πρωτοεπισκέπτεστε τα εισερχόμενα ή οποιονδήποτε άλλον φάκελο, το Geary κάνει λήψη των 50 πιο πρόσφατων μηνυμάτων σε αυτόν τον φάκελο. Για να δείτε περισσότερα μηνύματα, απλά κυλήστε προς τα κάτω τον κατάλογο συνομιλιών και το Geary θα ανακτήσει περισσότερα μηνύματα αυτόματα."
+msgid "Gale does not automatically download all messages in all of your mail folders. When you first visit your Inbox or any other folder, Gale downloads the 50 most recent messages in that folder. To see more messages, simply scroll down the conversation list and Gale will fetch more messages automatically."
+msgstr "Το Gale δεν κάνει αυτόματη λήψη όλων των μηνυμάτων σε όλους τους φακέλους αλληλογραφίας. Όταν πρωτοεπισκέπτεστε τα εισερχόμενα ή οποιονδήποτε άλλον φάκελο, το Gale κάνει λήψη των 50 πιο πρόσφατων μηνυμάτων σε αυτόν τον φάκελο. Για να δείτε περισσότερα μηνύματα, απλά κυλήστε προς τα κάτω τον κατάλογο συνομιλιών και το Gale θα ανακτήσει περισσότερα μηνύματα αυτόματα."
 
 #: C/overview.page:36(p)
-msgid "Some commands in Geary can act on a group of conversations. To select multiple conversations, hold down the <key>Ctrl</key> key and click each conversation in turn in the conversation list. Alternatively, click the first conversation in a range, then hold down <key>Shift</key> and click the last conversation."
-msgstr "Κάποιες εντολές στο Geary μπορούν να δράσουν σε μια ομάδα συνομιλιών. Για να επιλέξετε πολλές συνομιλίες, κρατήστε πατημένο το πλήκτρο <key>Ctrl</key> και πατήστε κάθε συνομιλία με τη σειρά της στην λίστα συνομιλιών. Εναλλακτικά, πατήστε την πρώτη συνομιλία σε μια περιοχή, έπειτα κρατήστε πατημένο το <key>Shift</key> και πατήστε την τελευταία συνομιλία."
+msgid "Some commands in Gale can act on a group of conversations. To select multiple conversations, hold down the <key>Ctrl</key> key and click each conversation in turn in the conversation list. Alternatively, click the first conversation in a range, then hold down <key>Shift</key> and click the last conversation."
+msgstr "Κάποιες εντολές στο Gale μπορούν να δράσουν σε μια ομάδα συνομιλιών. Για να επιλέξετε πολλές συνομιλίες, κρατήστε πατημένο το πλήκτρο <key>Ctrl</key> και πατήστε κάθε συνομιλία με τη σειρά της στην λίστα συνομιλιών. Εναλλακτικά, πατήστε την πρώτη συνομιλία σε μια περιοχή, έπειτα κρατήστε πατημένο το <key>Shift</key> και πατήστε την τελευταία συνομιλία."
 
 #: C/overview.page:44(title)
 msgid "Message area"
@@ -516,32 +516,32 @@ msgid "The <em>message area</em> displays all messages in the selected conversat
 msgstr "Η <em>περιοχή μηνυμάτων</em> εμφανίζει όλα τα μηνύματα στην επιλεγμένη συνομιλία, με τα πιο παλιά μηνύματα στην κορυφή."
 
 #: C/overview.page:47(p)
-msgid "At the upper right of each message, Geary displays a dropdown arrow that lets you open the <em>message menu</em> with commands that operate on the message."
-msgstr "Επάνω δεξιά σε κάθε μήνυμα, το Geary εμφανίζει ένα αναπτυσσόμενο βέλος που σας επιτρέπει να ανοίξετε το <em>μενού μηνυμάτων</em> με εντολές που επιδρούν στο μήνυμα."
+msgid "At the upper right of each message, Gale displays a dropdown arrow that lets you open the <em>message menu</em> with commands that operate on the message."
+msgstr "Επάνω δεξιά σε κάθε μήνυμα, το Gale εμφανίζει ένα αναπτυσσόμενο βέλος που σας επιτρέπει να ανοίξετε το <em>μενού μηνυμάτων</em> με εντολές που επιδρούν στο μήνυμα."
 
 #: C/overview.page:49(p)
-msgid "When you view a conversation, Geary collapses messages that you've already read. Click collapsed messages to expand them. Click an expanded message's header to collapse it."
-msgstr "Όταν προβάλετε μια συνομιλία, το Geary συμπτύσσει τα μηνύματα που έχετε ήδη διαβάσει. Πατήστε τα συνεπτυγμένα μηνύματα για να τα αναπτύξετε. Πατήστε την κεφαλίδα ενός ανεπτυγμένου μηνύματος για να το συμπτύξετε."
+msgid "When you view a conversation, Gale collapses messages that you've already read. Click collapsed messages to expand them. Click an expanded message's header to collapse it."
+msgstr "Όταν προβάλετε μια συνομιλία, το Gale συμπτύσσει τα μηνύματα που έχετε ήδη διαβάσει. Πατήστε τα συνεπτυγμένα μηνύματα για να τα αναπτύξετε. Πατήστε την κεφαλίδα ενός ανεπτυγμένου μηνύματος για να το συμπτύξετε."
 
 #: C/overview.page:50(p)
 msgid "Any attachments in a message appear at the bottom of the message. You can click an attachment to open it or right-click to save it."
 msgstr "Όλα τα συνημμένα σε ένα μήνυμα εμφανίζονται στο τέλος του μηνύματος. Μπορείτε να κάνετε κλικ σε ένα συνημμένο για να το ανοίξετε ή δεξί κλικ για να το αποθηκεύσετε."
 
 #: C/overview.page:52(p)
-msgid "Geary uses <link href=\"https://secure.gravatar.com/\">Gravatar</link> to display an avatar for each message's sender in its header."
-msgstr "Το Geary χρησιμοποιεί το <link href=\"https://secure.gravatar.com/\">Gravatar</link> για να εμφανίσετε ένα άβαταρ για τον αποστολέα κάθε μηνύματος στην επικεφαλίδα του."
+msgid "Gale uses <link href=\"https://secure.gravatar.com/\">Gravatar</link> to display an avatar for each message's sender in its header."
+msgstr "Το Gale χρησιμοποιεί το <link href=\"https://secure.gravatar.com/\">Gravatar</link> για να εμφανίσετε ένα άβαταρ για τον αποστολέα κάθε μηνύματος στην επικεφαλίδα του."
 
 #: C/limits.page:11(title)
 msgid "Limitations"
 msgstr "Περιορισμοί"
 
 #: C/limits.page:12(p)
-msgid "Geary is still in early development. Geary supports IMAP and has been tested with Gmail, Yahoo, and the free Dovecot mail server. Experimental support for Outlook.com is provided. Geary may not yet work well with some IMAP servers. At this time Geary is still missing numerous features including offline mode."
-msgstr "Το Geary είναι ακόμα στην πρώιμη ανάπτυξη. Το Geary υποστηρίζει IMAP και έχει δοκιμαστεί με Gmail, Yahoo και τον ελεύθερο διακομιστή αλληλογραφίας Dovecot. Πειραματική υποστήριξη παρέχεται για το Outlook.com. Το Geary ενδέχεται να μην δουλεύει ακόμα καλά με κάποιους διακομιστές IMAP. Αυτήν την περίοδο στο Geary λείπουν ακόμα πολυάριθμες λειτουργίες συμπεριλαμβανόμενης της λειτουργίας χωρίς σύνδεση."
+msgid "Gale is still in early development. Gale supports IMAP and has been tested with Gmail, Yahoo, and the free Dovecot mail server. Experimental support for Outlook.com is provided. Gale may not yet work well with some IMAP servers. At this time Gale is still missing numerous features including offline mode."
+msgstr "Το Gale είναι ακόμα στην πρώιμη ανάπτυξη. Το Gale υποστηρίζει IMAP και έχει δοκιμαστεί με Gmail, Yahoo και τον ελεύθερο διακομιστή αλληλογραφίας Dovecot. Πειραματική υποστήριξη παρέχεται για το Outlook.com. Το Gale ενδέχεται να μην δουλεύει ακόμα καλά με κάποιους διακομιστές IMAP. Αυτήν την περίοδο στο Gale λείπουν ακόμα πολυάριθμες λειτουργίες συμπεριλαμβανόμενης της λειτουργίας χωρίς σύνδεση."
 
 #: C/limits.page:14(p)
-msgid "To learn more about the features we're working on and the future of Geary, please visit Geary's <link href=\"https://wiki.gnome.org/Apps/Geary\">wiki page</link>."
-msgstr "Για να μάθετε περισσότερα για τις λειτουργίες στις οποίες δουλεύουμε και το μέλλον του Geary, παρακαλούμε επισκεφτείτε τη <link href=\"https://wiki.gnome.org/Apps/Geary\">σελίδα wiki</link> του Geary."
+msgid "To learn more about the features we're working on and the future of Gale, please visit Gale's <link href=\"https://github.com/dragosboca/gale\">wiki page</link>."
+msgstr "Για να μάθετε περισσότερα για τις λειτουργίες στις οποίες δουλεύουμε και το μέλλον του Gale, παρακαλούμε επισκεφτείτε τη <link href=\"https://github.com/dragosboca/gale\">σελίδα wiki</link> του Gale."
 
 #: C/label.page:10(title)
 msgid "Label or move a conversation"
@@ -552,8 +552,8 @@ msgid "Label a conversation"
 msgstr "Ονομάστε μια συνομιλία"
 
 #: C/label.page:13(p)
-msgid "Geary lets you apply one or more <em>labels</em> to each conversation. Geary labels correspond to labels in Gmail, or ordinary folders in other mail services."
-msgstr "Το Geary σας επιτρέπει να εφαρμόσετε μία ή περισσότερες <em>ετικέτες</em> για κάθε συνομιλία. Οι ετικέτες Geary αντιστοιχούν στου Gmail, ή σε κοινούς φακέλους σε άλλες υπηρεσίες αλληλογραφίας."
+msgid "Gale lets you apply one or more <em>labels</em> to each conversation. Gale labels correspond to labels in Gmail, or ordinary folders in other mail services."
+msgstr "Το Gale σας επιτρέπει να εφαρμόσετε μία ή περισσότερες <em>ετικέτες</em> για κάθε συνομιλία. Οι ετικέτες Gale αντιστοιχούν στου Gmail, ή σε κοινούς φακέλους σε άλλες υπηρεσίες αλληλογραφίας."
 
 #: C/label.page:15(p)
 msgid "To label one or more conversations, first select the conversation(s), then do either of the following:"
@@ -586,20 +586,20 @@ msgstr "Μεταφέρτε τις συνομιλίες από τον κατάλ�
 #. When image changes, this message will be marked fuzzy or untranslated for you.
 #. It doesn't matter what you translate it to: it's not used at all.
 #: C/index.page:5(None)
-msgid "@@image: 'figures/geary.svg'; md5=18b50c9e10fe5256ae1cb12aaa3a7600"
-msgstr "@@image: 'figures/geary.svg'· md5=18b50c9e10fe5256ae1cb12aaa3a7600"
+msgid "@@image: 'figures/gale.svg'; md5=18b50c9e10fe5256ae1cb12aaa3a7600"
+msgstr "@@image: 'figures/gale.svg'· md5=18b50c9e10fe5256ae1cb12aaa3a7600"
 
 #: C/index.page:5(title)
-msgid "<media type=\"image\" src=\"figures/geary.svg\"/> Geary"
-msgstr "<media type=\"image\" src=\"figures/geary.svg\"/> Geary"
+msgid "<media type=\"image\" src=\"figures/gale.svg\"/> Gale"
+msgstr "<media type=\"image\" src=\"figures/gale.svg\"/> Gale"
 
 #: C/index.page:9(title)
 msgid "Introduction"
 msgstr "Εισαγωγή"
 
 #: C/index.page:13(title)
-msgid "Using Geary"
-msgstr "Χρήση του Geary"
+msgid "Using Gale"
+msgstr "Χρήση του Gale"
 
 #: C/index.page:17(title)
 msgid "Bugs"
@@ -610,28 +610,28 @@ msgid "Think you've found a bug?"
 msgstr "Νομίζετε ότι έχετε βρει ένα σφάλμα;"
 
 #: C/bugs.page:9(p)
-msgid "If you suspect you've found a bug in Geary, follow these steps to report it:"
-msgstr "Αν υποψιάζεστε ότι έχετε βρει ένα σφάλμα στο Geary, ακολουθήστε αυτά τα βήματα για να το αναφέρετε:"
+msgid "If you suspect you've found a bug in Gale, follow these steps to report it:"
+msgstr "Αν υποψιάζεστε ότι έχετε βρει ένα σφάλμα στο Gale, ακολουθήστε αυτά τα βήματα για να το αναφέρετε:"
 
 #: C/bugs.page:11(p)
-msgid "Search Geary's <link href=\"https://bugzilla.gnome.org/browse.cgi?product=geary\">bug database</link> to see if someone else has reported the bug."
-msgstr "Αναζητήστε στην <link href=\"https://bugzilla.gnome.org/browse.cgi?product=geary\">βάση δεδομένων σφαλμάτων</link> του Geary για να δείτε αν κάποιος άλλος έχει αναφέρει το σφάλμα."
+msgid "Search Gale's <link href=\"https://bugzilla.gnome.org/browse.cgi?product=gale\">bug database</link> to see if someone else has reported the bug."
+msgstr "Αναζητήστε στην <link href=\"https://bugzilla.gnome.org/browse.cgi?product=gale\">βάση δεδομένων σφαλμάτων</link> του Gale για να δείτε αν κάποιος άλλος έχει αναφέρει το σφάλμα."
 
 #: C/bugs.page:13(p)
-msgid "Don't see your bug listed? Congratulations! You've found a new bug. To create an bug report, create an account on GNOME's Bugzilla and <link href=\"https://bugzilla.gnome.org/enter_bug.cgi?product=geary\">file a new bug</link>. Be as specific as you can and describe the steps to reproduce it. Don't forget to include details about your operating system and what version of Geary you're running."
-msgstr "Δεν βλέπετε το σφάλμα σας καταχωρισμένο; Συγχαρητήρια! Έχετε βρεί ένα νέο σφάλμα. Για να δημιουργήσετε μια αναφορά σφάλματος, δημιουργήστε έναν λογαριασμό στο Bugzilla του GNOME και <link href=\"https://bugzilla.gnome.org/enter_bug.cgi?product=geary\">υποβάλετε ένα νέο σφάλμα</link>. Να είστε όσο περισσότερο συγκεκριμένοι μπορείτε και να περιγράψετε τα βήματα για την αναπαραγωγή του. Μην ξεχάσετε να συμπεριλάβετε λεπτομέρειες για το λειτουργικό σας σύστημα και ποια έκδοση του Geary εκτελείτε."
+msgid "Don't see your bug listed? Congratulations! You've found a new bug. To create an bug report, create an account on GNOME's Bugzilla and <link href=\"https://bugzilla.gnome.org/enter_bug.cgi?product=gale\">file a new bug</link>. Be as specific as you can and describe the steps to reproduce it. Don't forget to include details about your operating system and what version of Gale you're running."
+msgstr "Δεν βλέπετε το σφάλμα σας καταχωρισμένο; Συγχαρητήρια! Έχετε βρεί ένα νέο σφάλμα. Για να δημιουργήσετε μια αναφορά σφάλματος, δημιουργήστε έναν λογαριασμό στο Bugzilla του GNOME και <link href=\"https://bugzilla.gnome.org/enter_bug.cgi?product=gale\">υποβάλετε ένα νέο σφάλμα</link>. Να είστε όσο περισσότερο συγκεκριμένοι μπορείτε και να περιγράψετε τα βήματα για την αναπαραγωγή του. Μην ξεχάσετε να συμπεριλάβετε λεπτομέρειες για το λειτουργικό σας σύστημα και ποια έκδοση του Gale εκτελείτε."
 
 #: C/bugs.page:18(p)
-msgid "For general inquiries, please join the <link href=\"https://mail.gnome.org/mailman/listinfo/geary-list\"> Geary mailing list</link>."
-msgstr "Για γενικές αναζητήσεις, παρακαλούμε συμμετάσχετε στην <link href=\"https://mail.gnome.org/mailman/listinfo/geary-list\">λίστα αλληλογραφίας Geary</link>."
+msgid "For general inquiries, please join the <link href=\"https://mail.gnome.org/mailman/listinfo/gale-list\"> Gale mailing list</link>."
+msgstr "Για γενικές αναζητήσεις, παρακαλούμε συμμετάσχετε στην <link href=\"https://mail.gnome.org/mailman/listinfo/gale-list\">λίστα αλληλογραφίας Gale</link>."
 
 #: C/archive.page:10(title)
 msgid "Delete or archive a message"
 msgstr "Διαγραφή ή αρχειοθέτηση μηνύματος"
 
 #: C/archive.page:12(p)
-msgid "When you use Geary with a Gmail account, Geary lets you <em>archive</em> messages. The <gui>Archive</gui> toolbar button archives the selected conversation(s). Archived messages appear in the <gui>All Mail</gui> folder."
-msgstr "Όταν χρησιμοποιείτε το Geary με έναν λογαριασμό Gmail, το Geary σας επιτρέπει να <em>αρχειοθετείτε</em> μηνύματα. Το πλήκτρο εργαλειοθήκης <gui>Αρχειοθήκη</gui>, αρχειοθετεί τις επιλεγμένες συνομιλίες. Τα αρχειοθετημένα μηνύματα εμφανίζονται στον φάκελο <gui>Όλη η αλληλογραφία</gui>."
+msgid "When you use Gale with a Gmail account, Gale lets you <em>archive</em> messages. The <gui>Archive</gui> toolbar button archives the selected conversation(s). Archived messages appear in the <gui>All Mail</gui> folder."
+msgstr "Όταν χρησιμοποιείτε το Gale με έναν λογαριασμό Gmail, το Gale σας επιτρέπει να <em>αρχειοθετείτε</em> μηνύματα. Το πλήκτρο εργαλειοθήκης <gui>Αρχειοθήκη</gui>, αρχειοθετεί τις επιλεγμένες συνομιλίες. Τα αρχειοθετημένα μηνύματα εμφανίζονται στον φάκελο <gui>Όλη η αλληλογραφία</gui>."
 
 #: C/archive.page:16(p)
 msgid "With other mail servers, you can trash or delete, but not archive, messages. To move one or more conversations to the <gui>Trash</gui> folder, select them and press the <gui>Trash</gui> button on the toolbar. To permanently delete the conversations, hold down <key>Shift</key> and press the <gui>Delete</gui> button that appears in place of the <gui>Trash</gui> button."
@@ -646,20 +646,20 @@ msgid "Adding accounts"
 msgstr "Προσθήκη λογαριασμών"
 
 #: C/accounts.page:15(p)
-msgid "The first time you start Geary, you will be prompted to add an email account. On this screen, select if your account is Gmail, Yahoo, Outlook.com, or other. For other account types, you will need to enter your IMAP and SMTP login settings manually."
-msgstr "Την πρώτη φορά που ξεκινάτε το Geary, θα σας ζητηθεί να προσθέσετε έναν λογαριασμό αλληλογραφίας. Σε αυτήν την οθόνη, επιλέξτε αν ο λογαριασμός σας είναι Gmail, Yahoo, Outlook.com, ή άλλος. Για άλλους τύπους λογαριασμών, θα χρειαστεί να εισάγετε τις ρυθμίσεις σύνδεσης IMAP και SMTP χειροκίνητα."
+msgid "The first time you start Gale, you will be prompted to add an email account. On this screen, select if your account is Gmail, Yahoo, Outlook.com, or other. For other account types, you will need to enter your IMAP and SMTP login settings manually."
+msgstr "Την πρώτη φορά που ξεκινάτε το Gale, θα σας ζητηθεί να προσθέσετε έναν λογαριασμό αλληλογραφίας. Σε αυτήν την οθόνη, επιλέξτε αν ο λογαριασμός σας είναι Gmail, Yahoo, Outlook.com, ή άλλος. Για άλλους τύπους λογαριασμών, θα χρειαστεί να εισάγετε τις ρυθμίσεις σύνδεσης IMAP και SMTP χειροκίνητα."
 
 #: C/accounts.page:19(p)
-msgid "Additional accounts can be added from the Accounts dialog. The <gui>Accounts</gui> option is available in either Geary's application menu or the gear menu in the upper-right of the toolbar. (The location depends on the install desktop shell. For GNOME Shell and Unity, the application menu is available near the top-left corner of the screen.) Alternately, <keyseq><key>Ctrl</key><key>M</key></keyseq> will open the Accounts dialog. To add an account, click the + button."
-msgstr "Πρόσθετοι λογαριασμοί μπορούν να προστεθούν από το παράθυρο διαλόγου Λογαριασμοί. Η επιλογή <gui>Λογαριασμοί</gui> είναι διαθέσιμη είτε στο μενού εφαρμογών Geary ή στο μενού με το γρανάζι στην επάνω δεξιά γωνία της γραμμής εργαλείων. (Η θέση εξαρτάται από την εγκατάσταση του κελύφους επιφάνειας εργασίας. Για το κέλυφος GNOME και Unity, το μενού της εφαρμογής είναι διαθέσιμο κοντά στην επάνω αριστερή γωνία της οθόνης.) Εναλλακτικά, το <keyseq><key>Ctrl</key><key>M</key></keyseq> θα ανοίξει το παράθυρο διαλόγου Λογαριασμοί. Για να προσθέσετε ένα λογαριασμό, πατήστε το κουμπί +."
+msgid "Additional accounts can be added from the Accounts dialog. The <gui>Accounts</gui> option is available in either Gale's application menu or the gear menu in the upper-right of the toolbar. (The location depends on the install desktop shell. For GNOME Shell and Unity, the application menu is available near the top-left corner of the screen.) Alternately, <keyseq><key>Ctrl</key><key>M</key></keyseq> will open the Accounts dialog. To add an account, click the + button."
+msgstr "Πρόσθετοι λογαριασμοί μπορούν να προστεθούν από το παράθυρο διαλόγου Λογαριασμοί. Η επιλογή <gui>Λογαριασμοί</gui> είναι διαθέσιμη είτε στο μενού εφαρμογών Gale ή στο μενού με το γρανάζι στην επάνω δεξιά γωνία της γραμμής εργαλείων. (Η θέση εξαρτάται από την εγκατάσταση του κελύφους επιφάνειας εργασίας. Για το κέλυφος GNOME και Unity, το μενού της εφαρμογής είναι διαθέσιμο κοντά στην επάνω αριστερή γωνία της οθόνης.) Εναλλακτικά, το <keyseq><key>Ctrl</key><key>M</key></keyseq> θα ανοίξει το παράθυρο διαλόγου Λογαριασμοί. Για να προσθέσετε ένα λογαριασμό, πατήστε το κουμπί +."
 
 #: C/accounts.page:28(title)
 msgid "Editing existing accounts"
 msgstr "Επεξεργασία υπαρχόντων λογαριασμών"
 
 #: C/accounts.page:30(p)
-msgid "From the Accounts dialog, select an account and click the pencil icon to change various settings. Please note that Geary cannot change server settings on an existing account. If you need to change your IMAP or SMTP server, you will need to delete the account and re-add it."
-msgstr "Από τον διάλογο λογαριασμών, επιλέξτε έναν λογαριασμό και πατήστε το εικονίδιο μολυβιού για να αλλάξετε ποικίλες ρυθμίσεις. Παρακαλούμε σημειώστε ότι το Geary δεν μπορεί να αλλάξει τις ρυθμίσεις διακομιστή σε έναν υπάρχοντα λογαριασμό. Αν χρειαστείτε να αλλάξετε τον διακομιστή σας IMAP ή SMTP, θα χρειαστείτε να διαγράψετε τον λογαριασμό και να τον ξαναπροσθέσετε."
+msgid "From the Accounts dialog, select an account and click the pencil icon to change various settings. Please note that Gale cannot change server settings on an existing account. If you need to change your IMAP or SMTP server, you will need to delete the account and re-add it."
+msgstr "Από τον διάλογο λογαριασμών, επιλέξτε έναν λογαριασμό και πατήστε το εικονίδιο μολυβιού για να αλλάξετε ποικίλες ρυθμίσεις. Παρακαλούμε σημειώστε ότι το Gale δεν μπορεί να αλλάξει τις ρυθμίσεις διακομιστή σε έναν υπάρχοντα λογαριασμό. Αν χρειαστείτε να αλλάξετε τον διακομιστή σας IMAP ή SMTP, θα χρειαστείτε να διαγράψετε τον λογαριασμό και να τον ξαναπροσθέσετε."
 
 #: C/accounts.page:34(p)
 msgid "To change the order that accounts are displayed in the folder list, drag the accounts in the Accounts dialog to the desired order."
@@ -670,20 +670,20 @@ msgid "There are some advanced options available when editing accounts:"
 msgstr "Υπάρχουν κάποιες προηγμένες επιλογές που είναι διαθέσιμες κατά την επεξεργασία των λογαριασμών:"
 
 #: C/accounts.page:39(p)
-msgid "The <gui>Save sent mail</gui> checkbox controls whether Geary will push successfully sent messages up to the account's <gui>Sent Mail</gui> folder. For Gmail accounts, this happens automatically. Yahoo and some other accounts can be configured to do this automatically as well. For other accounts, if you disable this setting, you may be unable to view messages you've sent."
-msgstr "Το πλαίσιο ελέγχου <gui>Αποθήκευση απεσταλμένων</gui> ελέγχει αν το Geary θα προωθήσει με επιτυχία τα απεσταλμένα μηνύματα στον φάκελο <gui>Απεσταλμένων</gui> του λογαριασμού σας. Για τους λογαριασμούς Gmail, αυτό συμβαίνει αυτόματα. Το Yahoo και ορισμένοι άλλοι πελάτες μπορούν να ρυθμιστούν για να γίνει αυτό αυτόματα. Για άλλους λογαριασμούς, αν απενεργοποιήσετε αυτή τη ρύθμιση, μπορεί να μην είστε σε θέση, να δείτε τα μηνύματα που έχετε στείλει."
+msgid "The <gui>Save sent mail</gui> checkbox controls whether Gale will push successfully sent messages up to the account's <gui>Sent Mail</gui> folder. For Gmail accounts, this happens automatically. Yahoo and some other accounts can be configured to do this automatically as well. For other accounts, if you disable this setting, you may be unable to view messages you've sent."
+msgstr "Το πλαίσιο ελέγχου <gui>Αποθήκευση απεσταλμένων</gui> ελέγχει αν το Gale θα προωθήσει με επιτυχία τα απεσταλμένα μηνύματα στον φάκελο <gui>Απεσταλμένων</gui> του λογαριασμού σας. Για τους λογαριασμούς Gmail, αυτό συμβαίνει αυτόματα. Το Yahoo και ορισμένοι άλλοι πελάτες μπορούν να ρυθμιστούν για να γίνει αυτό αυτόματα. Για άλλους λογαριασμούς, αν απενεργοποιήσετε αυτή τη ρύθμιση, μπορεί να μην είστε σε θέση, να δείτε τα μηνύματα που έχετε στείλει."
 
 #: C/accounts.page:45(p)
-msgid "The <gui>Download mail</gui> drop-down allows you to configure how much mail Geary will keep locally. Geary can only use locally available mail when searching and forming conversations."
-msgstr "Η αναπτυσσόμενη <gui>Λήψη αλληλογραφίας</gui> σας επιτρέπει να ρυθμίσετε πόσα μηνύματα αλληλογραφίας θα κρατήσει το Geary τοπικά. Το Geary μπορεί να χρησιμοποιήσει μόνο μηνύματα σε τοπικό επίπεδο κατα την αναζήτηση και διαμόρφωση συνομιλιών."
+msgid "The <gui>Download mail</gui> drop-down allows you to configure how much mail Gale will keep locally. Gale can only use locally available mail when searching and forming conversations."
+msgstr "Η αναπτυσσόμενη <gui>Λήψη αλληλογραφίας</gui> σας επιτρέπει να ρυθμίσετε πόσα μηνύματα αλληλογραφίας θα κρατήσει το Gale τοπικά. Το Gale μπορεί να χρησιμοποιήσει μόνο μηνύματα σε τοπικό επίπεδο κατα την αναζήτηση και διαμόρφωση συνομιλιών."
 
 #: C/accounts.page:53(title)
 msgid "Removing accounts"
 msgstr "Αφαίρεση λογαριασμών"
 
 #: C/accounts.page:55(p)
-msgid "To delete an account, open the Accounts dialog, select the account, and press the - button. Geary will delete all information associated with the account."
-msgstr "Για να διαγράψετε έναν λογαριασμό, ανοίξτε τον διάλογο λογαριασμών, επιλέξτε τον λογαριασμό και πατήστε το πλήκτρο -. Το Geary θα διαγράψει όλες τις πληροφορίες που σχετίζονται με τον λογαριασμό."
+msgid "To delete an account, open the Accounts dialog, select the account, and press the - button. Gale will delete all information associated with the account."
+msgstr "Για να διαγράψετε έναν λογαριασμό, ανοίξτε τον διάλογο λογαριασμών, επιλέξτε τον λογαριασμό και πατήστε το πλήκτρο -. Το Gale θα διαγράψει όλες τις πληροφορίες που σχετίζονται με τον λογαριασμό."
 
 #. Put one translator per line, in the form of NAME <EMAIL>, YEAR1, YEAR2
 #: C/accounts.page:0(None)
@@ -693,10 +693,10 @@ msgstr ""
 "Μαρία Μαυρίδου <mavridou@gmail.com>, 2014"
 
 #~ msgid ""
-#~ "To set preferences in Geary, click the gear menu at the upper right of "
+#~ "To set preferences in Gale, click the gear menu at the upper right of "
 #~ "the toolbar and choose <gui>Preferences</gui>."
 #~ msgstr ""
-#~ "Για να ορίσετε τις προτιμήσεις στο Geary, πατήστε το μενού με το γρανάζι "
+#~ "Για να ορίσετε τις προτιμήσεις στο Gale, πατήστε το μενού με το γρανάζι "
 #~ "στα πάνω δεξιά της εργαλειοθήκης και επιλέξτε <gui>Προτιμήσεις</gui>."
 
 #~ msgid ""

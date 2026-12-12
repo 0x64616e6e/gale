@@ -4,27 +4,27 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-private class Geary.App.FetchOperation : Geary.App.AsyncFolderOperation {
-    public override Type folder_type { get { return typeof(Geary.Folder); } }
+private class Gale.App.FetchOperation : Gale.App.AsyncFolderOperation {
+    public override Type folder_type { get { return typeof(Gale.Folder); } }
 
-    public Geary.Email? result = null;
-    public Geary.Email.Field required_fields;
-    public Geary.Folder.ListFlags flags;
+    public Gale.Email? result = null;
+    public Gale.Email.Field required_fields;
+    public Gale.Folder.ListFlags flags;
 
-    public FetchOperation(Geary.Email.Field required_fields, Geary.Folder.ListFlags flags) {
+    public FetchOperation(Gale.Email.Field required_fields, Gale.Folder.ListFlags flags) {
         this.required_fields = required_fields;
         this.flags = flags;
     }
 
-    public override async Gee.Collection<Geary.EmailIdentifier> execute_async(
-        Geary.Folder folder, Gee.Collection<Geary.EmailIdentifier> ids,
+    public override async Gee.Collection<Gale.EmailIdentifier> execute_async(
+        Gale.Folder folder, Gee.Collection<Gale.EmailIdentifier> ids,
         Cancellable? cancellable) throws Error {
         assert(result == null);
-        Geary.EmailIdentifier? id = Collection.first(ids);
+        Gale.EmailIdentifier? id = Collection.first(ids);
         assert(id != null);
 
         result = yield folder.fetch_email_async(
             id, required_fields, flags, cancellable);
-        return Geary.iterate<Geary.EmailIdentifier>(id).to_array_list();
+        return Gale.iterate<Gale.EmailIdentifier>(id).to_array_list();
     }
 }

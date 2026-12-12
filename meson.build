@@ -1,4 +1,4 @@
-project('geary', [ 'vala', 'c' ],
+project('gale', [ 'vala', 'c' ],
   version: '46.0',
   license: 'LGPL-2.1-or-later',
   meson_version: '>= 1.7',
@@ -26,11 +26,11 @@ elif profile != 'release'
 endif
 
 # Configurable install dirs
-geary_prefix = get_option('prefix')
-bin_dir = geary_prefix / get_option('bindir')
-data_dir = geary_prefix / get_option('datadir')
-lib_dir = geary_prefix / get_option('libdir')
-locale_dir = geary_prefix / get_option('localedir')
+gale_prefix = get_option('prefix')
+bin_dir = gale_prefix / get_option('bindir')
+data_dir = gale_prefix / get_option('datadir')
+lib_dir = gale_prefix / get_option('libdir')
+locale_dir = gale_prefix / get_option('localedir')
 
 # Source dirs
 metadata_dir = meson.project_source_root() / 'bindings'/ 'metadata'
@@ -169,7 +169,7 @@ if not libhandy.found()
     'libhandy',
     default_options: [
       'examples=false',
-      'package_subdir=geary',
+      'package_subdir=gale',
       'tests=false',
     ]
   )
@@ -192,8 +192,8 @@ libmessagingmenu_dep = dependency('messaging-menu', version: '>= 12.10', require
 #
 
 # Build variables
-geary_id = 'org.gnome.Geary@0@'.format(appid_suffix)
-geary_version = meson.project_version()
+gale_id = 'io.github.dragosboca.Gale@0@'.format(appid_suffix)
+gale_version = meson.project_version()
 revno = get_option('revno')
 if revno == ''
   revno = run_command('build-aux/git_version.py', check: false).stdout().strip()
@@ -204,7 +204,7 @@ i18n = import('i18n')
 
 # Static install dirs
 dbus_services_dir = data_dir / 'dbus-1' / 'services'
-client_lib_dir = lib_dir / 'geary'
+client_lib_dir = lib_dir / 'gale'
 plugins_dir = client_lib_dir / 'plugins'
 web_extensions_dir = client_lib_dir / 'web-extensions'
 

@@ -13,7 +13,7 @@
  * delivers messages with `users.messages.send`. Gmail saves sent
  * messages in Sent itself.
  */
-internal class Geary.GmailApi.SendService : Smtp.ClientService {
+internal class Gale.GmailApi.SendService : Smtp.ClientService {
 
     private RestClient client;
 

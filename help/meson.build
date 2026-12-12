@@ -1,4 +1,4 @@
-geary_help_pages = [
+gale_help_pages = [
   'accounts.page',
   'archive.page',
   'bugs.page',
@@ -14,11 +14,11 @@ geary_help_pages = [
   'write.page',
 ]
 
-geary_help_media = [
-  'figures/geary.svg'
+gale_help_media = [
+  'figures/gale.svg'
 ]
 
 gnome.yelp(meson.project_name(),
-  sources: geary_help_pages,
-  media: geary_help_media
+  sources: gale_help_pages,
+  media: gale_help_media
 )

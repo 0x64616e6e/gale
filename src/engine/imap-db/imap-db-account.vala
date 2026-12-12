@@ -6,17 +6,17 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-private class Geary.ImapDB.Account : BaseObject {
+private class Gale.ImapDB.Account : BaseObject {
 
     // Storage path names
-    private const string DB_FILENAME = "geary.db";
+    private const string DB_FILENAME = "gale.db";
     private const string ATTACHMENTS_DIR = "attachments";
 
 
-    private class FolderReference : Geary.SmartReference {
-        public Geary.FolderPath path;
+    private class FolderReference : Gale.SmartReference {
+        public Gale.FolderPath path;
 
-        public FolderReference(ImapDB.Folder folder, Geary.FolderPath path) {
+        public FolderReference(ImapDB.Folder folder, Gale.FolderPath path) {
             base (folder);
 
             this.path = path;
@@ -34,7 +34,7 @@ private class Geary.ImapDB.Account : BaseObject {
      * @see list_folders_async
      */
     public Imap.FolderRoot imap_folder_root {
-        get; private set; default = new Imap.FolderRoot("$geary-imap");
+        get; private set; default = new Imap.FolderRoot("$gale-imap");
     }
 
     public SimpleProgressMonitor upgrade_monitor {
@@ -52,8 +52,8 @@ private class Geary.ImapDB.Account : BaseObject {
     private string name;
     private GLib.File db_file;
     private GLib.File attachments_dir;
-    private Gee.HashMap<Geary.FolderPath, FolderReference> folder_refs =
-        new Gee.HashMap<Geary.FolderPath, FolderReference>();
+    private Gee.HashMap<Gale.FolderPath, FolderReference> folder_refs =
+        new Gee.HashMap<Gale.FolderPath, FolderReference>();
     private Cancellable? background_cancellable = null;
 
     public Account(AccountInformation config,
@@ -160,16 +160,16 @@ private class Geary.ImapDB.Account : BaseObject {
         this.folder_refs.clear();
     }
 
-    public async Folder clone_folder_async(Geary.Imap.Folder imap_folder,
+    public async Folder clone_folder_async(Gale.Imap.Folder imap_folder,
                                            GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open();
 
-        Geary.Imap.FolderProperties properties = imap_folder.properties;
-        Geary.FolderPath path = imap_folder.path;
+        Gale.Imap.FolderProperties properties = imap_folder.properties;
+        Gale.FolderPath path = imap_folder.path;
 
         // XXX this should really be a db table constraint
-        Geary.ImapDB.Folder? folder = get_local_folder(path);
+        Gale.ImapDB.Folder? folder = get_local_folder(path);
         if (folder != null) {
             throw new EngineError.ALREADY_EXISTS(
                 "Folder with path already exists: %s", path.to_string()
@@ -218,7 +218,7 @@ private class Geary.ImapDB.Account : BaseObject {
         return yield fetch_folder_async(path, cancellable);
     }
 
-    public async void delete_folder_async(Geary.FolderPath path,
+    public async void delete_folder_async(Gale.FolderPath path,
                                           GLib.Cancellable? cancellable)
         throws GLib.Error {
         check_open();
@@ -250,18 +250,18 @@ private class Geary.ImapDB.Account : BaseObject {
      * To list all top-level folders, pass in {@link imap_folder_root}
      * as the parent.
      */
-    public async Gee.Collection<Geary.ImapDB.Folder>
-        list_folders_async(Geary.FolderPath parent,
+    public async Gee.Collection<Gale.ImapDB.Folder>
+        list_folders_async(Gale.FolderPath parent,
                            GLib.Cancellable? cancellable)
         throws GLib.Error {
         check_open();
 
         // TODO: A better solution here would be to only pull the FolderProperties if the Folder
         // object itself doesn't already exist
-        Gee.HashMap<Geary.FolderPath, int64?> id_map = new Gee.HashMap<
-            Geary.FolderPath, int64?>();
-        Gee.HashMap<Geary.FolderPath, Geary.Imap.FolderProperties> prop_map = new Gee.HashMap<
-            Geary.FolderPath, Geary.Imap.FolderProperties>();
+        Gee.HashMap<Gale.FolderPath, int64?> id_map = new Gee.HashMap<
+            Gale.FolderPath, int64?>();
+        Gee.HashMap<Gale.FolderPath, Gale.Imap.FolderProperties> prop_map = new Gee.HashMap<
+            Gale.FolderPath, Gale.Imap.FolderProperties>();
         yield db.exec_transaction_async(Db.TransactionType.RO, (cx) => {
             int64 parent_id = Db.INVALID_ROWID;
             if (!parent.is_root &&
@@ -287,9 +287,9 @@ private class Geary.ImapDB.Account : BaseObject {
             Db.Result result = stmt.exec(cancellable);
             while (!result.finished) {
                 string basename = result.string_for("name");
-                Geary.FolderPath path = parent.get_child(basename);
-                Geary.Imap.FolderProperties properties = new Geary.Imap.FolderProperties.from_imapdb(
-                    Geary.Imap.MailboxAttributes.deserialize(result.string_for("attributes")),
+                Gale.FolderPath path = parent.get_child(basename);
+                Gale.Imap.FolderProperties properties = new Gale.Imap.FolderProperties.from_imapdb(
+                    Gale.Imap.MailboxAttributes.deserialize(result.string_for("attributes")),
                     result.int_for("last_seen_total"),
                     result.int_for("unread_count"),
                     new Imap.UIDValidity(result.int64_for("uid_validity")),
@@ -319,9 +319,9 @@ private class Geary.ImapDB.Account : BaseObject {
             );
         }
 
-        Gee.Collection<Geary.ImapDB.Folder> folders = new Gee.ArrayList<Geary.ImapDB.Folder>();
-        foreach (Geary.FolderPath path in id_map.keys) {
-            Geary.ImapDB.Folder? folder = get_local_folder(path);
+        Gee.Collection<Gale.ImapDB.Folder> folders = new Gee.ArrayList<Gale.ImapDB.Folder>();
+        foreach (Gale.FolderPath path in id_map.keys) {
+            Gale.ImapDB.Folder? folder = get_local_folder(path);
             if (folder == null && id_map.has_key(path) && prop_map.has_key(path))
                 folder = create_local_folder(path, id_map.get(path), prop_map.get(path));
 
@@ -331,12 +331,12 @@ private class Geary.ImapDB.Account : BaseObject {
         return folders;
     }
 
-    public async Geary.ImapDB.Folder fetch_folder_async(Geary.FolderPath path, Cancellable? cancellable)
+    public async Gale.ImapDB.Folder fetch_folder_async(Gale.FolderPath path, Cancellable? cancellable)
         throws Error {
         check_open();
 
         // check references table first
-        Geary.ImapDB.Folder? folder = get_local_folder(path);
+        Gale.ImapDB.Folder? folder = get_local_folder(path);
         if (folder != null)
             return folder;
 
@@ -357,7 +357,7 @@ private class Geary.ImapDB.Account : BaseObject {
             Db.Result results = stmt.exec(cancellable);
             if (!results.finished) {
                 properties = new Imap.FolderProperties.from_imapdb(
-                    Geary.Imap.MailboxAttributes.deserialize(results.string_for("attributes")),
+                    Gale.Imap.MailboxAttributes.deserialize(results.string_for("attributes")),
                     results.int_for("last_seen_total"),
                     results.int_for("unread_count"),
                     new Imap.UIDValidity(results.int64_for("uid_validity")),
@@ -433,26 +433,26 @@ private class Geary.ImapDB.Account : BaseObject {
         }, cancellable);
     }
 
-    private Geary.ImapDB.Folder? get_local_folder(Geary.FolderPath path) {
+    private Gale.ImapDB.Folder? get_local_folder(Gale.FolderPath path) {
         FolderReference? folder_ref = folder_refs.get(path);
         if (folder_ref == null)
             return null;
 
-        ImapDB.Folder? folder = (Geary.ImapDB.Folder?) folder_ref.get_reference();
+        ImapDB.Folder? folder = (Gale.ImapDB.Folder?) folder_ref.get_reference();
         if (folder == null)
             return null;
 
         return folder;
     }
 
-    private Geary.ImapDB.Folder create_local_folder(Geary.FolderPath path, int64 folder_id,
+    private Gale.ImapDB.Folder create_local_folder(Gale.FolderPath path, int64 folder_id,
         Imap.FolderProperties properties) throws Error {
         // return current if already created
         ImapDB.Folder? folder = get_local_folder(path);
         if (folder != null) {
             folder.set_properties(properties);
         } else {
-            folder = new Geary.ImapDB.Folder(
+            folder = new Gale.ImapDB.Folder(
                 db,
                 path,
                 db.attachments_path,
@@ -473,24 +473,24 @@ private class Geary.ImapDB.Account : BaseObject {
         return folder;
     }
 
-    private void on_folder_reference_broken(Geary.SmartReference reference) {
+    private void on_folder_reference_broken(Gale.SmartReference reference) {
         FolderReference folder_ref = (FolderReference) reference;
 
         // drop from folder references table, all cleaned up
         folder_refs.unset(folder_ref.path);
     }
 
-    public async Gee.MultiMap<Geary.Email, Geary.FolderPath?>? search_message_id_async(
-        Geary.RFC822.MessageID message_id, Geary.Email.Field requested_fields, bool partial_ok,
-        Gee.Collection<Geary.FolderPath?>? folder_blacklist, Geary.EmailFlags? flag_blacklist,
+    public async Gee.MultiMap<Gale.Email, Gale.FolderPath?>? search_message_id_async(
+        Gale.RFC822.MessageID message_id, Gale.Email.Field requested_fields, bool partial_ok,
+        Gee.Collection<Gale.FolderPath?>? folder_blacklist, Gale.EmailFlags? flag_blacklist,
         Cancellable? cancellable = null) throws Error {
         check_open();
 
-        Gee.HashMultiMap<Geary.Email, Geary.FolderPath?> messages
-            = new Gee.HashMultiMap<Geary.Email, Geary.FolderPath?>();
+        Gee.HashMultiMap<Gale.Email, Gale.FolderPath?> messages
+            = new Gee.HashMultiMap<Gale.Email, Gale.FolderPath?>();
 
         if (flag_blacklist != null)
-            requested_fields = requested_fields | Geary.Email.Field.FLAGS;
+            requested_fields = requested_fields | Gale.Email.Field.FLAGS;
 
         yield db.exec_transaction_async(Db.TransactionType.RO, (cx) => {
             Db.Statement stmt = cx.prepare("SELECT id FROM MessageTable WHERE message_id = ? OR in_reply_to = ?");
@@ -500,23 +500,23 @@ private class Geary.ImapDB.Account : BaseObject {
             Db.Result result = stmt.exec(cancellable);
             while (!result.finished) {
                 int64 id = result.int64_at(0);
-                Geary.Email.Field db_fields;
-                MessageRow row = Geary.ImapDB.Folder.do_fetch_message_row(
+                Gale.Email.Field db_fields;
+                MessageRow row = Gale.ImapDB.Folder.do_fetch_message_row(
                     cx, id, requested_fields, out db_fields, cancellable);
 
                 // Ignore any messages that don't have the required fields.
                 if (partial_ok || row.fields.fulfills(requested_fields)) {
-                    Geary.Email email = row.to_email(new Geary.ImapDB.EmailIdentifier(id, null));
+                    Gale.Email email = row.to_email(new Gale.ImapDB.EmailIdentifier(id, null));
                     Attachment.add_attachments(
                         cx, this.db.attachments_path, email, id, cancellable
                     );
 
-                    Gee.Set<Geary.FolderPath>? folders = do_find_email_folders(cx, id, true, cancellable);
+                    Gee.Set<Gale.FolderPath>? folders = do_find_email_folders(cx, id, true, cancellable);
                     if (folders == null) {
                         if (folder_blacklist == null || !folder_blacklist.contains(null))
                             messages.set(email, null);
                     } else {
-                        foreach (Geary.FolderPath path in folders) {
+                        foreach (Gale.FolderPath path in folders) {
                             // If it's in a blacklisted folder, we don't report
                             // it at all.
                             if (folder_blacklist != null && folder_blacklist.contains(path)) {
@@ -557,16 +557,16 @@ private class Geary.ImapDB.Account : BaseObject {
         }
     }
 
-    private string? get_search_ids_sql(Gee.Collection<Geary.EmailIdentifier>? search_ids) throws Error {
+    private string? get_search_ids_sql(Gee.Collection<Gale.EmailIdentifier>? search_ids) throws Error {
         if (search_ids == null)
             return null;
 
         Gee.ArrayList<int64?> ids = new Gee.ArrayList<int64?>();
-        foreach (Geary.EmailIdentifier id in search_ids) {
+        foreach (Gale.EmailIdentifier id in search_ids) {
             ImapDB.EmailIdentifier? imapdb_id = id as ImapDB.EmailIdentifier;
             if (imapdb_id == null) {
                 throw new EngineError.BAD_PARAMETERS(
-                    "search_ids must contain only Geary.ImapDB.EmailIdentifiers");
+                    "search_ids must contain only Gale.ImapDB.EmailIdentifiers");
             }
 
             ids.add(imapdb_id.message_id);
@@ -577,9 +577,9 @@ private class Geary.ImapDB.Account : BaseObject {
         return sql.str;
     }
 
-    public async Gee.Collection<Geary.EmailIdentifier>? search_async(Geary.SearchQuery q,
-        int limit = 100, int offset = 0, Gee.Collection<Geary.FolderPath?>? excluded_folders = null,
-        Gee.Collection<Geary.EmailIdentifier>? search_ids = null, Cancellable? cancellable = null)
+    public async Gee.Collection<Gale.EmailIdentifier>? search_async(Gale.SearchQuery q,
+        int limit = 100, int offset = 0, Gee.Collection<Gale.FolderPath?>? excluded_folders = null,
+        Gee.Collection<Gale.EmailIdentifier>? search_ids = null, Cancellable? cancellable = null)
         throws Error {
 
         debug("Search query: %s", q.to_string());
@@ -636,7 +636,7 @@ private class Geary.ImapDB.Account : BaseObject {
         return matching_ids.is_empty ? null : matching_ids;
     }
 
-    public async Gee.Set<string>? get_search_matches_async(Geary.SearchQuery q,
+    public async Gee.Set<string>? get_search_matches_async(Gale.SearchQuery q,
         Gee.Collection<ImapDB.EmailIdentifier> ids, Cancellable? cancellable = null) throws Error {
         check_open();
         FtsSearchQuery query = check_search_query(q);
@@ -678,8 +678,8 @@ private class Geary.ImapDB.Account : BaseObject {
                     // TODO: once we have a way of deleting messages, we won't be able
                     // to assume that a row id will point to the same email outside of
                     // transactions, because SQLite will reuse row ids.
-                    Geary.Email.Field db_fields;
-                    MessageRow row = Geary.ImapDB.Folder.do_fetch_message_row(
+                    Gale.Email.Field db_fields;
+                    MessageRow row = Gale.ImapDB.Folder.do_fetch_message_row(
                         cx, id.message_id, required_fields, out db_fields, cancellable
                     );
                     if (!row.fields.fulfills(required_fields)) {
@@ -708,17 +708,17 @@ private class Geary.ImapDB.Account : BaseObject {
         return results;
     }
 
-    public async Geary.Email fetch_email_async(ImapDB.EmailIdentifier email_id,
-        Geary.Email.Field required_fields, Cancellable? cancellable = null) throws Error {
+    public async Gale.Email fetch_email_async(ImapDB.EmailIdentifier email_id,
+        Gale.Email.Field required_fields, Cancellable? cancellable = null) throws Error {
         check_open();
 
-        Geary.Email? email = null;
+        Gale.Email? email = null;
         yield db.exec_transaction_async(Db.TransactionType.RO, (cx) => {
             // TODO: once we have a way of deleting messages, we won't be able
             // to assume that a row id will point to the same email outside of
             // transactions, because SQLite will reuse row ids.
-            Geary.Email.Field db_fields;
-            MessageRow row = Geary.ImapDB.Folder.do_fetch_message_row(
+            Gale.Email.Field db_fields;
+            MessageRow row = Gale.ImapDB.Folder.do_fetch_message_row(
                 cx, email_id.message_id, required_fields, out db_fields, cancellable);
 
             if (!row.fields.fulfills(required_fields))
@@ -746,22 +746,22 @@ private class Geary.ImapDB.Account : BaseObject {
      * the email id not being found.
      */
     public async void
-        get_containing_folders_async(Gee.Collection<Geary.EmailIdentifier> ids,
-                                     Gee.MultiMap<Geary.EmailIdentifier,FolderPath>? map,
+        get_containing_folders_async(Gee.Collection<Gale.EmailIdentifier> ids,
+                                     Gee.MultiMap<Gale.EmailIdentifier,FolderPath>? map,
                                      GLib.Cancellable? cancellable)
         throws GLib.Error {
         check_open();
         yield db.exec_transaction_async(Db.TransactionType.RO, (cx, cancellable) => {
-            foreach (Geary.EmailIdentifier id in ids) {
+            foreach (Gale.EmailIdentifier id in ids) {
                 ImapDB.EmailIdentifier? imap_db_id = id as ImapDB.EmailIdentifier;
                 if (imap_db_id == null)
                     continue;
 
-                Gee.Set<Geary.FolderPath>? folders = do_find_email_folders(
+                Gee.Set<Gale.FolderPath>? folders = do_find_email_folders(
                     cx, imap_db_id.message_id, false, cancellable);
                 if (folders != null) {
-                    Geary.Collection.multi_map_set_all<Geary.EmailIdentifier,
-                        Geary.FolderPath>(map, id, folders);
+                    Gale.Collection.multi_map_set_all<Gale.EmailIdentifier,
+                        Gale.FolderPath>(map, id, folders);
                 }
             }
 
@@ -806,8 +806,8 @@ private class Geary.ImapDB.Account : BaseObject {
                     var stmt = cx.prepare(
                         "SELECT id FROM MessageTable WHERE (fields & ?) = ?"
                     );
-                    stmt.bind_uint(0, Geary.ImapDB.Folder.REQUIRED_FTS_FIELDS);
-                    stmt.bind_uint(1, Geary.ImapDB.Folder.REQUIRED_FTS_FIELDS);
+                    stmt.bind_uint(0, Gale.ImapDB.Folder.REQUIRED_FTS_FIELDS);
+                    stmt.bind_uint(1, Gale.ImapDB.Folder.REQUIRED_FTS_FIELDS);
                     result = stmt.exec(cancellable);
                     while (!result.finished) {
                         message_ids.add(result.rowid_at(0));
@@ -848,7 +848,7 @@ private class Geary.ImapDB.Account : BaseObject {
                 // the main thread to slow to a crawl.  This delay means the
                 // update takes more time, but leaves the main thread nice and
                 // snappy the whole time.
-                yield Geary.Scheduler.sleep_ms_async(50);
+                yield Gale.Scheduler.sleep_ms_async(50);
             }
         } catch (Error e) {
             debug("%s: Error populating search table: %s", account_information.id, e.message);
@@ -882,16 +882,16 @@ private class Geary.ImapDB.Account : BaseObject {
                         );
 
                         Email.Field db_fields;
-                        MessageRow row = Geary.ImapDB.Folder.do_fetch_message_row(
+                        MessageRow row = Gale.ImapDB.Folder.do_fetch_message_row(
                             cx, message_id, search_fields, out db_fields, cancellable
                         );
                         Email email = row.to_email(
-                            new Geary.ImapDB.EmailIdentifier(message_id, null)
+                            new Gale.ImapDB.EmailIdentifier(message_id, null)
                         );
                         Attachment.add_attachments(
                             cx, this.db.attachments_path, email, message_id, cancellable
                         );
-                        Geary.ImapDB.Folder.do_add_email_to_search_table(
+                        Gale.ImapDB.Folder.do_add_email_to_search_table(
                             cx, message_id, email, cancellable
                         );
                     } catch (GLib.Error e) {
@@ -946,7 +946,7 @@ private class Geary.ImapDB.Account : BaseObject {
     // there is a logical problem traversing it, returns false with
     // folder_id set to Db.INVALID_ROWID.
     internal bool do_fetch_folder_id(Db.Connection cx,
-                                     Geary.FolderPath path,
+                                     Gale.FolderPath path,
                                      bool create,
                                      out int64 folder_id,
                                      GLib.Cancellable? cancellable)
@@ -1037,7 +1037,7 @@ private class Geary.ImapDB.Account : BaseObject {
 
     // For a message row id, return a set of all folders it's in, or null if
     // it's not in any folders.
-    private Gee.Set<Geary.FolderPath>?
+    private Gee.Set<Gale.FolderPath>?
         do_find_email_folders(Db.Connection cx,
                               int64 message_id,
                               bool include_removed,
@@ -1053,10 +1053,10 @@ private class Geary.ImapDB.Account : BaseObject {
         if (result.finished)
             return null;
 
-        Gee.HashSet<Geary.FolderPath> folder_paths = new Gee.HashSet<Geary.FolderPath>();
+        Gee.HashSet<Gale.FolderPath> folder_paths = new Gee.HashSet<Gale.FolderPath>();
         while (!result.finished) {
             int64 folder_id = result.int64_at(0);
-            Geary.FolderPath? path = do_find_folder_path(cx, folder_id, cancellable);
+            Gale.FolderPath? path = do_find_folder_path(cx, folder_id, cancellable);
             if (path != null)
                 folder_paths.add(path);
 
@@ -1069,7 +1069,7 @@ private class Geary.ImapDB.Account : BaseObject {
     // For a folder row id, return the folder path (constructed with default
     // separator and case sensitivity) of that folder, or null in the event
     // it's not found.
-    private Geary.FolderPath? do_find_folder_path(Db.Connection cx,
+    private Gale.FolderPath? do_find_folder_path(Db.Connection cx,
                                                   int64 folder_id,
                                                   GLib.Cancellable? cancellable)
         throws GLib.Error {
@@ -1092,11 +1092,11 @@ private class Geary.ImapDB.Account : BaseObject {
             return null;
         }
 
-        Geary.FolderPath? path = null;
+        Gale.FolderPath? path = null;
         if (parent_id <= 0) {
             path = this.imap_folder_root.get_child(name);
         } else {
-            Geary.FolderPath? parent_path = do_find_folder_path(
+            Gale.FolderPath? parent_path = do_find_folder_path(
                 cx, parent_id, cancellable
             );
             if (parent_path != null) {
@@ -1114,11 +1114,11 @@ private class Geary.ImapDB.Account : BaseObject {
     // Updates unread count on all folders.
     private async void update_unread_async(ImapDB.Folder source, Gee.Map<ImapDB.EmailIdentifier, bool>
         unread_status, Cancellable? cancellable) throws Error {
-        Gee.Map<Geary.FolderPath, int> unread_change = new Gee.HashMap<Geary.FolderPath, int>();
+        Gee.Map<Gale.FolderPath, int> unread_change = new Gee.HashMap<Gale.FolderPath, int>();
 
         yield db.exec_transaction_async(Db.TransactionType.RW, (cx) => {
             foreach (ImapDB.EmailIdentifier id in unread_status.keys) {
-                Gee.Set<Geary.FolderPath>? paths = do_find_email_folders(
+                Gee.Set<Gale.FolderPath>? paths = do_find_email_folders(
                     cx, id.message_id, true, cancellable);
                 if (paths == null)
                     continue;
@@ -1128,7 +1128,7 @@ private class Geary.ImapDB.Account : BaseObject {
                 if (paths.size == 0)
                     continue;
 
-                foreach (Geary.FolderPath path in paths) {
+                foreach (Gale.FolderPath path in paths) {
                     int current_unread = unread_change.has_key(path) ? unread_change.get(path) : 0;
                     current_unread += unread_status.get(id) ? 1 : -1;
                     unread_change.set(path, current_unread);
@@ -1136,8 +1136,8 @@ private class Geary.ImapDB.Account : BaseObject {
             }
 
             // Update each folder's unread count in the database.
-            foreach (Geary.FolderPath path in unread_change.keys) {
-                Geary.ImapDB.Folder? folder = get_local_folder(path);
+            foreach (Gale.FolderPath path in unread_change.keys) {
+                Gale.ImapDB.Folder? folder = get_local_folder(path);
                 if (folder == null)
                     continue;
 
@@ -1148,8 +1148,8 @@ private class Geary.ImapDB.Account : BaseObject {
         }, cancellable);
 
         // Update each folder's unread count property.
-        foreach (Geary.FolderPath path in unread_change.keys) {
-            Geary.ImapDB.Folder? folder = get_local_folder(path);
+        foreach (Gale.FolderPath path in unread_change.keys) {
+            Gale.ImapDB.Folder? folder = get_local_folder(path);
             if (folder == null)
                 continue;
 
@@ -1232,7 +1232,7 @@ private class Geary.ImapDB.Account : BaseObject {
     // special case, if "folderless" or orphan emails are to be excluded,
     // set the out bool to true.
     private string do_get_excluded_folder_ids(
-        Gee.Collection<Geary.FolderPath?> excluded_folder,
+        Gee.Collection<Gale.FolderPath?> excluded_folder,
         Db.Connection cx,
         out bool exclude_folderless,
         GLib.Cancellable? cancellable
@@ -1241,7 +1241,7 @@ private class Geary.ImapDB.Account : BaseObject {
 
         var ids = new GLib.StringBuilder();
         var is_first = true;
-        foreach (Geary.FolderPath? folder_path in excluded_folder) {
+        foreach (Gale.FolderPath? folder_path in excluded_folder) {
             if (folder_path == null) {
                 exclude_folderless = true;
             } else {
@@ -1266,10 +1266,10 @@ private class Geary.ImapDB.Account : BaseObject {
         }
     }
 
-    private FtsSearchQuery check_search_query(Geary.SearchQuery q) throws Error {
+    private FtsSearchQuery check_search_query(Gale.SearchQuery q) throws Error {
         var query = q as FtsSearchQuery;
         if (query == null) {
-            throw new EngineError.BAD_PARAMETERS("Geary.SearchQuery not associated with %s", name);
+            throw new EngineError.BAD_PARAMETERS("Gale.SearchQuery not associated with %s", name);
         }
 
         return query;

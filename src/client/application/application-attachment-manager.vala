@@ -36,11 +36,11 @@ public class Application.AttachmentManager : GLib.Object {
      * overwriting existing files. Files are written with their
      * existing names. Returns true if written to disk, else false.
      */
-    public async bool save_attachments(Gee.Collection<Geary.Attachment> attachments,
+    public async bool save_attachments(Gee.Collection<Gale.Attachment> attachments,
                                        GLib.Cancellable? cancellable) {
         if (attachments.size == 1) {
             return yield save_attachment(
-                Geary.Collection.first(attachments), null, cancellable
+                Gale.Collection.first(attachments), null, cancellable
             );
         } else {
             return yield save_all(attachments, cancellable);
@@ -54,16 +54,16 @@ public class Application.AttachmentManager : GLib.Object {
      * overwriting existing files. Returns true if written to disk,
      * else false.
      */
-    public async bool save_attachment(Geary.Attachment attachment,
+    public async bool save_attachment(Gale.Attachment attachment,
                                       string? alt_name,
                                       GLib.Cancellable? cancellable) {
-        string alt_display_name = Geary.String.is_empty_or_whitespace(alt_name)
+        string alt_display_name = Gale.String.is_empty_or_whitespace(alt_name)
             ? AttachmentManager.untitled_file_name : alt_name;
         string display_name = yield attachment.get_safe_file_name(
             alt_display_name
         );
 
-        Geary.Memory.Buffer? content = yield open_buffer(
+        Gale.Memory.Buffer? content = yield open_buffer(
             attachment, cancellable
         );
 
@@ -84,7 +84,7 @@ public class Application.AttachmentManager : GLib.Object {
      * else false.
      */
     public async bool save_buffer(string display_name,
-                                   Geary.Memory.Buffer buffer,
+                                   Gale.Memory.Buffer buffer,
                                    GLib.Cancellable? cancellable) {
         Gtk.FileChooserNative dialog = new_save_chooser(SAVE);
         dialog.set_current_name(display_name);
@@ -96,7 +96,7 @@ public class Application.AttachmentManager : GLib.Object {
         dialog.destroy();
 
         bool succeeded = false;
-        if (!Geary.String.is_empty_or_whitespace(destination_uri)) {
+        if (!Gale.String.is_empty_or_whitespace(destination_uri)) {
             succeeded = yield check_and_write(
                 buffer, GLib.File.new_for_uri(destination_uri), cancellable
             );
@@ -104,7 +104,7 @@ public class Application.AttachmentManager : GLib.Object {
         return succeeded;
     }
 
-    private async bool save_all(Gee.Collection<Geary.Attachment> attachments,
+    private async bool save_all(Gee.Collection<Gale.Attachment> attachments,
                                 GLib.Cancellable? cancellable) {
         var dialog = new_save_chooser(SELECT_FOLDER);
         string? destination_uri = null;
@@ -114,9 +114,9 @@ public class Application.AttachmentManager : GLib.Object {
         dialog.destroy();
 
         bool succeeded = false;
-        if (!Geary.String.is_empty_or_whitespace(destination_uri)) {
+        if (!Gale.String.is_empty_or_whitespace(destination_uri)) {
             var destination_dir = GLib.File.new_for_uri(destination_uri);
-            foreach (Geary.Attachment attachment in attachments) {
+            foreach (Gale.Attachment attachment in attachments) {
                 GLib.File? destination = null;
                 try {
                     destination = destination_dir.get_child_for_display_name(
@@ -150,13 +150,13 @@ public class Application.AttachmentManager : GLib.Object {
         return succeeded;
     }
 
-    private async Geary.Memory.Buffer open_buffer(Geary.Attachment attachment,
+    private async Gale.Memory.Buffer open_buffer(Gale.Attachment attachment,
                                                   GLib.Cancellable? cancellable) {
-        Geary.Memory.FileBuffer? content = null;
+        Gale.Memory.FileBuffer? content = null;
         try {
-            yield Geary.Nonblocking.Concurrent.global.schedule_async(
+            yield Gale.Nonblocking.Concurrent.global.schedule_async(
                 () => {
-                    content = new Geary.Memory.FileBuffer(attachment.file, true);
+                    content = new Gale.Memory.FileBuffer(attachment.file, true);
                 },
                 cancellable
             );
@@ -170,7 +170,7 @@ public class Application.AttachmentManager : GLib.Object {
         return content;
     }
 
-    private async bool check_and_write(Geary.Memory.Buffer content,
+    private async bool check_and_write(Gale.Memory.Buffer content,
                                        GLib.File destination,
                                        GLib.Cancellable? cancellable) {
         bool succeeded = false;
@@ -239,7 +239,7 @@ public class Application.AttachmentManager : GLib.Object {
         return (dialog.run() == Gtk.ResponseType.OK);
     }
 
-    private async void write_buffer_to_file(Geary.Memory.Buffer buffer,
+    private async void write_buffer_to_file(Gale.Memory.Buffer buffer,
                                            GLib.File destination,
                                            GLib.Cancellable? cancellable)
         throws GLib.Error {
@@ -272,7 +272,7 @@ public class Application.AttachmentManager : GLib.Object {
             Stock._CANCEL
         );
         var download_dir = GLib.Environment.get_user_special_dir(DOWNLOAD);
-        if (!Geary.String.is_empty_or_whitespace(download_dir)) {
+        if (!Gale.String.is_empty_or_whitespace(download_dir)) {
             dialog.set_current_folder(download_dir);
         }
         dialog.set_local_only(false);
@@ -281,7 +281,7 @@ public class Application.AttachmentManager : GLib.Object {
 
     private inline void handle_error(GLib.Error error) {
         this.parent.application.controller.report_problem(
-            new Geary.ProblemReport(error)
+            new Gale.ProblemReport(error)
         );
     }
 

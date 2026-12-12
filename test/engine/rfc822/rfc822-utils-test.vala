@@ -5,10 +5,10 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-class Geary.RFC822.Utils.Test : TestCase {
+class Gale.RFC822.Utils.Test : TestCase {
 
     public Test() {
-        base("Geary.RFC822.Utils.Test");
+        base("Gale.RFC822.Utils.Test");
         add_test("to_preview_text", to_preview_text);
         add_test("best_encoding_default", best_encoding_default);
         add_test("best_encoding_long_line", best_encoding_long_line);
@@ -16,11 +16,11 @@ class Geary.RFC822.Utils.Test : TestCase {
     }
 
     public void to_preview_text() throws GLib.Error {
-        assert(Geary.RFC822.Utils.to_preview_text(PLAIN_BODY_ENCODED, Geary.RFC822.TextFormat.PLAIN) ==
+        assert(Gale.RFC822.Utils.to_preview_text(PLAIN_BODY_ENCODED, Gale.RFC822.TextFormat.PLAIN) ==
                PLAIN_BODY_EXPECTED);
-        assert(Geary.RFC822.Utils.to_preview_text(HTML_BODY_ENCODED, Geary.RFC822.TextFormat.HTML) ==
+        assert(Gale.RFC822.Utils.to_preview_text(HTML_BODY_ENCODED, Gale.RFC822.TextFormat.HTML) ==
                HTML_BODY_EXPECTED);
-        assert(Geary.RFC822.Utils.to_preview_text(HTML_BODY_ENCODED, Geary.RFC822.TextFormat.HTML) ==
+        assert(Gale.RFC822.Utils.to_preview_text(HTML_BODY_ENCODED, Gale.RFC822.TextFormat.HTML) ==
                HTML_BODY_EXPECTED);
     }
 

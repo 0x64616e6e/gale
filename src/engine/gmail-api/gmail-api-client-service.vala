@@ -12,7 +12,7 @@
  * of the account's {@link Synchronizer}, so the account's online
  * status and service problems are reported as for IMAP accounts.
  */
-internal class Geary.GmailApi.ClientService : Geary.ClientService {
+internal class Gale.GmailApi.ClientService : Gale.ClientService {
 
     /** {@inheritDoc} */
     public override string logging_domain {

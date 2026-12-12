@@ -31,7 +31,7 @@
                     <property name="valign">end</property>
                     <property name="ellipsize">middle</property>
                     <style>
-                      <class name="geary-overlay"/>
+                      <class name="gale-overlay"/>
                     </style>
                   </object>
                 </child>

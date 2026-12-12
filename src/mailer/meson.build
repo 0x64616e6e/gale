@@ -10,9 +10,9 @@ mailer_dependencies = [
   engine_dep,
 ]
 
-mailer = executable('geary-mailer',
+mailer = executable('gale-mailer',
   mailer_sources,
   dependencies: mailer_dependencies,
-  vala_args: geary_vala_args,
-  c_args: geary_c_args,
+  vala_args: gale_vala_args,
+  c_args: gale_c_args,
 )

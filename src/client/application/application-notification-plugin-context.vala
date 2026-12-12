@@ -10,13 +10,13 @@
  * Implementation of the notification plugin extension context.
  */
 internal class Application.NotificationPluginContext :
-    Geary.BaseObject, Plugin.NotificationContext {
+    Gale.BaseObject, Plugin.NotificationContext {
 
 
-    private const Geary.Email.Field REQUIRED_FIELDS  = FLAGS;
+    private const Gale.Email.Field REQUIRED_FIELDS  = FLAGS;
 
 
-    private class ContactStoreImpl : Geary.BaseObject, Plugin.ContactStore {
+    private class ContactStoreImpl : Gale.BaseObject, Plugin.ContactStore {
 
 
         private Application.ContactStore backing;
@@ -36,7 +36,7 @@ internal class Application.NotificationPluginContext :
             );
         }
 
-        public async Contact load(Geary.RFC822.MailboxAddress mailbox,
+        public async Contact load(Gale.RFC822.MailboxAddress mailbox,
                                   GLib.Cancellable? cancellable
         ) throws GLib.Error {
             return yield this.backing.load(mailbox, cancellable);
@@ -45,14 +45,14 @@ internal class Application.NotificationPluginContext :
     }
 
 
-    private class MonitorInformation : Geary.BaseObject {
+    private class MonitorInformation : Gale.BaseObject {
 
-        public Geary.Folder folder;
+        public Gale.Folder folder;
         public GLib.Cancellable? cancellable = null;
-        public Gee.Set<Geary.EmailIdentifier> recent_ids =
-            new Gee.HashSet<Geary.EmailIdentifier>();
+        public Gee.Set<Gale.EmailIdentifier> recent_ids =
+            new Gee.HashSet<Gale.EmailIdentifier>();
 
-        public MonitorInformation(Geary.Folder folder,
+        public MonitorInformation(Gale.Folder folder,
                                   GLib.Cancellable? cancellable) {
             this.folder = folder;
             this.cancellable = cancellable;
@@ -62,8 +62,8 @@ internal class Application.NotificationPluginContext :
     public int total_new_messages { get { return this._total_new_messages; } }
     public int _total_new_messages = 0;
 
-    private Gee.Map<Geary.Folder,MonitorInformation> folder_information =
-        new Gee.HashMap<Geary.Folder,MonitorInformation>();
+    private Gee.Map<Gale.Folder,MonitorInformation> folder_information =
+        new Gee.HashMap<Gale.Folder,MonitorInformation>();
 
     private unowned Client application;
     private PluginManager.PluginGlobals globals;
@@ -80,7 +80,7 @@ internal class Application.NotificationPluginContext :
 
     public async Plugin.ContactStore get_contacts_for_folder(Plugin.Folder source)
         throws Plugin.Error.NOT_FOUND, Plugin.Error.PERMISSION_DENIED {
-        Geary.Folder? folder = this.globals.folders.to_engine_folder(source);
+        Gale.Folder? folder = this.globals.folders.to_engine_folder(source);
         AccountContext? context = null;
         if (folder != null) {
             context = this.application.controller.get_context_for_account(
@@ -109,7 +109,7 @@ internal class Application.NotificationPluginContext :
         // conversations are visible. That is, if there is a main
         // window, it's focused, the folder is selected, and the
         // conversation list is at the top.
-        Geary.Folder? folder = this.globals.folders.to_engine_folder(target);
+        Gale.Folder? folder = this.globals.folders.to_engine_folder(target);
         MainWindow? window = this.application.last_active_main_window;
         return (
             folder != null &&
@@ -130,7 +130,7 @@ internal class Application.NotificationPluginContext :
      */
     public int get_new_message_count(Plugin.Folder target)
         throws Plugin.Error.NOT_FOUND {
-        Geary.Folder? folder = this.globals.folders.to_engine_folder(target);
+        Gale.Folder? folder = this.globals.folders.to_engine_folder(target);
         MonitorInformation? info = null;
         if (folder != null) {
             info = folder_information.get(folder);
@@ -150,7 +150,7 @@ internal class Application.NotificationPluginContext :
      * recording new messages for a specific folder.
      */
     public void start_monitoring_folder(Plugin.Folder target) {
-        Geary.Folder? folder = this.globals.folders.to_engine_folder(target);
+        Gale.Folder? folder = this.globals.folders.to_engine_folder(target);
         AccountContext? context =
             this.application.controller.get_context_for_account(
                 folder.account.information
@@ -170,7 +170,7 @@ internal class Application.NotificationPluginContext :
 
     /** Stops monitoring a folder for new messages. */
     public void stop_monitoring_folder(Plugin.Folder target) {
-        Geary.Folder? folder = this.globals.folders.to_engine_folder(target);
+        Gale.Folder? folder = this.globals.folders.to_engine_folder(target);
         if (folder != null) {
             remove_folder(folder);
         }
@@ -185,21 +185,21 @@ internal class Application.NotificationPluginContext :
 
     internal void destroy() {
         // Get an array so the loop does not blow up when removing values.
-        foreach (Geary.Folder monitored in this.folder_information.keys.to_array()) {
+        foreach (Gale.Folder monitored in this.folder_information.keys.to_array()) {
             remove_folder(monitored);
         }
     }
 
-    internal void clear_new_messages(Geary.Folder location,
-                                     Gee.Set<Geary.App.Conversation>? visible) {
+    internal void clear_new_messages(Gale.Folder location,
+                                     Gee.Set<Gale.App.Conversation>? visible) {
         MonitorInformation? info = this.folder_information.get(location);
         if (info != null) {
-            foreach (Geary.App.Conversation conversation in visible) {
-                if (Geary.traverse(
+            foreach (Gale.App.Conversation conversation in visible) {
+                if (Gale.traverse(
                         conversation.get_email_ids()
                     ).any((id) => info.recent_ids.contains(id))) {
-                    Gee.Set<Geary.EmailIdentifier> old_ids = info.recent_ids;
-                    info.recent_ids = new Gee.HashSet<Geary.EmailIdentifier>();
+                    Gee.Set<Gale.EmailIdentifier> old_ids = info.recent_ids;
+                    info.recent_ids = new Gee.HashSet<Gale.EmailIdentifier>();
                     update_count(info, false, old_ids);
                     break;
                 }
@@ -208,10 +208,10 @@ internal class Application.NotificationPluginContext :
     }
 
     private void new_messages(MonitorInformation info,
-                              Gee.Collection<Geary.Email> emails) {
-        Gee.Collection<Geary.EmailIdentifier> added =
-            new Gee.HashSet<Geary.EmailIdentifier>();
-        foreach (Geary.Email email in emails) {
+                              Gee.Collection<Gale.Email> emails) {
+        Gee.Collection<Gale.EmailIdentifier> added =
+            new Gee.HashSet<Gale.EmailIdentifier>();
+        foreach (Gale.Email email in emails) {
             if (email.email_flags.is_unread() &&
                 info.recent_ids.add(email.id)) {
                 added.add(email.id);
@@ -222,13 +222,13 @@ internal class Application.NotificationPluginContext :
         }
     }
 
-    private void retire_new_messages(Geary.Folder folder,
-        Gee.Collection<Geary.EmailIdentifier> email_ids
+    private void retire_new_messages(Gale.Folder folder,
+        Gee.Collection<Gale.EmailIdentifier> email_ids
     ) {
         MonitorInformation info = folder_information.get(folder);
-        Gee.Collection<Geary.EmailIdentifier> removed =
-            new Gee.HashSet<Geary.EmailIdentifier>();
-        foreach (Geary.EmailIdentifier email_id in email_ids) {
+        Gee.Collection<Gale.EmailIdentifier> removed =
+            new Gee.HashSet<Gale.EmailIdentifier>();
+        foreach (Gale.EmailIdentifier email_id in email_ids) {
             if (info.recent_ids.remove(email_id)) {
                 removed.add(email_id);
             }
@@ -241,7 +241,7 @@ internal class Application.NotificationPluginContext :
 
     private void update_count(MonitorInformation info,
                               bool arrived,
-                              Gee.Collection<Geary.EmailIdentifier> delta) {
+                              Gee.Collection<Gale.EmailIdentifier> delta) {
         Plugin.Folder folder =
             this.globals.folders.to_plugin_folder(info.folder);
         AccountContext? context =
@@ -264,7 +264,7 @@ internal class Application.NotificationPluginContext :
         notify_property("total-new-messages");
     }
 
-    private void remove_folder(Geary.Folder target) {
+    private void remove_folder(Gale.Folder target) {
         MonitorInformation? info = this.folder_information.get(target);
         if (info != null) {
             target.email_locally_appended.disconnect(on_email_locally_appended);
@@ -282,12 +282,12 @@ internal class Application.NotificationPluginContext :
     }
 
     private async void do_process_new_email(
-        Geary.Folder folder,
-        Gee.Collection<Geary.EmailIdentifier> email_ids
+        Gale.Folder folder,
+        Gee.Collection<Gale.EmailIdentifier> email_ids
     ) {
         MonitorInformation info = this.folder_information.get(folder);
         if (info != null) {
-            Gee.List<Geary.Email>? list = null;
+            Gee.List<Gale.Email>? list = null;
             try {
                 list = yield folder.list_email_by_sparse_id_async(
                     email_ids,
@@ -311,18 +311,18 @@ internal class Application.NotificationPluginContext :
         }
     }
 
-    private void on_email_locally_appended(Geary.Folder folder,
-        Gee.Collection<Geary.EmailIdentifier> email_ids) {
+    private void on_email_locally_appended(Gale.Folder folder,
+        Gee.Collection<Gale.EmailIdentifier> email_ids) {
         do_process_new_email.begin(folder, email_ids);
     }
 
-    private void on_email_flags_changed(Geary.Folder folder,
-        Gee.Map<Geary.EmailIdentifier, Geary.EmailFlags> ids) {
+    private void on_email_flags_changed(Gale.Folder folder,
+        Gee.Map<Gale.EmailIdentifier, Gale.EmailFlags> ids) {
         retire_new_messages(folder, ids.keys);
     }
 
-    private void on_email_removed(Geary.Folder folder,
-                                  Gee.Collection<Geary.EmailIdentifier> ids) {
+    private void on_email_removed(Gale.Folder folder,
+                                  Gee.Collection<Gale.EmailIdentifier> ids) {
         retire_new_messages(folder, ids);
     }
 

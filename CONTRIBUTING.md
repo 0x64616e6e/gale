@@ -1,12 +1,15 @@
-Contribute to Geary
--------------------
+Contribute to Gale
+------------------
 
-Want to help improve Geary? There are a number of ways you can contribute!
+Want to help improve Gale? There are a number of ways you can contribute:
 
- * [Bug Reporting](https://gitlab.gnome.org/GNOME/geary/-/wikis/Reporting-Bugs-and-Requesting-Features): report new bugs or request new features
- * [Translating](https://gitlab.gnome.org/GNOME/geary/-/wikis/Translating): translate Geary’s user interface and user manual into new languages
- * [Development](https://gitlab.gnome.org/GNOME/geary/-/wikis/Development): fix bugs and add new features
-
-See [the wiki](https://gitlab.gnome.org/GNOME/geary/-/wikis) for more
-information and options for contributing financially to Geary's
-development.
+ * [Bug reporting](https://github.com/dragosboca/gale/issues): report
+   new bugs or request new features. Please check first whether the
+   problem also happens in [Geary](https://gitlab.gnome.org/GNOME/geary);
+   if it does, it may be better reported there.
+ * Translating: Gale's translations live in `po/` (user interface) and
+   `help/` (user manual). Pull requests with updated `.po` files are
+   welcome.
+ * Development: fix bugs and add new features. See
+   [BUILDING.md](./BUILDING.md) to get started, then open a pull
+   request.

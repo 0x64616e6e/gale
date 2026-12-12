@@ -8,20 +8,20 @@
 /**
  * A view that displays information about an application error.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-inspector-error-view.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-inspector-error-view.ui")]
 public class Components.InspectorErrorView : Gtk.Grid {
 
 
     [GtkChild] private unowned Gtk.TextView problem_text;
 
-    private Geary.ErrorContext error;
-    private Geary.AccountInformation? account;
-    private Geary.ServiceInformation? service;
+    private Gale.ErrorContext error;
+    private Gale.AccountInformation? account;
+    private Gale.ServiceInformation? service;
 
 
-    public InspectorErrorView(Geary.ErrorContext error,
-                              Geary.AccountInformation? account,
-                              Geary.ServiceInformation? service) {
+    public InspectorErrorView(Gale.ErrorContext error,
+                              Gale.AccountInformation? account,
+                              Gale.ServiceInformation? service) {
         this.error = error;
         this.account = account;
         this.service = service;
@@ -77,7 +77,7 @@ public class Components.InspectorErrorView : Gtk.Grid {
             details.append_c('\n');
             details.append("Back trace:");
             details.append(line_sep);
-            foreach (Geary.ErrorContext.StackFrame frame in
+            foreach (Gale.ErrorContext.StackFrame frame in
                      this.error.backtrace) {
                 details.append_printf(" * %s", frame.to_string());
                 details.append(line_sep);

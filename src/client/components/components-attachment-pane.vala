@@ -11,7 +11,7 @@
  * This can be used in an editable or non-editable context, the UI
  * shown will differ slightly based on which is selected.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-attachment-pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-attachment-pane.ui")]
 public class Components.AttachmentPane : Gtk.Grid {
 
 
@@ -55,14 +55,14 @@ public class Components.AttachmentPane : Gtk.Grid {
     }
 
     // Displays an attachment's icon and details
-    [GtkTemplate (ui = "/org/gnome/Geary/components-attachment-view.ui")]
+    [GtkTemplate (ui = "/io/github/dragosboca/Gale/components-attachment-view.ui")]
     private class View : Gtk.Grid {
 
 
         private const int ATTACHMENT_ICON_SIZE = 32;
         private const int ATTACHMENT_PREVIEW_SIZE = 64;
 
-        public Geary.Attachment attachment { get; private set; }
+        public Gale.Attachment attachment { get; private set; }
 
         [GtkChild] private unowned Gtk.Image icon;
 
@@ -73,7 +73,7 @@ public class Components.AttachmentPane : Gtk.Grid {
         private string gio_content_type;
 
 
-        public View(Geary.Attachment attachment) {
+        public View(Gale.Attachment attachment) {
             this.attachment = attachment;
             string mime_content_type = attachment.content_type.get_mime_type();
             this.gio_content_type = ContentType.from_mime_type(
@@ -91,7 +91,7 @@ public class Components.AttachmentPane : Gtk.Grid {
                 attachment.filesize
             );
 
-            if (Geary.String.is_empty(file_name)) {
+            if (Gale.String.is_empty(file_name)) {
                 // XXX Check for unknown types here and try to guess
                 // using attachment data.
                 file_name = file_desc;
@@ -198,8 +198,8 @@ public class Components.AttachmentPane : Gtk.Grid {
     /** Determines if this pane's contents can be modified. */
     public bool edit_mode { get; private set; }
 
-    private Gee.List<Geary.Attachment> attachments =
-         new Gee.LinkedList<Geary.Attachment>();
+    private Gee.List<Gale.Attachment> attachments =
+         new Gee.LinkedList<Gale.Attachment>();
 
     private Application.AttachmentManager manager;
 
@@ -246,7 +246,7 @@ public class Components.AttachmentPane : Gtk.Grid {
         insert_action_group(GROUP_NAME, this.actions);
     }
 
-    public void add_attachment(Geary.Attachment attachment,
+    public void add_attachment(Gale.Attachment attachment,
                                GLib.Cancellable? cancellable) {
         View view = new View(attachment);
         this.attachments_view.add(view);
@@ -256,11 +256,11 @@ public class Components.AttachmentPane : Gtk.Grid {
         update_actions();
     }
 
-    public void open_attachment(Geary.Attachment attachment) {
-        open_attachments(Geary.Collection.single(attachment));
+    public void open_attachment(Gale.Attachment attachment) {
+        open_attachments(Gale.Collection.single(attachment));
     }
 
-    public void save_attachment(Geary.Attachment attachment) {
+    public void save_attachment(Gale.Attachment attachment) {
         this.manager.save_attachment.begin(
             attachment,
             null,
@@ -268,7 +268,7 @@ public class Components.AttachmentPane : Gtk.Grid {
         );
     }
 
-    public void remove_attachment(Geary.Attachment attachment) {
+    public void remove_attachment(Gale.Attachment attachment) {
         this.attachments.remove(attachment);
         this.attachments_view.foreach(child => {
                 Gtk.FlowBoxChild flow_child = (Gtk.FlowBoxChild) child;
@@ -281,7 +281,7 @@ public class Components.AttachmentPane : Gtk.Grid {
     public bool save_all() {
         bool ret = false;
         if (!this.attachments.is_empty) {
-            var all = new Gee.ArrayList<Geary.Attachment>();
+            var all = new Gee.ArrayList<Gale.Attachment>();
             all.add_all(this.attachments);
             this.manager.save_attachments.begin(
                 all,
@@ -291,8 +291,8 @@ public class Components.AttachmentPane : Gtk.Grid {
         return ret;
     }
 
-    private Geary.Attachment? get_attachment(GLib.Variant param) {
-        Geary.Attachment? ret = null;
+    private Gale.Attachment? get_attachment(GLib.Variant param) {
+        Gale.Attachment? ret = null;
         string path = (string) param;
         foreach (var attachment in this.attachments) {
             if (attachment.file.get_path() == path) {
@@ -303,8 +303,8 @@ public class Components.AttachmentPane : Gtk.Grid {
         return ret;
     }
 
-    private Gee.Collection<Geary.Attachment> get_selected_attachments() {
-        var selected = new Gee.LinkedList<Geary.Attachment>();
+    private Gee.Collection<Gale.Attachment> get_selected_attachments() {
+        var selected = new Gee.LinkedList<Gale.Attachment>();
         this.attachments_view.selected_foreach((box, child) => {
                 selected.add(
                     ((View) child.get_child()).attachment
@@ -362,7 +362,7 @@ public class Components.AttachmentPane : Gtk.Grid {
         set_action_enabled(ACTION_SELECT_ALL, len < this.attachments.size);
     }
 
-    private void open_attachments(Gee.Collection<Geary.Attachment> attachments) {
+    private void open_attachments(Gee.Collection<Gale.Attachment> attachments) {
         var main = this.get_toplevel() as Application.MainWindow;
         if (main != null) {
             Application.Client app = main.application;
@@ -398,7 +398,7 @@ public class Components.AttachmentPane : Gtk.Grid {
 
     private void show_popup(View view, Gdk.EventButton? event) {
         Gtk.Builder builder = new Gtk.Builder.from_resource(
-            "/org/gnome/Geary/components-attachment-pane-menus.ui"
+            "/io/github/dragosboca/Gale/components-attachment-pane-menus.ui"
         );
         var targets = new Gee.HashMap<string,GLib.Variant>();
         GLib.Variant target = view.attachment.file.get_path();

@@ -16,13 +16,13 @@ public class SearchBar : Hdy.SearchBar {
     }
 
     private Components.EntryUndo search_undo;
-    private Geary.Account? current_account = null;
-    private Geary.Engine engine;
+    private Gale.Account? current_account = null;
+    private Gale.Engine engine;
 
     public signal void search_text_changed(string search_text);
 
 
-    public SearchBar(Geary.Engine engine) {
+    public SearchBar(Gale.Engine engine) {
         this.engine = engine;
         this.search_undo = new Components.EntryUndo(this.entry);
 
@@ -54,7 +54,7 @@ public class SearchBar : Hdy.SearchBar {
         this.entry.grab_focus();
     }
 
-    public void set_account(Geary.Account? account) {
+    public void set_account(Gale.Account? account) {
         if (current_account != null) {
             current_account.information.changed.disconnect(
                 on_information_changed

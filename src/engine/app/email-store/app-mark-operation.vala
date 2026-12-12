@@ -4,21 +4,21 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-private class Geary.App.MarkOperation : Geary.App.AsyncFolderOperation {
-    public override Type folder_type { get { return typeof(Geary.FolderSupport.Mark); } }
+private class Gale.App.MarkOperation : Gale.App.AsyncFolderOperation {
+    public override Type folder_type { get { return typeof(Gale.FolderSupport.Mark); } }
 
-    public Geary.EmailFlags? flags_to_add;
-    public Geary.EmailFlags? flags_to_remove;
+    public Gale.EmailFlags? flags_to_add;
+    public Gale.EmailFlags? flags_to_remove;
 
-    public MarkOperation(Geary.EmailFlags? flags_to_add, Geary.EmailFlags? flags_to_remove) {
+    public MarkOperation(Gale.EmailFlags? flags_to_add, Gale.EmailFlags? flags_to_remove) {
         this.flags_to_add = flags_to_add;
         this.flags_to_remove = flags_to_remove;
     }
 
-    public override async Gee.Collection<Geary.EmailIdentifier> execute_async(
-        Geary.Folder folder, Gee.Collection<Geary.EmailIdentifier> ids,
+    public override async Gee.Collection<Gale.EmailIdentifier> execute_async(
+        Gale.Folder folder, Gee.Collection<Gale.EmailIdentifier> ids,
         Cancellable? cancellable) throws Error {
-        Geary.FolderSupport.Mark? mark = folder as Geary.FolderSupport.Mark;
+        Gale.FolderSupport.Mark? mark = folder as Gale.FolderSupport.Mark;
         assert(mark != null);
 
         yield mark.mark_email_async(

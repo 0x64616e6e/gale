@@ -5,7 +5,7 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-class Geary.GmailApi.UtilTest : TestCase {
+class Gale.GmailApi.UtilTest : TestCase {
 
     private const string RAW = """From: Alice <alice@example.com>
 To: test@example.com
@@ -18,7 +18,7 @@ Hi there!
 
 
     public UtilTest() {
-        base("Geary.GmailApi.UtilTest");
+        base("Gale.GmailApi.UtilTest");
         add_test("base64url_round_trip", base64url_round_trip);
         add_test("base64url_decode_padding", base64url_decode_padding);
         add_test("base64url_large", base64url_large);

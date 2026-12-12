@@ -7,13 +7,13 @@
  */
 
 /** Manages progress when upgrading and rebuilding account databases. */
-internal class Application.DatabaseManager : Geary.BaseObject {
+internal class Application.DatabaseManager : Gale.BaseObject {
 
 
     /* Progress monitor for database operations. */
-    public Geary.AggregateProgressMonitor monitor {
+    public Gale.AggregateProgressMonitor monitor {
         public get; private set;
-        default = new Geary.AggregateProgressMonitor();
+        default = new Gale.AggregateProgressMonitor();
     }
 
     /** Determines whether or not the database dialog is visible. */
@@ -40,7 +40,7 @@ internal class Application.DatabaseManager : Geary.BaseObject {
      *
      * Accounts should be added before being opened.
      */
-    public void add_account(Geary.Account account,
+    public void add_account(Gale.Account account,
                             GLib.Cancellable? cancellable = null) {
         monitor.add(account.db_upgrade_monitor);
         monitor.add(account.db_vacuum_monitor);
@@ -52,7 +52,7 @@ internal class Application.DatabaseManager : Geary.BaseObject {
     /**
      * Stops an account from being monitored.
      */
-    public void remove_account(Geary.Account account) {
+    public void remove_account(Gale.Account account) {
         monitor.remove(account.db_upgrade_monitor);
         monitor.remove(account.db_vacuum_monitor);
     }
@@ -81,7 +81,7 @@ internal class Application.DatabaseManager : Geary.BaseObject {
             this.application.get_active_main_window(),
             MODAL
         );
-        this.dialog.get_style_context().add_class("geary-upgrade");
+        this.dialog.get_style_context().add_class("gale-upgrade");
         this.dialog.get_content_area().add(grid);
         this.dialog.deletable = false;
         this.dialog.delete_event.connect(this.on_delete_event);

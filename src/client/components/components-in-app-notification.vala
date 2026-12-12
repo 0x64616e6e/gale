@@ -10,7 +10,7 @@
  * Following the GNOME HIG, it should only contain a label and maybe a button.
  * Looks like libadwaita toast, remove this when porting toward GTK4
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-in-app-notification.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-in-app-notification.ui")]
 public class Components.InAppNotification : Gtk.Revealer {
 
     /** Default length of time to show the notification. */

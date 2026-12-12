@@ -9,7 +9,7 @@ class Integration.Smtp.ClientSession : TestCase {
 
 
     private Configuration config;
-    private Geary.Smtp.ClientSession? session;
+    private Gale.Smtp.ClientSession? session;
 
 
     public ClientSession(Configuration config) {
@@ -30,7 +30,7 @@ class Integration.Smtp.ClientSession : TestCase {
     }
 
     public override void set_up() {
-        this.session = new Geary.Smtp.ClientSession(
+        this.session = new Gale.Smtp.ClientSession(
             this.config.target
         );
     }
@@ -46,7 +46,7 @@ class Integration.Smtp.ClientSession : TestCase {
     }
 
     public void login_password_invalid() throws GLib.Error {
-        Geary.Credentials password_creds = new Geary.Credentials(
+        Gale.Credentials password_creds = new Gale.Credentials(
             PASSWORD,
             "automated-integration-test",
             "deliberately-invalid-password"
@@ -57,13 +57,13 @@ class Integration.Smtp.ClientSession : TestCase {
         try {
             this.session.login_async.end(async_result());
             assert_not_reached();
-        } catch (Geary.SmtpError.AUTHENTICATION_FAILED err) {
+        } catch (Gale.SmtpError.AUTHENTICATION_FAILED err) {
             // All good
         }
     }
 
     public void login_oauth2_invalid() throws GLib.Error {
-        Geary.Credentials oauth2_creds = new Geary.Credentials(
+        Gale.Credentials oauth2_creds = new Gale.Credentials(
             OAUTH2,
             "automated-integration-test",
             "deliberately-invalid-token"
@@ -74,7 +74,7 @@ class Integration.Smtp.ClientSession : TestCase {
         try {
             this.session.login_async.end(async_result());
             assert_not_reached();
-        } catch (Geary.SmtpError.AUTHENTICATION_FAILED err) {
+        } catch (Gale.SmtpError.AUTHENTICATION_FAILED err) {
             // All good
         }
     }
@@ -86,20 +86,20 @@ class Integration.Smtp.ClientSession : TestCase {
     public void send_basic_email() throws GLib.Error {
         do_connect();
 
-        Geary.RFC822.MailboxAddress return_path =
-            new Geary.RFC822.MailboxAddress(
+        Gale.RFC822.MailboxAddress return_path =
+            new Gale.RFC822.MailboxAddress(
                 null, this.config.credentials.user
             );
 
         this.new_message.begin(
             return_path,
-            new Geary.RFC822.MailboxAddress(
-                "Geary integration test",
+            new Gale.RFC822.MailboxAddress(
+                "Gale integration test",
                 this.config.credentials.user
             ),
             this.async_completion
         );
-        Geary.RFC822.Message message = new_message.end(async_result());
+        Gale.RFC822.Message message = new_message.end(async_result());
 
         this.session.send_email_async.begin(
             return_path,
@@ -117,20 +117,20 @@ class Integration.Smtp.ClientSession : TestCase {
         this.session.login_async.end(async_result());
     }
 
-    private async Geary.RFC822.Message new_message(Geary.RFC822.MailboxAddress from,
-                                                   Geary.RFC822.MailboxAddress to)
-        throws Geary.RFC822.Error {
-        Geary.ComposedEmail composed = new Geary.ComposedEmail(
+    private async Gale.RFC822.Message new_message(Gale.RFC822.MailboxAddress from,
+                                                   Gale.RFC822.MailboxAddress to)
+        throws Gale.RFC822.Error {
+        Gale.ComposedEmail composed = new Gale.ComposedEmail(
             new GLib.DateTime.now_local(),
-            new Geary.RFC822.MailboxAddresses.single(from)
+            new Gale.RFC822.MailboxAddresses.single(from)
         ).set_to(
-            new Geary.RFC822.MailboxAddresses.single(to)
+            new Gale.RFC822.MailboxAddresses.single(to)
         ).set_subject(
-            "Geary integration test subject"
+            "Gale integration test subject"
         );
-        composed.body_text = "Geary integration test message";
+        composed.body_text = "Gale integration test message";
 
-        return yield new Geary.RFC822.Message.from_composed_email(
+        return yield new Gale.RFC822.Message.from_composed_email(
             composed,
             GMime.utils_generate_message_id(from.domain),
             GMime.EncodingConstraint.7BIT,

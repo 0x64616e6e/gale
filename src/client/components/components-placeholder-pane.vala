@@ -8,11 +8,11 @@
 /**
  * A placeholder image and message for empty views.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-placeholder-pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-placeholder-pane.ui")]
 public class Components.PlaceholderPane : Gtk.Grid {
 
 
-    public const string CLASS_HAS_TEXT = "geary-has-text";
+    public const string CLASS_HAS_TEXT = "gale-has-text";
 
 
     /** The icon name of the pane's image. */
@@ -47,10 +47,10 @@ public class Components.PlaceholderPane : Gtk.Grid {
 
 
     private void update() {
-        if (Geary.String.is_empty_or_whitespace(this.title_label.get_text())) {
+        if (Gale.String.is_empty_or_whitespace(this.title_label.get_text())) {
             this.title_label.hide();
         }
-        if (Geary.String.is_empty_or_whitespace(this.subtitle_label.get_text())) {
+        if (Gale.String.is_empty_or_whitespace(this.subtitle_label.get_text())) {
             this.subtitle_label.hide();
         }
         if (this.title_label.visible || this.subtitle_label.visible) {

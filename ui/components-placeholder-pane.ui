@@ -49,7 +49,7 @@
     </child>
     <style>
       <class name="dim-label"/>
-      <class name="geary-placeholder-pane"/>
+      <class name="gale-placeholder-pane"/>
     </style>
   </template>
 </interface>

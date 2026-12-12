@@ -15,7 +15,7 @@
 public class Composer.Window : Gtk.ApplicationWindow, Container {
 
     static construct {
-        set_css_name("geary-composer-box");
+        set_css_name("gale-composer-box");
     }
 
 
@@ -45,7 +45,7 @@ public class Composer.Window : Gtk.ApplicationWindow, Container {
         group.add_window(this);
 
         // XXX Bug 764622
-        set_property("name", "GearyComposerWindow");
+        set_property("name", "GaleComposerWindow");
 
         add(this.composer);
 

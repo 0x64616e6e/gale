@@ -5,12 +5,12 @@
  */
 
 /**
- * Adapts a progress bar to automatically display progress of a Geary.ProgressMonitor.
+ * Adapts a progress bar to automatically display progress of a Gale.ProgressMonitor.
  */
 public class MonitoredProgressBar : Gtk.ProgressBar {
-    private Geary.ProgressMonitor? monitor = null;
+    private Gale.ProgressMonitor? monitor = null;
 
-    public void set_progress_monitor(Geary.ProgressMonitor monitor) {
+    public void set_progress_monitor(Gale.ProgressMonitor monitor) {
         this.monitor = monitor;
         monitor.start.connect(on_start);
         monitor.finish.connect(on_finish);
@@ -23,7 +23,7 @@ public class MonitoredProgressBar : Gtk.ProgressBar {
         fraction = 0.0;
     }
 
-    private void on_update(double total_progress, double change, Geary.ProgressMonitor monitor) {
+    private void on_update(double total_progress, double change, Gale.ProgressMonitor monitor) {
         fraction = total_progress;
     }
 

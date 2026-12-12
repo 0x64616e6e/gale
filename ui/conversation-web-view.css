@@ -72,19 +72,19 @@ pre {
  * Message chrome style.
  */
 
-.geary-signature {
+.gale-signature {
     color: #777;
     display: inline;
 }
 
-.geary-signature a,
-.geary-quote-container a {
+.gale-signature a,
+.gale-quote-container a {
     color: #5fb2e7;
 }
 
 @media screen {
 
-  .geary_replaced_inline_image {
+  .gale_replaced_inline_image {
     display: block;
     max-width: 100%;
     margin: 1em 0;
@@ -92,7 +92,7 @@ pre {
 
   /* Inline collapsible quote blocks */
 
-  .geary-quote-container {
+  .gale-quote-container {
     position: relative;
     /* Split 1em of top/bottom margin between here and the default
     blockquote style, so if a message specifies 0px margin and padding
@@ -104,11 +104,11 @@ pre {
     color: var(--quote-container-fg);
     background-color: var(--quote-container-bg);/* recv-quoted */
   }
-  .geary-sent .geary-quote-container {
+  .gale-sent .gale-quote-container {
     background-color: var(--quote-container-bg);/* sent-quoted */
   }
 
-  .geary-quote-container > .geary-quote {
+  .gale-quote-container > .gale-quote {
     position: relative;
     padding: 0;
     border: 0;
@@ -116,18 +116,18 @@ pre {
     overflow: hidden;
     z-index: 0;
   }
-  .geary-quote-container.geary-controllable.geary-hide > .geary-quote {
+  .gale-quote-container.gale-controllable.gale-hide > .gale-quote {
     /* Use a fraction value to cut the last visible line off half way. */
     max-height: calc(6em - 8px);
   }
 
-  .geary-quote-container.geary-controllable > .geary-quote > blockquote {
+  .gale-quote-container.gale-controllable > .gale-quote > blockquote {
     /* Add space between the quote and the hider button */
     margin-bottom: 18px;
   }
 
-  .geary-quote-container > .geary-shower,
-  .geary-quote-container > .geary-hider {
+  .gale-quote-container > .gale-shower,
+  .gale-quote-container > .gale-hider {
     position: absolute;
     display: none;
     left: 0;
@@ -138,15 +138,15 @@ pre {
     -webkit-user-drag: none;
   }
 
-  .geary-quote-container.geary-controllable.geary-hide > .geary-hider {
+  .gale-quote-container.gale-controllable.gale-hide > .gale-hider {
     display: none;
   }
-  .geary-quote-container.geary-controllable.geary-hide > .geary-shower,
-  .geary-quote-container.geary-controllable > .geary-hider {
+  .gale-quote-container.gale-controllable.gale-hide > .gale-shower,
+  .gale-quote-container.gale-controllable > .gale-hider {
     display: block;
   }
 
-  .geary-quote-container .geary-button {
+  .gale-quote-container .gale-button {
     display: block;
     width: 100%;
     height: 16px;
@@ -176,7 +176,7 @@ pre {
     text-shadow: 0 1px var(--button-text-shadow-color);
     box-shadow: inset 0 1px var(--button-box-shadow-color);
   }
-  .geary-quote-container .geary-button:hover {
+  .gale-quote-container .gale-button:hover {
     /* Likewise the properties below also workaround WK Bug 166648,
      * and taken from gtk/theme/Adwaita/gtk-contained.css. */
     color: var(--hover-button-color);
@@ -190,25 +190,25 @@ pre {
 
   /* Highlight search terms */
 
-  .geary_search_coloring *::selection {
+  .gale_search_coloring *::selection {
     background-color: #00ddff;
   }
 }
 
-#geary-message-headers {
+#gale-message-headers {
   display: none !important;
 }
 
 @media print {
-  .geary-button {
+  .gale-button {
     display: none;
   }
 
-  #geary-message-headers, #geary-message-headers * {
+  #gale-message-headers, #gale-message-headers * {
     all: initial !important;
   }
 
-  #geary-message-headers {
+  #gale-message-headers {
     display: table !important;
     width: 100% !important;
     transition: height 2s !important;
@@ -217,21 +217,21 @@ pre {
     margin-bottom: 0.75em !important;
   }
 
-  #geary-message-headers tr {
+  #gale-message-headers tr {
     display: table-row !important;
   }
 
-  #geary-message-headers th, #geary-message-headers td {
+  #gale-message-headers th, #gale-message-headers td {
     display: table-cell !important;
     line-height: 1.5em !important;
   }
 
-  #geary-message-headers th {
+  #gale-message-headers th {
     font-weight: bold !important;
     padding-right: 2ex !important;
   }
 
-  #geary-message-headers td {
+  #gale-message-headers td {
     width: 100% !important;
   }
 }

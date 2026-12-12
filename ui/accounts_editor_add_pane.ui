@@ -118,7 +118,7 @@
                                   <attribute name="weight" value="bold"/>
                                 </attributes>
                                 <style>
-                                  <class name="geary-settings-heading"/>
+                                  <class name="gale-settings-heading"/>
                                 </style>
                               </object>
                               <packing>
@@ -158,7 +158,7 @@
                                   <attribute name="weight" value="bold"/>
                                 </attributes>
                                 <style>
-                                  <class name="geary-settings-heading"/>
+                                  <class name="gale-settings-heading"/>
                                 </style>
                               </object>
                               <packing>
@@ -204,7 +204,7 @@
       </packing>
     </child>
     <style>
-      <class name="geary-accounts-editor-pane"/>
+      <class name="gale-accounts-editor-pane"/>
     </style>
   </template>
 </interface>

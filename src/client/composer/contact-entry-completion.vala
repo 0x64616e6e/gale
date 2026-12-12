@@ -6,12 +6,12 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-public class ContactEntryCompletion : Gtk.EntryCompletion, Geary.BaseInterface {
+public class ContactEntryCompletion : Gtk.EntryCompletion, Gale.BaseInterface {
 
 
     // Minimum visibility for the contact to appear in autocompletion.
-    private const Geary.Contact.Importance VISIBILITY_THRESHOLD =
-        Geary.Contact.Importance.RECEIVED_FROM;
+    private const Gale.Contact.Importance VISIBILITY_THRESHOLD =
+        Gale.Contact.Importance.RECEIVED_FROM;
 
 
     public enum Column {
@@ -21,7 +21,7 @@ public class ContactEntryCompletion : Gtk.EntryCompletion, Geary.BaseInterface {
         public static Type[] get_types() {
             return {
                 typeof(Application.Contact), // CONTACT
-                typeof(Geary.RFC822.MailboxAddress) // MAILBOX
+                typeof(Gale.RFC822.MailboxAddress) // MAILBOX
             };
         }
     }
@@ -86,7 +86,7 @@ public class ContactEntryCompletion : Gtk.EntryCompletion, Geary.BaseInterface {
 
         Gtk.ListStore model = (Gtk.ListStore) this.model;
         string completion_key = this.current_key;
-        if (!Geary.String.is_empty_or_whitespace(completion_key)) {
+        if (!Gale.String.is_empty_or_whitespace(completion_key)) {
             this.search_cancellable = new GLib.Cancellable();
             this.search_contacts.begin(completion_key, this.search_cancellable);
         } else {
@@ -187,8 +187,8 @@ public class ContactEntryCompletion : Gtk.EntryCompletion, Geary.BaseInterface {
             // Format and use the selected address
             GLib.Value value;
             this.model.get_value(iter, Column.MAILBOX, out value);
-            Geary.RFC822.MailboxAddress mailbox =
-                (Geary.RFC822.MailboxAddress) value.get_object();
+            Gale.RFC822.MailboxAddress mailbox =
+                (Gale.RFC822.MailboxAddress) value.get_object();
             string formatted = mailbox.to_full_display();
             if (this.cursor_at_address != 0) {
                 // Isn't the first address, so add some whitespace to
@@ -243,7 +243,7 @@ public class ContactEntryCompletion : Gtk.EntryCompletion, Geary.BaseInterface {
         if (!cancellable.is_cancelled()) {
             Gtk.ListStore model = new_model();
             foreach (Application.Contact contact in results) {
-                foreach (Geary.RFC822.MailboxAddress addr
+                foreach (Gale.RFC822.MailboxAddress addr
                          in contact.email_addresses) {
                     Gtk.TreeIter iter;
                     model.append(out iter);
@@ -256,7 +256,7 @@ public class ContactEntryCompletion : Gtk.EntryCompletion, Geary.BaseInterface {
         }
     }
 
-    private string match_prefix_contact(Geary.RFC822.MailboxAddress mailbox) {
+    private string match_prefix_contact(Gale.RFC822.MailboxAddress mailbox) {
         string email = match_prefix_string(mailbox.address);
         if (mailbox.name != null && !mailbox.is_spoofed()) {
             string real_name = match_prefix_string(mailbox.name);
@@ -273,7 +273,7 @@ public class ContactEntryCompletion : Gtk.EntryCompletion, Geary.BaseInterface {
 
     private string? match_prefix_string(string haystack) {
         string value = haystack;
-        if (!Geary.String.is_empty(this.current_key)) {
+        if (!Gale.String.is_empty(this.current_key)) {
             bool matched = false;
             try {
                 string escaped_needle = Regex.escape_string(
@@ -339,8 +339,8 @@ public class ContactEntryCompletion : Gtk.EntryCompletion, Geary.BaseInterface {
                                 Gtk.TreeIter iter) {
         GLib.Value value;
         tree_model.get_value(iter, Column.MAILBOX, out value);
-        Geary.RFC822.MailboxAddress? mailbox =
-            value.get_object() as Geary.RFC822.MailboxAddress;
+        Gale.RFC822.MailboxAddress? mailbox =
+            value.get_object() as Gale.RFC822.MailboxAddress;
 
         string markup = "";
         if (mailbox != null) {

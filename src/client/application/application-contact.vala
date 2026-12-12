@@ -13,7 +13,7 @@
  * queried. Contacts are obtained from the {@link ContactStore} for an
  * account.
  */
-public class Application.Contact : Geary.BaseObject {
+public class Application.Contact : Gale.BaseObject {
 
 
     /** The human-readable name of the contact. */
@@ -55,15 +55,15 @@ public class Application.Contact : Geary.BaseObject {
     public bool load_remote_resources { get; private set; }
 
     /** The set of email addresses associated with this contact. */
-    public Gee.Collection<Geary.RFC822.MailboxAddress> email_addresses {
+    public Gee.Collection<Gale.RFC822.MailboxAddress> email_addresses {
         get {
-            Gee.Collection<Geary.RFC822.MailboxAddress>? addrs =
+            Gee.Collection<Gale.RFC822.MailboxAddress>? addrs =
                 this._email_addresses;
             if (addrs == null) {
-                addrs = new Gee.LinkedList<Geary.RFC822.MailboxAddress>();
+                addrs = new Gee.LinkedList<Gale.RFC822.MailboxAddress>();
                 foreach (Folks.EmailFieldDetails email in
                          this.individual.email_addresses) {
-                    addrs.add(new Geary.RFC822.MailboxAddress(
+                    addrs.add(new Gale.RFC822.MailboxAddress(
                                   this.display_name, email.value
                               ));
                 }
@@ -72,7 +72,7 @@ public class Application.Contact : Geary.BaseObject {
             return this._email_addresses;
         }
     }
-    private Gee.Collection<Geary.RFC822.MailboxAddress>? _email_addresses = null;
+    private Gee.Collection<Gale.RFC822.MailboxAddress>? _email_addresses = null;
 
 
     /** Fired when the contact has changed in some way. */
@@ -83,7 +83,7 @@ public class Application.Contact : Geary.BaseObject {
     internal Folks.Individual? individual { get; private set; }
 
     /** The Engine contact, if any. */
-    private Geary.Contact? engine = null;
+    private Gale.Contact? engine = null;
 
     private weak ContactStore store;
 
@@ -101,7 +101,7 @@ public class Application.Contact : Geary.BaseObject {
 
     internal Contact.for_engine(ContactStore store,
                                 string display_name,
-                                Geary.Contact source) {
+                                Gale.Contact source) {
         this(store, null);
         this.engine = source;
         this.engine.flags.added.connect(on_engine_flags_changed);
@@ -146,9 +146,9 @@ public class Application.Contact : Geary.BaseObject {
             return false;
         }
 
-        foreach (Geary.RFC822.MailboxAddress this_addr in this.email_addresses) {
+        foreach (Gale.RFC822.MailboxAddress this_addr in this.email_addresses) {
             bool found = false;
-            foreach (Geary.RFC822.MailboxAddress other_addr
+            foreach (Gale.RFC822.MailboxAddress other_addr
                      in other.email_addresses) {
                 if (this_addr.equal_to(other_addr)) {
                     found = true;
@@ -187,7 +187,7 @@ public class Application.Contact : Geary.BaseObject {
                 Gee.Set<Folks.EmailFieldDetails> email_addresses =
                     new Gee.HashSet<Folks.EmailFieldDetails>();
                 GLib.Value email_value = GLib.Value(typeof(Gee.Set));
-                foreach (Geary.RFC822.MailboxAddress addr
+                foreach (Gale.RFC822.MailboxAddress addr
                          in this.email_addresses) {
                     email_addresses.add(
                         new Folks.EmailFieldDetails(addr.address)
@@ -205,14 +205,14 @@ public class Application.Contact : Geary.BaseObject {
             }
         }
         if (persona == null) {
-            throw new Geary.EngineError.UNSUPPORTED(
+            throw new Gale.EngineError.UNSUPPORTED(
                 "Supported persona store not found"
             );
         }
 
         Folks.Individual? individual = persona.individual;
         if (individual == null) {
-            throw new Geary.EngineError.UNSUPPORTED(
+            throw new Gale.EngineError.UNSUPPORTED(
                 "Individual not created for persona"
             );
         }
@@ -279,19 +279,19 @@ public class Application.Contact : Geary.BaseObject {
         throws GLib.Error {
         ContactStore? store = this.store;
         if (store != null) {
-            Gee.Collection<Geary.Contact> contacts =
-                new Gee.LinkedList<Geary.Contact>();
-            foreach (Geary.RFC822.MailboxAddress mailbox in this.email_addresses) {
-                Geary.Contact? contact = yield store.lookup_engine_contact(
+            Gee.Collection<Gale.Contact> contacts =
+                new Gee.LinkedList<Gale.Contact>();
+            foreach (Gale.RFC822.MailboxAddress mailbox in this.email_addresses) {
+                Gale.Contact? contact = yield store.lookup_engine_contact(
                     mailbox, cancellable
                 );
                 if (enabled) {
                     contact.flags.add(
-                        Geary.Contact.Flags.ALWAYS_LOAD_REMOTE_IMAGES
+                        Gale.Contact.Flags.ALWAYS_LOAD_REMOTE_IMAGES
                     );
                 } else {
                     contact.flags.remove(
-                        Geary.Contact.Flags.ALWAYS_LOAD_REMOTE_IMAGES
+                        Gale.Contact.Flags.ALWAYS_LOAD_REMOTE_IMAGES
                     );
                 }
                 contacts.add(contact);
@@ -322,7 +322,7 @@ public class Application.Contact : Geary.BaseObject {
     private void update_name(string name) {
         this.display_name = name;
         this.display_name_is_email =
-            Geary.RFC822.MailboxAddress.is_valid_address(name);
+            Gale.RFC822.MailboxAddress.is_valid_address(name);
     }
 
     private void on_individual_avatar_notify() {
@@ -346,8 +346,8 @@ public class Application.Contact : Geary.BaseObject {
     }
 
     private void update_from_engine() {
-        Geary.RFC822.MailboxAddress mailbox = this.engine.get_rfc822_address();
-        this._email_addresses = Geary.Collection.single(mailbox);
+        Gale.RFC822.MailboxAddress mailbox = this.engine.get_rfc822_address();
+        this._email_addresses = Gale.Collection.single(mailbox);
         this.load_remote_resources = this.engine.flags.always_load_remote_images();
     }
 

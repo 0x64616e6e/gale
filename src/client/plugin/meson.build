@@ -20,7 +20,7 @@ plugin_dependencies = [
   webkit2gtk,
 ]
 
-plugin_c_args = geary_c_args
+plugin_c_args = gale_c_args
 
 # Use .desktop.in since xgettext doesn't recognise .plugin files as
 # desktop files when translating them at install time.

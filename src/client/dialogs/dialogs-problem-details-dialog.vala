@@ -8,7 +8,7 @@
 /**
  * Displays technical details when a problem has been reported.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/problem-details-dialog.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/problem-details-dialog.ui")]
 public class Dialogs.ProblemDetailsDialog : Gtk.Dialog {
 
 
@@ -43,23 +43,23 @@ public class Dialogs.ProblemDetailsDialog : Gtk.Dialog {
     private Components.InspectorLogView log_pane;
     private Components.InspectorSystemView system_pane;
 
-    private Geary.ErrorContext error;
-    private Geary.AccountInformation? account;
-    private Geary.ServiceInformation? service;
+    private Gale.ErrorContext error;
+    private Gale.AccountInformation? account;
+    private Gale.ServiceInformation? service;
 
 
     public ProblemDetailsDialog(Gtk.Window? parent,
                                 Application.Client application,
-                                Geary.ProblemReport report) {
+                                Gale.ProblemReport report) {
         Object(
             transient_for: parent,
             use_header_bar: 1
         );
 
-        Geary.AccountProblemReport? account_report =
-            report as Geary.AccountProblemReport;
-        Geary.ServiceProblemReport? service_report =
-            report as Geary.ServiceProblemReport;
+        Gale.AccountProblemReport? account_report =
+            report as Gale.AccountProblemReport;
+        Gale.ServiceProblemReport? service_report =
+            report as Gale.ServiceProblemReport;
 
         this.error = report.error;
         this.account = (account_report != null) ? account_report.account : null;
@@ -206,7 +206,7 @@ public class Dialogs.ProblemDetailsDialog : Gtk.Dialog {
         }
 
         string clipboard_value = (string) bytes.get_data();
-        if (!Geary.String.is_empty(clipboard_value)) {
+        if (!Gale.String.is_empty(clipboard_value)) {
             get_clipboard(Gdk.SELECTION_CLIPBOARD).set_text(clipboard_value, -1);
         }
     }
@@ -222,7 +222,7 @@ public class Dialogs.ProblemDetailsDialog : Gtk.Dialog {
         );
         chooser.set_current_name(
             new GLib.DateTime.now_local().format(
-                "Geary Problem Report - %F %T.txt"
+                "Gale Problem Report - %F %T.txt"
             )
         );
 

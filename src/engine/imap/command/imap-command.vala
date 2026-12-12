@@ -17,7 +17,7 @@
  *
  * See [[http://tools.ietf.org/html/rfc3501#section-6]]
  */
-public abstract class Geary.Imap.Command : BaseObject {
+public abstract class Gale.Imap.Command : BaseObject {
 
     /**
      * Default timeout to wait for a server response for a command.
@@ -89,12 +89,12 @@ public abstract class Geary.Imap.Command : BaseObject {
      */
     protected TimeoutManager response_timer { get; private set; }
 
-    private Geary.Nonblocking.Semaphore complete_lock =
-        new Geary.Nonblocking.Semaphore();
+    private Gale.Nonblocking.Semaphore complete_lock =
+        new Gale.Nonblocking.Semaphore();
 
     private GLib.Error? cancelled_cause = null;
 
-    private Geary.Nonblocking.Spinlock? literal_spinlock = null;
+    private Gale.Nonblocking.Spinlock? literal_spinlock = null;
     private GLib.Cancellable? literal_cancellable = null;
 
 
@@ -189,7 +189,7 @@ public abstract class Geary.Imap.Command : BaseObject {
                         // Lazily create these since they usually
                         // won't be needed
                         this.literal_cancellable = new GLib.Cancellable();
-                        this.literal_spinlock = new Geary.Nonblocking.Spinlock(
+                        this.literal_spinlock = new Gale.Nonblocking.Spinlock(
                             this.literal_cancellable
                         );
                     }
@@ -302,7 +302,7 @@ public abstract class Geary.Imap.Command : BaseObject {
 
     public virtual string to_string() {
         string args = this.args.to_string();
-        return (Geary.String.is_empty(args))
+        return (Gale.String.is_empty(args))
             ? "%s %s".printf(this.tag.to_string(), this.name)
             : "%s %s %s".printf(this.tag.to_string(), this.name, args);
     }

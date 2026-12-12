@@ -4,11 +4,11 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-private class Geary.ImapEngine.ListEmailBySparseID : Geary.ImapEngine.AbstractListEmail {
+private class Gale.ImapEngine.ListEmailBySparseID : Gale.ImapEngine.AbstractListEmail {
     private Gee.HashSet<ImapDB.EmailIdentifier> ids = new Gee.HashSet<ImapDB.EmailIdentifier>();
 
     public ListEmailBySparseID(MinimalFolder owner, Gee.Collection<ImapDB.EmailIdentifier> ids,
-        Geary.Email.Field required_fields, Folder.ListFlags flags, Cancellable? cancellable) {
+        Gale.Email.Field required_fields, Folder.ListFlags flags, Cancellable? cancellable) {
         base ("ListEmailBySparseID", owner, required_fields, flags, cancellable);
 
         this.ids.add_all(ids);
@@ -29,19 +29,19 @@ private class Geary.ImapEngine.ListEmailBySparseID : Geary.ImapEngine.AbstractLi
             return ReplayOperation.Status.CONTINUE;
         }
 
-        Gee.List<Geary.Email>? local_list = yield owner.local_folder.list_email_by_sparse_id_async(ids,
+        Gee.List<Gale.Email>? local_list = yield owner.local_folder.list_email_by_sparse_id_async(ids,
             required_fields, ImapDB.Folder.ListFlags.PARTIAL_OK, cancellable);
 
         // Build list of emails fully fetched from local store and table of remaining emails by
         // their lack of completeness
-        Gee.List<Geary.Email> fulfilled = new Gee.ArrayList<Geary.Email>();
+        Gee.List<Gale.Email> fulfilled = new Gee.ArrayList<Gale.Email>();
         if (local_list != null && local_list.size > 0) {
-            Gee.Map<Geary.EmailIdentifier, Geary.Email>? map = Email.emails_to_map(local_list);
+            Gee.Map<Gale.EmailIdentifier, Gale.Email>? map = Email.emails_to_map(local_list);
             assert(map != null);
 
             // walk list of *requested* IDs to ensure that unknown are considering unfulfilled
             foreach (ImapDB.EmailIdentifier id in ids) {
-                Geary.Email? email = map.get(id);
+                Gale.Email? email = map.get(id);
 
                 // if non-null, then the local_folder should've supplied a UID; if null, then
                 // it's simply not present in the local folder (since PARTIAL_OK is spec'd), so

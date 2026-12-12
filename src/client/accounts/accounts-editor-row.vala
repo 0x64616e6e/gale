@@ -8,7 +8,7 @@
 
 internal class Accounts.EditorRow<PaneType> : Gtk.ListBoxRow {
 
-    private const string DND_ATOM = "geary-editor-row";
+    private const string DND_ATOM = "gale-editor-row";
     private const Gtk.TargetEntry[] DRAG_ENTRIES = {
         { DND_ATOM, Gtk.TargetFlags.SAME_APP, 0 }
     };
@@ -30,8 +30,8 @@ internal class Accounts.EditorRow<PaneType> : Gtk.ListBoxRow {
 
     public EditorRow() {
 
-        get_style_context().add_class("geary-settings");
-        get_style_context().add_class("geary-labelled-row");
+        get_style_context().add_class("gale-settings");
+        get_style_context().add_class("gale-labelled-row");
 
         // We'd like to add the drag handle only when needed, but
         // GNOME/gtk#1495 prevents us from doing so.
@@ -129,10 +129,10 @@ internal class Accounts.EditorRow<PaneType> : Gtk.ListBoxRow {
         this.drag_leave.connect(on_drag_leave);
         this.drag_data_received.connect(on_drag_data_received);
 
-        this.drag_handle.get_style_context().add_class("geary-drag-handle");
+        this.drag_handle.get_style_context().add_class("gale-drag-handle");
         this.drag_handle.show();
 
-        get_style_context().add_class("geary-draggable");
+        get_style_context().add_class("gale-draggable");
     }
 
 
@@ -148,9 +148,9 @@ internal class Accounts.EditorRow<PaneType> : Gtk.ListBoxRow {
 
 
         Gtk.StyleContext style = get_style_context();
-        style.add_class("geary-drag-icon");
+        style.add_class("gale-drag-icon");
         draw(paint);
-        style.remove_class("geary-drag-icon");
+        style.remove_class("gale-drag-icon");
 
         int x, y;
         this.drag_handle.translate_coordinates(this, 0, 0, out x, out y);
@@ -158,12 +158,12 @@ internal class Accounts.EditorRow<PaneType> : Gtk.ListBoxRow {
         Gtk.drag_set_icon_surface(context, surface);
 
         // Set a visual hint that the row is being dragged
-        style.add_class("geary-drag-source");
+        style.add_class("gale-drag-source");
         this.drag_picked_up = true;
     }
 
     private void on_drag_end(Gdk.DragContext context) {
-        get_style_context().remove_class("geary-drag-source");
+        get_style_context().remove_class("gale-drag-source");
         this.drag_picked_up = false;
     }
 
@@ -278,7 +278,7 @@ internal class Accounts.AddRow<PaneType> : EditorRow<PaneType> {
 
 
     public AddRow() {
-        get_style_context().add_class("geary-add-row");
+        get_style_context().add_class("gale-add-row");
         Gtk.Image add_icon = new Gtk.Image.from_icon_name(
             "list-add-symbolic", Gtk.IconSize.BUTTON
         );
@@ -295,19 +295,19 @@ internal class Accounts.ServiceProviderRow<PaneType> :
     LabelledEditorRow<PaneType,Gtk.Label> {
 
 
-    public ServiceProviderRow(Geary.ServiceProvider provider,
+    public ServiceProviderRow(Gale.ServiceProvider provider,
                               string other_type_label) {
         string? label = null;
         switch (provider) {
-        case Geary.ServiceProvider.GMAIL:
+        case Gale.ServiceProvider.GMAIL:
             label = _("Gmail");
             break;
 
-        case Geary.ServiceProvider.OUTLOOK:
+        case Gale.ServiceProvider.OUTLOOK:
             label = _("Outlook.com");
             break;
 
-        case Geary.ServiceProvider.OTHER:
+        case Gale.ServiceProvider.OTHER:
             label = other_type_label;
             break;
         }
@@ -332,10 +332,10 @@ internal abstract class Accounts.AccountRow<PaneType,V> :
     LabelledEditorRow<PaneType,V> {
 
 
-    internal Geary.AccountInformation account { get; private set; }
+    internal Gale.AccountInformation account { get; private set; }
 
 
-    protected AccountRow(Geary.AccountInformation account, string label, V value) {
+    protected AccountRow(Gale.AccountInformation account, string label, V value) {
         base(label, value);
         this.account = account;
         this.account.changed.connect(on_account_changed);
@@ -359,12 +359,12 @@ internal abstract class Accounts.AccountRow<PaneType,V> :
 private abstract class Accounts.ServiceRow<PaneType,V> : AccountRow<PaneType,V> {
 
 
-    internal Geary.ServiceInformation service { get; private set; }
+    internal Gale.ServiceInformation service { get; private set; }
 
     protected virtual bool is_value_editable {
         get {
             return (
-                this.account.service_provider == Geary.ServiceProvider.OTHER &&
+                this.account.service_provider == Gale.ServiceProvider.OTHER &&
                 !this.is_goa_account
             );
         }
@@ -376,8 +376,8 @@ private abstract class Accounts.ServiceRow<PaneType,V> : AccountRow<PaneType,V> 
     }
 
 
-    protected ServiceRow(Geary.AccountInformation account,
-                         Geary.ServiceInformation service,
+    protected ServiceRow(Gale.AccountInformation account,
+                         Gale.ServiceInformation service,
                          string label,
                          V value) {
         base(account, label, value);
@@ -472,12 +472,12 @@ internal class Accounts.TlsComboBox : Gtk.ComboBox {
     public string label { get; private set; default = ""; }
 
 
-    public Geary.TlsNegotiationMethod method {
+    public Gale.TlsNegotiationMethod method {
         get {
             try {
-                return Geary.TlsNegotiationMethod.for_value(this.active_id);
+                return Gale.TlsNegotiationMethod.for_value(this.active_id);
             } catch {
-                return Geary.TlsNegotiationMethod.TRANSPORT;
+                return Gale.TlsNegotiationMethod.TRANSPORT;
             }
         }
         set {
@@ -499,21 +499,21 @@ internal class Accounts.TlsComboBox : Gtk.ComboBox {
         store.append(out iter);
         store.set(
             iter,
-            0, Geary.TlsNegotiationMethod.NONE.to_value(),
+            0, Gale.TlsNegotiationMethod.NONE.to_value(),
             1, INSECURE_ICON,
             2, _("None")
         );
         store.append(out iter);
         store.set(
             iter,
-            0, Geary.TlsNegotiationMethod.START_TLS.to_value(),
+            0, Gale.TlsNegotiationMethod.START_TLS.to_value(),
             1, SECURE_ICON,
             2, _("StartTLS")
         );
         store.append(out iter);
         store.set(
             iter,
-            0, Geary.TlsNegotiationMethod.TRANSPORT.to_value(),
+            0, Gale.TlsNegotiationMethod.TRANSPORT.to_value(),
             1, SECURE_ICON,
             2, _("TLS")
         );
@@ -539,12 +539,12 @@ internal class Accounts.OutgoingAuthComboBox : Gtk.ComboBox {
 
     public string label { get; private set; }
 
-    public Geary.Credentials.Requirement source {
+    public Gale.Credentials.Requirement source {
         get {
             try {
-                return Geary.Credentials.Requirement.for_value(this.active_id);
+                return Gale.Credentials.Requirement.for_value(this.active_id);
             } catch {
-                return Geary.Credentials.Requirement.USE_INCOMING;
+                return Gale.Credentials.Requirement.USE_INCOMING;
             }
         }
         set {
@@ -568,7 +568,7 @@ internal class Accounts.OutgoingAuthComboBox : Gtk.ComboBox {
         store.set(
             iter,
             0,
-            Geary.Credentials.Requirement.NONE.to_value(),
+            Gale.Credentials.Requirement.NONE.to_value(),
             1,
             // Translators: ComboBox value for source of SMTP
             // authentication credentials (none) when adding a new
@@ -580,7 +580,7 @@ internal class Accounts.OutgoingAuthComboBox : Gtk.ComboBox {
         store.set(
             iter,
             0,
-            Geary.Credentials.Requirement.USE_INCOMING.to_value(),
+            Gale.Credentials.Requirement.USE_INCOMING.to_value(),
             1,
             // Translators: ComboBox value for source of SMTP
             // authentication credentials (use IMAP) when adding a new
@@ -592,7 +592,7 @@ internal class Accounts.OutgoingAuthComboBox : Gtk.ComboBox {
         store.set(
             iter,
             0,
-            Geary.Credentials.Requirement.CUSTOM.to_value(),
+            Gale.Credentials.Requirement.CUSTOM.to_value(),
             1,
             // Translators: ComboBox value for source of SMTP
             // authentication credentials (custom) when adding a new
@@ -626,7 +626,7 @@ internal class Accounts.EditorPopover : Gtk.Popover {
 
 
     public EditorPopover() {
-        get_style_context().add_class("geary-editor");
+        get_style_context().add_class("gale-editor");
 
         this.layout.orientation = Gtk.Orientation.VERTICAL;
         this.layout.set_row_spacing(6);

@@ -18,19 +18,19 @@ class AlertDialog : Object {
         dialog.text = title;
         dialog.secondary_text = description;
 
-        if (!Geary.String.is_empty_or_whitespace(tertiary_button)) {
+        if (!Gale.String.is_empty_or_whitespace(tertiary_button)) {
             Gtk.Widget? button = dialog.add_button(tertiary_button, tertiary_response_type);
-            if (!Geary.String.is_empty_or_whitespace(tertiary_action_type)) {
+            if (!Gale.String.is_empty_or_whitespace(tertiary_action_type)) {
                 button.get_style_context().add_class(tertiary_action_type);
             }
         }
 
-        if (!Geary.String.is_empty_or_whitespace(cancel_button))
+        if (!Gale.String.is_empty_or_whitespace(cancel_button))
             dialog.add_button(cancel_button, Gtk.ResponseType.CANCEL);
 
-        if (!Geary.String.is_empty_or_whitespace(ok_button)) {
+        if (!Gale.String.is_empty_or_whitespace(ok_button)) {
             Gtk.Widget? button = dialog.add_button(ok_button, Gtk.ResponseType.OK);
-            if (!Geary.String.is_empty_or_whitespace(ok_action_type)) {
+            if (!Gale.String.is_empty_or_whitespace(ok_action_type)) {
                 button.get_style_context().add_class(ok_action_type);
             }
         }

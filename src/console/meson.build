@@ -11,9 +11,9 @@ console_dependencies = [
   engine_dep,
 ]
 
-console = executable('geary-console',
+console = executable('gale-console',
   console_sources,
   dependencies: console_dependencies,
-  vala_args: geary_vala_args,
-  c_args: geary_c_args,
+  vala_args: gale_vala_args,
+  c_args: gale_c_args,
 )

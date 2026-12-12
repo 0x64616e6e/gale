@@ -14,7 +14,7 @@
  * @see Command
  */
 
-public class Geary.Imap.RootParameters : Geary.Imap.ListParameter {
+public class Gale.Imap.RootParameters : Gale.Imap.ListParameter {
     public RootParameters() {
     }
 

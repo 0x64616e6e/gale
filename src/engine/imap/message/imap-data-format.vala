@@ -9,7 +9,7 @@
 /**
  * IMAP protocol utility functions.
  */
-namespace Geary.Imap.DataFormat {
+namespace Gale.Imap.DataFormat {
 
     // RFC 3501 §9:
     //

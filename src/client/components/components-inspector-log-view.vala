@@ -8,7 +8,7 @@
 /**
  * A view that displays the contents of the Engine's log.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-inspector-log-view.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-inspector-log-view.ui")]
 public class Components.InspectorLogView : Gtk.Grid {
 
 
@@ -88,7 +88,7 @@ public class Components.InspectorLogView : Gtk.Grid {
     private string[] logs_filter_terms = new string[0];
 
     private bool update_logs = true;
-    private Geary.Logging.Record? first_pending = null;
+    private Gale.Logging.Record? first_pending = null;
 
     private bool autoscroll = true;
 
@@ -97,7 +97,7 @@ public class Components.InspectorLogView : Gtk.Grid {
 
     private Gee.Set<string> seen_domains = new Gee.HashSet<string>();
 
-    private Geary.AccountInformation? account_filter = null;
+    private Gale.AccountInformation? account_filter = null;
 
     private bool listener_installed = false;
 
@@ -107,7 +107,7 @@ public class Components.InspectorLogView : Gtk.Grid {
 
 
     public InspectorLogView(Application.Configuration config,
-                            Geary.AccountInformation? filter_by = null) {
+                            Gale.AccountInformation? filter_by = null) {
         GLib.Settings system = config.gnome_interface;
         system.bind(
             "monospace-font-name",
@@ -116,13 +116,13 @@ public class Components.InspectorLogView : Gtk.Grid {
         );
 
         // Prefill well-known engine logging domains
-        add_domain(Geary.App.ConversationMonitor.LOGGING_DOMAIN);
-        add_domain(Geary.Imap.ClientService.LOGGING_DOMAIN);
-        add_domain(Geary.Imap.ClientService.DESERIALISATION_LOGGING_DOMAIN);
-        add_domain(Geary.Imap.ClientService.PROTOCOL_LOGGING_DOMAIN);
-        add_domain(Geary.Imap.ClientService.REPLAY_QUEUE_LOGGING_DOMAIN);
-        add_domain(Geary.Smtp.ClientService.LOGGING_DOMAIN);
-        add_domain(Geary.Smtp.ClientService.PROTOCOL_LOGGING_DOMAIN);
+        add_domain(Gale.App.ConversationMonitor.LOGGING_DOMAIN);
+        add_domain(Gale.Imap.ClientService.LOGGING_DOMAIN);
+        add_domain(Gale.Imap.ClientService.DESERIALISATION_LOGGING_DOMAIN);
+        add_domain(Gale.Imap.ClientService.PROTOCOL_LOGGING_DOMAIN);
+        add_domain(Gale.Imap.ClientService.REPLAY_QUEUE_LOGGING_DOMAIN);
+        add_domain(Gale.Smtp.ClientService.LOGGING_DOMAIN);
+        add_domain(Gale.Smtp.ClientService.PROTOCOL_LOGGING_DOMAIN);
 
         this.search_bar.connect_entry(this.search_entry);
         this.sidebar.set_header_func(this.sidebar_header_update);
@@ -130,16 +130,16 @@ public class Components.InspectorLogView : Gtk.Grid {
     }
 
     /** Loads log records from the logging system into the view. */
-    public void load(Geary.Logging.Record first, Geary.Logging.Record? last) {
+    public void load(Gale.Logging.Record first, Gale.Logging.Record? last) {
         if (last == null) {
             // Install the listener then start adding the backlog
             // (ba-doom-tish) so to avoid the race.
-            Geary.Logging.set_log_listener(this.on_log_record);
+            Gale.Logging.set_log_listener(this.on_log_record);
             this.listener_installed = true;
         }
 
         Gtk.ListStore logs_store = this.logs_store;
-        Geary.Logging.Record? logs = first;
+        Gale.Logging.Record? logs = first;
         int index = 0;
         while (logs != last) {
             update_record(logs, logs_store, index++);
@@ -161,7 +161,7 @@ public class Components.InspectorLogView : Gtk.Grid {
     /** {@inheritDoc} */
     public override void destroy() {
         if (this.listener_installed) {
-            Geary.Logging.set_log_listener(null);
+            Gale.Logging.set_log_listener(null);
         }
         base.destroy();
     }
@@ -185,7 +185,7 @@ public class Components.InspectorLogView : Gtk.Grid {
         this.autoscroll = enabled;
 
         if (enabled) {
-            Geary.Logging.Record? logs = this.first_pending;
+            Gale.Logging.Record? logs = this.first_pending;
             while (logs != null) {
                 update_record(logs, this.logs_store, -1);
                 logs = logs.next;
@@ -251,7 +251,7 @@ public class Components.InspectorLogView : Gtk.Grid {
         }
     }
 
-    private void add_account(Geary.AccountInformation account) {
+    private void add_account(Gale.AccountInformation account) {
         if (this.seen_accounts.add(account.id)) {
             var row = new SidebarRow(ACCOUNT, account.display_name, account.id);
             row.enabled = (
@@ -275,12 +275,12 @@ public class Components.InspectorLogView : Gtk.Grid {
         var safe_domain = domain ?? "(none)";
         if (this.seen_domains.add(domain)) {
             var type = (
-                safe_domain.down().has_prefix(Geary.Logging.DOMAIN.down())
+                safe_domain.down().has_prefix(Gale.Logging.DOMAIN.down())
                 ? SidebarRow.RowType.INTERNAL_DOMAIN
                 : SidebarRow.RowType.EXTERNAL_DOMAIN
             );
             var row = new SidebarRow(type, safe_domain, safe_domain);
-            row.enabled = !Geary.Logging.is_suppressed_domain(domain ?? "");
+            row.enabled = !Gale.Logging.is_suppressed_domain(domain ?? "");
             row.notify["enabled"].connect(this.on_domain_enabled_changed);
             int i = 0;
             for (;; i++) {
@@ -309,12 +309,12 @@ public class Components.InspectorLogView : Gtk.Grid {
 
     private void update_logs_filter() {
         string cleaned =
-            Geary.String.reduce_whitespace(this.search_entry.text).casefold();
+            Gale.String.reduce_whitespace(this.search_entry.text).casefold();
         this.logs_filter_terms = cleaned.split(" ");
         this.logs_filter.refilter();
     }
 
-    private inline void update_record(Geary.Logging.Record record,
+    private inline void update_record(Gale.Logging.Record record,
                                       Gtk.ListStore store,
                                       int position) {
         record.fill_well_known_sources();
@@ -358,7 +358,7 @@ public class Components.InspectorLogView : Gtk.Grid {
         if (show_row) {
             model.get_value(iter, COL_DOMAIN, out value);
             var domain = (string) value;
-            show_row = !Geary.Logging.is_suppressed_domain(domain);
+            show_row = !Gale.Logging.is_suppressed_domain(domain);
         }
 
         model.get_value(iter, COL_MESSAGE, out value);
@@ -410,7 +410,7 @@ public class Components.InspectorLogView : Gtk.Grid {
         }
     }
 
-    private void on_log_record(Geary.Logging.Record record) {
+    private void on_log_record(Gale.Logging.Record record) {
         if (this.update_logs) {
             GLib.MainContext.default().invoke(() => {
                     update_record(record, this.logs_store, -1);
@@ -436,8 +436,8 @@ public class Components.InspectorLogView : Gtk.Grid {
                                            GLib.ParamSpec param) {
         var row = object as SidebarRow;
         if (row != null) {
-            if ((row.enabled && Geary.Logging.unsuppress_domain(row.id)) ||
-                (!row.enabled && Geary.Logging.suppress_domain(row.id))) {
+            if ((row.enabled && Gale.Logging.unsuppress_domain(row.id)) ||
+                (!row.enabled && Gale.Logging.suppress_domain(row.id))) {
                 update_logs_filter();
             }
         }

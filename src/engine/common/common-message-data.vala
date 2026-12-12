@@ -10,7 +10,7 @@
  * structure, its RFC822 header, IMAP metadata, details from a POP server, etc.
  */
 
-public abstract class Geary.MessageData.AbstractMessageData : BaseObject {
+public abstract class Gale.MessageData.AbstractMessageData : BaseObject {
     /**
      * to_string() is intended for debugging and logging purposes, not user-visible text or
      * serialization.
@@ -22,7 +22,7 @@ public abstract class Geary.MessageData.AbstractMessageData : BaseObject {
  * Allows message data fields to define how they'll expose themselves to search
  * queries.
  */
-public interface Geary.MessageData.SearchableMessageData {
+public interface Gale.MessageData.SearchableMessageData {
     /**
      * Return a string representing the data as a corpus of text to be searched
      * against.  Return values from this may be stored in the search index.
@@ -30,7 +30,7 @@ public interface Geary.MessageData.SearchableMessageData {
     public abstract string to_searchable_string();
 }
 
-public abstract class Geary.MessageData.StringMessageData : AbstractMessageData,
+public abstract class Gale.MessageData.StringMessageData : AbstractMessageData,
     Gee.Hashable<StringMessageData> {
     public string value { get; private set; }
 
@@ -62,7 +62,7 @@ public abstract class Geary.MessageData.StringMessageData : AbstractMessageData,
     }
 }
 
-public abstract class Geary.MessageData.IntMessageData : AbstractMessageData,
+public abstract class Gale.MessageData.IntMessageData : AbstractMessageData,
     Gee.Hashable<IntMessageData> {
     public int value { get; private set; }
 
@@ -83,7 +83,7 @@ public abstract class Geary.MessageData.IntMessageData : AbstractMessageData,
     }
 }
 
-public abstract class Geary.MessageData.Int64MessageData : AbstractMessageData,
+public abstract class Gale.MessageData.Int64MessageData : AbstractMessageData,
     Gee.Hashable<Int64MessageData> {
     public int64 value { get; private set; }
 
@@ -109,11 +109,11 @@ public abstract class Geary.MessageData.Int64MessageData : AbstractMessageData,
     }
 }
 
-public abstract class Geary.MessageData.BlockMessageData : AbstractMessageData {
+public abstract class Gale.MessageData.BlockMessageData : AbstractMessageData {
     public string data_name { get; private set; }
-    public Geary.Memory.Buffer buffer { get; private set; }
+    public Gale.Memory.Buffer buffer { get; private set; }
 
-    protected BlockMessageData(string data_name, Geary.Memory.Buffer buffer) {
+    protected BlockMessageData(string data_name, Gale.Memory.Buffer buffer) {
         this.data_name = data_name;
         this.buffer = buffer;
     }

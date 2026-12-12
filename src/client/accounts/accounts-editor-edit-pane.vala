@@ -8,7 +8,7 @@
 /**
  * An account editor pane for editing a specific account's preferences.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_edit_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_edit_pane.ui")]
 internal class Accounts.EditorEditPane :
     Gtk.Grid, EditorPane, AccountPane, CommandPane {
 
@@ -19,7 +19,7 @@ internal class Accounts.EditorEditPane :
     }
 
     /** {@inheritDoc} */
-    internal Geary.AccountInformation account { get ; protected set; }
+    internal Gale.AccountInformation account { get ; protected set; }
 
     /** {@inheritDoc} */
     internal Application.CommandStack commands {
@@ -59,7 +59,7 @@ internal class Accounts.EditorEditPane :
     [GtkChild] private unowned Gtk.Button remove_button;
 
 
-    public EditorEditPane(Editor editor, Geary.AccountInformation account) {
+    public EditorEditPane(Editor editor, Gale.AccountInformation account) {
         this.editor = editor;
         this.account = account;
 
@@ -71,7 +71,7 @@ internal class Accounts.EditorEditPane :
         );
 
         this.senders_list.set_header_func(Editor.seperator_headers);
-        foreach (Geary.RFC822.MailboxAddress sender in
+        foreach (Gale.RFC822.MailboxAddress sender in
                  account.sender_mailboxes) {
             this.senders_list.add(new_mailbox_row(sender));
         }
@@ -110,7 +110,7 @@ internal class Accounts.EditorEditPane :
 
         this.signature_preview.show();
         this.signature_preview.load_html(
-            Geary.HTML.smart_escape(account.signature)
+            Gale.HTML.smart_escape(account.signature)
         );
 
         this.signature_frame.add(this.signature_preview);
@@ -134,7 +134,7 @@ internal class Accounts.EditorEditPane :
     internal string? get_default_name() {
         string? name = account.primary_mailbox.name;
 
-        if (Geary.String.is_empty_or_whitespace(name)) {
+        if (Gale.String.is_empty_or_whitespace(name)) {
             name = this.editor.accounts.get_account_name();
         }
 
@@ -146,7 +146,7 @@ internal class Accounts.EditorEditPane :
         return this.header;
     }
 
-    internal MailboxRow new_mailbox_row(Geary.RFC822.MailboxAddress sender) {
+    internal MailboxRow new_mailbox_row(Gale.RFC822.MailboxAddress sender) {
         MailboxRow row = new MailboxRow(this.account, sender);
         row.move_to.connect(on_sender_row_moved);
         row.dropped.connect(on_sender_row_dropped);
@@ -218,7 +218,7 @@ internal class Accounts.EditorEditPane :
             Gtk.ButtonsType.NONE,
             _("Remove Account: %s"),
             account.primary_mailbox.address);
-            dialog.secondary_text = _("This will remove it from Geary and delete locally cached email data from your computer. Nothing will be deleted from your service provider.");
+            dialog.secondary_text = _("This will remove it from Gale and delete locally cached email data from your computer. Nothing will be deleted from your service provider.");
 
             dialog.add_button (_("_Cancel"), Gtk.ResponseType.CANCEL);
             dialog.add_action_widget(button, Gtk.ResponseType.ACCEPT);
@@ -279,7 +279,7 @@ private class Accounts.DisplayNameRow : AccountRow<EditorEditPane,Gtk.Entry> {
     private GLib.Cancellable? cancellable;
 
 
-    public DisplayNameRow(Geary.AccountInformation account,
+    public DisplayNameRow(Gale.AccountInformation account,
                           Application.CommandStack commands,
                           GLib.Cancellable? cancellable) {
         base(
@@ -333,7 +333,7 @@ private class Accounts.DisplayNameRow : AccountRow<EditorEditPane,Gtk.Entry> {
             );
         }
 
-        if (Geary.String.is_empty(value)) {
+        if (Gale.String.is_empty(value)) {
         }
     }
 
@@ -363,7 +363,7 @@ private class Accounts.AddMailboxRow : AddRow<EditorEditPane> {
                     new AppendMailboxCommand(
                         (Gtk.ListBox) get_parent(),
                         pane.new_mailbox_row(
-                            new Geary.RFC822.MailboxAddress(
+                            new Gale.RFC822.MailboxAddress(
                                 popover.display_name,
                                 popover.address
                             )
@@ -383,11 +383,11 @@ private class Accounts.AddMailboxRow : AddRow<EditorEditPane> {
 private class Accounts.MailboxRow : AccountRow<EditorEditPane,Gtk.Label> {
 
 
-    internal Geary.RFC822.MailboxAddress mailbox;
+    internal Gale.RFC822.MailboxAddress mailbox;
 
 
-    public MailboxRow(Geary.AccountInformation account,
-                      Geary.RFC822.MailboxAddress mailbox) {
+    public MailboxRow(Gale.AccountInformation account,
+                      Gale.RFC822.MailboxAddress mailbox) {
         var label = new Gtk.Label("");
         label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR);
         label.set_line_wrap(true);
@@ -408,7 +408,7 @@ private class Accounts.MailboxRow : AccountRow<EditorEditPane,Gtk.Label> {
                 pane.commands.execute.begin(
                     new UpdateMailboxCommand(
                         this,
-                        new Geary.RFC822.MailboxAddress(
+                        new Gale.RFC822.MailboxAddress(
                             popover.display_name,
                             popover.address
                         )
@@ -431,7 +431,7 @@ private class Accounts.MailboxRow : AccountRow<EditorEditPane,Gtk.Label> {
 
     public override void update() {
         string? name = this.mailbox.name;
-        if (Geary.String.is_empty_or_whitespace(name)) {
+        if (Gale.String.is_empty_or_whitespace(name)) {
             // Translators: Label used to indicate the user has
             // provided no display name for one of their sender
             // email addresses in their account settings.
@@ -506,7 +506,7 @@ internal class Accounts.MailboxEditorPopover : EditorPopover {
         this.remove_button = new Gtk.Button.with_label(_("Remove"));
         this.remove_button.halign = Gtk.Align.END;
         this.remove_button.get_style_context().add_class(
-            "geary-setting-remove"
+            "gale-setting-remove"
         );
         this.remove_button.get_style_context().add_class(
             Gtk.STYLE_CLASS_DESTRUCTIVE_ACTION
@@ -607,14 +607,14 @@ internal class Accounts.UpdateMailboxCommand : Application.Command {
 
 
     private MailboxRow row;
-    private Geary.RFC822.MailboxAddress new_mailbox;
+    private Gale.RFC822.MailboxAddress new_mailbox;
 
-    private Geary.RFC822.MailboxAddress old_mailbox;
+    private Gale.RFC822.MailboxAddress old_mailbox;
     private int mailbox_index;
 
 
     public UpdateMailboxCommand(MailboxRow row,
-                                Geary.RFC822.MailboxAddress new_mailbox) {
+                                Gale.RFC822.MailboxAddress new_mailbox) {
         this.row = row;
         this.new_mailbox = new_mailbox;
 
@@ -652,13 +652,13 @@ internal class Accounts.ReorderMailboxCommand : Application.Command {
     private int source_index;
     private int target_index;
 
-    private Geary.AccountInformation account;
+    private Gale.AccountInformation account;
     private Gtk.ListBox list;
 
 
     public ReorderMailboxCommand(MailboxRow source,
                                  int target_index,
-                                 Geary.AccountInformation account,
+                                 Gale.AccountInformation account,
                                  Gtk.ListBox list) {
         this.source = source;
         this.source_index = source.get_index();
@@ -696,7 +696,7 @@ internal class Accounts.RemoveMailboxCommand : Application.Command {
 
     private MailboxRow row;
 
-    private Geary.RFC822.MailboxAddress mailbox;
+    private Gale.RFC822.MailboxAddress mailbox;
     private int mailbox_index;
     private Gtk.ListBox list;
 
@@ -734,7 +734,7 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
 
     private Components.WebView signature_view;
-    private Geary.AccountInformation account;
+    private Gale.AccountInformation account;
 
     private string old_value;
     private bool old_enabled;
@@ -744,11 +744,11 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
 
     public SignatureChangedCommand(Components.WebView signature_view,
-                                   Geary.AccountInformation account) {
+                                   Gale.AccountInformation account) {
         this.signature_view = signature_view;
         this.account = account;
 
-        this.old_value = Geary.HTML.smart_escape(account.signature);
+        this.old_value = Gale.HTML.smart_escape(account.signature);
         this.old_enabled = account.use_signature;
 
         // Translators: Label used as the undo tooltip after removing
@@ -760,8 +760,8 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
     public async override void execute(GLib.Cancellable? cancellable)
         throws GLib.Error {
         this.new_value = yield this.signature_view.get_html();
-        this.new_enabled = !Geary.String.is_empty_or_whitespace(
-            Geary.HTML.html_to_text(this.new_value)
+        this.new_enabled = !Gale.String.is_empty_or_whitespace(
+            Gale.HTML.html_to_text(this.new_value)
         );
         update_account_signature(this.new_value, this.new_enabled);
     }

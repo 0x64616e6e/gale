@@ -8,7 +8,7 @@
 /**
  * A window that displays debugging and development information.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-inspector.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-inspector.ui")]
 public class Components.Inspector : Gtk.ApplicationWindow {
 
 
@@ -92,7 +92,7 @@ public class Components.Inspector : Gtk.ApplicationWindow {
         // Enable updates to get the log marker, then load log all log
         // records in
         enable_log_updates(true);
-        this.log_pane.load(Geary.Logging.get_earliest_record(), null);
+        this.log_pane.load(Gale.Logging.get_earliest_record(), null);
     }
 
     public override bool key_press_event(Gdk.EventKey event) {
@@ -208,7 +208,7 @@ public class Components.Inspector : Gtk.ApplicationWindow {
         }
 
         string clipboard_value = (string) bytes.get_data();
-        if (!Geary.String.is_empty(clipboard_value)) {
+        if (!Gale.String.is_empty(clipboard_value)) {
             get_clipboard(Gdk.SELECTION_CLIPBOARD).set_text(clipboard_value, -1);
         }
     }
@@ -223,7 +223,7 @@ public class Components.Inspector : Gtk.ApplicationWindow {
             _("Cancel")
         );
         chooser.set_current_name(
-            new GLib.DateTime.now_local().format("Geary Inspector - %F %T.txt")
+            new GLib.DateTime.now_local().format("Gale Inspector - %F %T.txt")
         );
 
         if (chooser.run() == Gtk.ResponseType.ACCEPT) {

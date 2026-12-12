@@ -12,7 +12,7 @@
  * @see FetchedData
  */
 
-public class Geary.Imap.MessageFlags : Geary.Imap.Flags {
+public class Gale.Imap.MessageFlags : Gale.Imap.Flags {
     public MessageFlags(Gee.Collection<MessageFlag> flags) {
         base (flags);
     }

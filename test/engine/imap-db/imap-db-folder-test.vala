@@ -6,17 +6,17 @@
  */
 
 
-class Geary.ImapDB.FolderTest : TestCase {
+class Gale.ImapDB.FolderTest : TestCase {
 
 
     private GLib.File? tmp_dir = null;
-    private Geary.AccountInformation? config = null;
+    private Gale.AccountInformation? config = null;
     private Account? account = null;
     private Folder? folder = null;
 
 
     public FolderTest() {
-        base("Geary.ImapDB.FolderTest");
+        base("Gale.ImapDB.FolderTest");
         add_test("create_read_email", create_read_email);
         add_test("create_unread_email", create_unread_email);
         add_test("create_no_unread_update", create_no_unread_update);
@@ -31,14 +31,14 @@ class Geary.ImapDB.FolderTest : TestCase {
 
     public override void set_up() throws GLib.Error {
         this.tmp_dir = GLib.File.new_for_path(
-            GLib.DirUtils.make_tmp("geary-imap-db-account-test-XXXXXX")
+            GLib.DirUtils.make_tmp("gale-imap-db-account-test-XXXXXX")
         );
 
-        this.config = new Geary.AccountInformation(
+        this.config = new Gale.AccountInformation(
             "test",
             ServiceProvider.OTHER,
             new Mock.CredentialsMediator(),
-            new Geary.RFC822.MailboxAddress(null, "test@example.com")
+            new Gale.RFC822.MailboxAddress(null, "test@example.com")
         );
 
         this.account = new Account(
@@ -224,7 +224,7 @@ class Geary.ImapDB.FolderTest : TestCase {
         // Flags in the DB are expected to be Imap.MessageFlags
         Email.Field fixture_fields = Email.Field.FLAGS;
         Imap.MessageFlags fixture_flags =
-            new Imap.MessageFlags(Gee.Collection.empty<Geary.Imap.MessageFlag>());
+            new Imap.MessageFlags(Gee.Collection.empty<Gale.Imap.MessageFlag>());
         this.account.db.exec(
             "INSERT INTO MessageTable (id, fields, flags) " +
             "VALUES (1, %d, '%s');".printf(
@@ -413,7 +413,7 @@ class Geary.ImapDB.FolderTest : TestCase {
 
     private Email new_mock_remote_email(int64 uid,
                                         string? subject = null,
-                                        Geary.EmailFlags? flags = null) {
+                                        Gale.EmailFlags? flags = null) {
         Email mock = new Email(
             new EmailIdentifier.no_message_id(new Imap.UID(uid))
         );

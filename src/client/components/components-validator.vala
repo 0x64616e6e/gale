@@ -104,9 +104,9 @@ public class Components.Validator : GLib.Object {
     // Determines if the value has changed since last validation
     private bool target_changed = false;
 
-    private Geary.TimeoutManager ui_update_timer;
+    private Gale.TimeoutManager ui_update_timer;
 
-    private Geary.TimeoutManager pulse_timer;
+    private Gale.TimeoutManager pulse_timer;
     bool did_pulse = false;
 
 
@@ -126,11 +126,11 @@ public class Components.Validator : GLib.Object {
     public Validator(Gtk.Entry target) {
         this.target = target;
 
-        this.ui_update_timer = new Geary.TimeoutManager.seconds(
+        this.ui_update_timer = new Gale.TimeoutManager.seconds(
             2, on_update_ui
         );
 
-        this.pulse_timer = new Geary.TimeoutManager.milliseconds(
+        this.pulse_timer = new Gale.TimeoutManager.milliseconds(
             200, on_pulse
         );
         this.pulse_timer.repetition = FOREVER;
@@ -271,7 +271,7 @@ public class Components.Validator : GLib.Object {
     private void validate_entry(Trigger reason) {
         string value = this.target.get_text();
         Validity new_state = this.state;
-        if (Geary.String.is_empty_or_whitespace(value)) {
+        if (Gale.String.is_empty_or_whitespace(value)) {
             new_state = this.is_required ? Validity.EMPTY : Validity.VALID;
         } else {
             new_state = do_validate(value, reason);
@@ -334,7 +334,7 @@ public class Components.Validator : GLib.Object {
             ICON_POS,
             // Setting the tooltip to null or the empty string can
             // cause GTK+ to setfult. See GTK+ issue #1160.
-            Geary.String.is_empty(ui.icon_tooltip_text)
+            Gale.String.is_empty(ui.icon_tooltip_text)
                 ? " " : ui.icon_tooltip_text
         );
     }
@@ -401,7 +401,7 @@ public class Components.EmailValidator : Validator {
 
     protected override Validator.Validity do_validate(string value,
                                                       Validator.Trigger reason) {
-        return Geary.RFC822.MailboxAddress.is_valid_address(value)
+        return Gale.RFC822.MailboxAddress.is_valid_address(value)
             ? Validator.Validity.VALID : Validator.Validity.INVALID;
     }
 

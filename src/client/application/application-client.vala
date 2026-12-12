@@ -12,12 +12,15 @@
  */
 public class Application.Client : Gtk.Application {
 
-    public const string NAME = "Geary" + Config.NAME_SUFFIX;
-    public const string RESOURCE_BASE_PATH = "/org/gnome/Geary";
-    public const string SCHEMA_ID = "org.gnome.Geary";
+    public const string NAME = "Gale" + Config.NAME_SUFFIX;
+    public const string RESOURCE_BASE_PATH = "/io/github/dragosboca/Gale";
+    public const string SCHEMA_ID = "io.github.dragosboca.Gale";
     public const string DESCRIPTION = _("Send and receive email");
     public const string COPYRIGHT_1 = _("Copyright © 2016 Software Freedom Conservancy Inc.");
     public const string COPYRIGHT_2 = _("Copyright © 2016-2021 Geary Development Team.");
+    public const string COPYRIGHT_3 = _("Copyright © 2026 Gale contributors.");
+    /** The project's web site. */
+    public const string WEBSITE = "https://github.com/dragosboca/gale";
 
     // keep these in sync with meson_options.txt
     public const string PROFILE_RELEASE = "release";
@@ -138,7 +141,7 @@ public class Application.Client : Gtk.Application {
     /**
      * The global email subsystem controller for this app instance.
      */
-    public Geary.Engine? engine {
+    public Gale.Engine? engine {
         get; private set; default = null;
     }
 
@@ -174,7 +177,7 @@ public class Application.Client : Gtk.Application {
     }
 
     /**
-     * Determines if Geary configured to run as as a background service.
+     * Determines if Gale configured to run as as a background service.
      *
      * If this returns `true`, then the primary application instance
      * will continue to run in the background after the last window is
@@ -187,7 +190,7 @@ public class Application.Client : Gtk.Application {
     }
 
     /**
-     * Determines if Geary appears to be running under Flatpak.
+     * Determines if Gale appears to be running under Flatpak.
      *
      * If this returns `true`, then the application instance
      * appears to be running inside a Flatpak sandbox.
@@ -225,14 +228,14 @@ public class Application.Client : Gtk.Application {
     private Gtk.CssProvider single_key_shortcuts = new Gtk.CssProvider();
     private GLib.Cancellable controller_cancellable = new GLib.Cancellable();
     private Components.Inspector? inspector = null;
-    private Geary.Nonblocking.Mutex controller_mutex = new Geary.Nonblocking.Mutex();
+    private Gale.Nonblocking.Mutex controller_mutex = new Gale.Nonblocking.Mutex();
     private GLib.Notification? error_notification = null;
 
 
     /**
      * Returns name/value pairs of application information.
      *
-     * This includes Geary library version information, the current
+     * This includes Gale library version information, the current
      * desktop, and so on.
      */
     public Gee.Collection<RuntimeDetail?> get_runtime_information() {
@@ -240,9 +243,9 @@ public class Application.Client : Gtk.Application {
             new Gee.LinkedList<RuntimeDetail?>();
 
         /// Application runtime information label
-        info.add({ _("Geary version"), Config.VERSION });
+        info.add({ _("Gale version"), Config.VERSION });
         /// Application runtime information label
-        info.add({ _("Geary revision"), Config.REVNO });
+        info.add({ _("Gale revision"), Config.REVNO });
         /// Application runtime information label
         info.add({ _("GTK version"),
                     "%u.%u.%u".printf(
@@ -322,7 +325,7 @@ public class Application.Client : Gtk.Application {
     public override int handle_local_options(GLib.VariantDict options) {
         int ret = -1;
         if (options.contains(OPTION_DEBUG)) {
-            Geary.Logging.log_to(GLib.stdout);
+            Gale.Logging.log_to(GLib.stdout);
         }
         if (options.contains(OPTION_VERSION)) {
             GLib.stdout.printf(
@@ -352,11 +355,11 @@ public class Application.Client : Gtk.Application {
         Hdy.StyleManager.get_default().set_color_scheme(
             Hdy.ColorScheme.PREFER_LIGHT);
 
-        this.engine = new Geary.Engine(get_resource_directory());
+        this.engine = new Gale.Engine(get_resource_directory());
         this.config = new Configuration(SCHEMA_ID);
         this.autostart = new StartupManager(this);
 
-        // Ensure all geary windows have an icon
+        // Ensure all gale windows have an icon
         Gtk.Window.set_default_icon_name(Config.APP_ID);
 
         // Application accels
@@ -378,7 +381,7 @@ public class Application.Client : Gtk.Application {
         add_edit_accelerators(Action.Edit.REDO, { "<Ctrl><Shift>Z" });
         add_edit_accelerators(Action.Edit.UNDO, { "<Ctrl>Z" });
 
-        // Load Geary GTK CSS
+        // Load Gale GTK CSS
         var provider = new Gtk.CssProvider();
         Gtk.StyleContext.add_provider_for_screen(
             Gdk.Display.get_default().get_default_screen(),
@@ -386,9 +389,9 @@ public class Application.Client : Gtk.Application {
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         );
         load_css(provider,
-                 "resource:///org/gnome/Geary/geary.css");
+                 "resource:///io/github/dragosboca/Gale/gale.css");
         load_css(this.single_key_shortcuts,
-                 "resource:///org/gnome/Geary/single-key-shortcuts.css");
+                 "resource:///io/github/dragosboca/Gale/single-key-shortcuts.css");
         update_single_key_shortcuts();
         this.config.notify[Configuration.SINGLE_KEY_SHORTCUTS].connect(
             on_single_key_shortcuts_toggled
@@ -428,7 +431,7 @@ public class Application.Client : Gtk.Application {
 
         // GApplication will stop the main loop, so we need to keep
         // pumping here to allow destroy_controller() to exit. To
-        // avoid bug(s) where Geary hangs at exit, shut the whole
+        // avoid bug(s) where Gale hangs at exit, shut the whole
         // thing down if it takes too long to complete
         int64 start_usec = get_monotonic_time();
         while (!controller_closed) {
@@ -440,7 +443,7 @@ public class Application.Client : Gtk.Application {
                 // and b) we can run under gdb with
                 // G_DEBUG=fatal-warnings and have it break when
                 // this happens, and maybe debug it.
-                warning("Forcing shutdown of Geary, %ss passed...",
+                warning("Forcing shutdown of Gale, %ss passed...",
                         (delta_usec / USEC_PER_SEC).to_string());
                 Posix.exit(2);
             }
@@ -451,7 +454,7 @@ public class Application.Client : Gtk.Application {
         this.autostart = null;
 
         Util.Date.terminate();
-        Geary.Logging.clear();
+        Gale.Logging.clear();
 
         base.shutdown();
     }
@@ -534,14 +537,16 @@ public class Application.Client : Gtk.Application {
 
         Gtk.show_about_dialog(get_active_window(),
             "program-name", NAME,
-            "comments", DESCRIPTION,
+            // Translators: Shown in the About dialog below the
+            // application's description.
+            "comments", "%s\n%s".printf(DESCRIPTION, _("Based on Geary")),
             "authors", AUTHORS,
-            "copyright", string.join("\n", COPYRIGHT_1, COPYRIGHT_2),
+            "copyright", string.join("\n", COPYRIGHT_1, COPYRIGHT_2, COPYRIGHT_3),
             "license-type", Gtk.License.LGPL_2_1,
             "logo-icon-name", Config.APP_ID,
             "version", Config.REVNO == "" ? Config.VERSION : "%s (%s)".printf(Config.VERSION, Config.REVNO),
-            "website", "https://gitlab.gnome.org/GNOME/geary/-/wikis",
-            "website-label", _("Visit the Geary web site"),
+            "website", WEBSITE,
+            "website-label", _("Visit the Gale web site"),
             "title", _("About %s").printf(NAME),
             // Translators: add your name and email address to receive
             // credit in the About dialog For example: Yamada Taro
@@ -576,14 +581,14 @@ public class Application.Client : Gtk.Application {
         if (id != null) {
             EmailStoreFactory email = this.controller.plugins.globals.email;
             AccountContext? context = email.get_account_for_variant(id);
-            Geary.EmailIdentifier? email_id =
+            Gale.EmailIdentifier? email_id =
                 email.get_email_identifier_for_variant(id);
             if (context != null && email_id != null) {
                 // Determine what folders the email is in
-                Gee.MultiMap<Geary.EmailIdentifier,Geary.FolderPath>? folders = null;
+                Gee.MultiMap<Gale.EmailIdentifier,Gale.FolderPath>? folders = null;
                 try {
                     folders = yield context.account.get_containing_folders_async(
-                        Geary.Collection.single(email_id),
+                        Gale.Collection.single(email_id),
                         context.cancellable
                     );
                 } catch (GLib.Error err) {
@@ -596,14 +601,14 @@ public class Application.Client : Gtk.Application {
                     // inbox if that contains it, else use the first
                     // path found
                     var paths = folders.get(email_id);
-                    Geary.Folder? selected = main.selected_folder;
+                    Gale.Folder? selected = main.selected_folder;
                     if (selected == null ||
                         selected.account != context.account ||
                         !(selected.path in paths)) {
                         selected = null;
                         foreach (var path in paths) {
                             try {
-                                Geary.Folder folder =
+                                Gale.Folder folder =
                                     context.account.get_folder(path);
                                 if (folder.used_as == INBOX) {
                                     selected = folder;
@@ -620,7 +625,7 @@ public class Application.Client : Gtk.Application {
                         if (selected == null && !paths.is_empty) {
                             try {
                                 selected = context.account.get_folder(
-                                    Geary.Collection.first(paths)
+                                    Gale.Collection.first(paths)
                                 );
                             } catch (GLib.Error err) {
                                 warning(
@@ -634,7 +639,7 @@ public class Application.Client : Gtk.Application {
                     if (selected != null) {
                         yield main.show_email(
                             selected,
-                            Geary.Collection.single(email_id),
+                            Gale.Collection.single(email_id),
                             true
                         );
                     }
@@ -654,7 +659,7 @@ public class Application.Client : Gtk.Application {
     public async void show_folder(GLib.Variant? id) {
         MainWindow main = yield this.present();
         if (id != null) {
-            Geary.Folder? folder =
+            Gale.Folder? folder =
                 this.controller.plugins.globals.folders.get_folder_for_variant(id);
             if (folder != null) {
                 yield main.select_folder(folder, true);
@@ -692,7 +697,7 @@ public class Application.Client : Gtk.Application {
         prefs.show();
     }
 
-    public async void new_composer(Geary.RFC822.MailboxAddress? to = null) {
+    public async void new_composer(Gale.RFC822.MailboxAddress? to = null) {
         MainWindow main = yield this.present();
         AccountContext? account = null;
         if (main.selected_account != null) {
@@ -701,7 +706,7 @@ public class Application.Client : Gtk.Application {
             );
         }
         if (account == null) {
-            account = Geary.Collection.first(
+            account = Gale.Collection.first(
                 this.controller.get_account_contexts()
             );
         }
@@ -719,8 +724,8 @@ public class Application.Client : Gtk.Application {
         yield this.controller.compose_mailto(mailto);
     }
 
-    public async void new_window(Geary.Folder? select_folder,
-                                 Gee.Collection<Geary.App.Conversation>? select_conversations) {
+    public async void new_window(Gale.Folder? select_folder,
+                                 Gee.Collection<Gale.App.Conversation>? select_conversations) {
         yield create_controller();
 
         bool do_select = (
@@ -749,34 +754,34 @@ public class Application.Client : Gtk.Application {
     public GLib.File get_home_config_directory() {
         return GLib.File.new_for_path(
             Environment.get_user_config_dir()
-        ).get_child(get_geary_home_dir_name());
+        ).get_child(get_gale_home_dir_name());
     }
 
     /** Returns the application's base home cache directory. */
     public GLib.File get_home_cache_directory() {
         return GLib.File.new_for_path(
             GLib.Environment.get_user_cache_dir()
-        ).get_child(get_geary_home_dir_name());
+        ).get_child(get_gale_home_dir_name());
     }
 
     /** Returns the application's base home data directory. */
     public GLib.File get_home_data_directory() {
         return GLib.File.new_for_path(
             GLib.Environment.get_user_data_dir()
-        ).get_child(get_geary_home_dir_name());
+        ).get_child(get_gale_home_dir_name());
     }
 
     /** Returns the application's base static resources directory. */
     public GLib.File get_resource_directory() {
         return (is_installed)
-            ? this.install_prefix.get_child("share").get_child("geary")
+            ? this.install_prefix.get_child("share").get_child("gale")
             : GLib.File.new_for_path(Config.SOURCE_ROOT_DIR);
     }
 
     /**
      * Returns the directory holding the application's themed icons.
      *
-     * Geary installs its own symbolic icons into the hicolor theme
+     * Gale installs its own symbolic icons into the hicolor theme
      * under its installation prefix. That is only on the icon theme's
      * search path if the prefix's data directory is in
      * `XDG_DATA_DIRS`, which is not the case for a prefix such as
@@ -841,7 +846,7 @@ public class Application.Client : Gtk.Application {
                     get_active_window(), uri_, Gdk.CURRENT_TIME
                 );
             } catch (GLib.Error err) {
-                this.controller.report_problem(new Geary.ProblemReport(err));
+                this.controller.report_problem(new Gale.ProblemReport(err));
             }
         }
     }
@@ -872,8 +877,40 @@ public class Application.Client : Gtk.Application {
         paths += home.get_child(
             ".config"
         ).get_child(
-            "geary"
+            "gale"
         );
+        paths += home.get_child(
+            ".var"
+        ).get_child(
+            "app"
+        ).get_child(
+            "io.github.dragosboca.Gale"
+        ).get_child(
+            "config"
+        ).get_child(
+            "gale"
+        );
+        return paths;
+    }
+
+    /**
+     * Returns the config directories Geary may have used, best first.
+     *
+     * Gale was forked from Geary, so its accounts can be migrated
+     * from these. The first is the directory of Geary's build with
+     * the same profile as this one.
+     */
+    internal GLib.File[] get_geary_config_search_path() {
+        var paths = new GLib.File[] {};
+        var config = GLib.File.new_for_path(
+            GLib.Environment.get_user_config_dir()
+        );
+        if (Config.PROFILE != PROFILE_RELEASE) {
+            paths += config.get_child("geary-" + Config.PROFILE);
+        }
+        paths += config.get_child("geary");
+        var home = GLib.File.new_for_path(GLib.Environment.get_home_dir());
+        paths += home.get_child(".config").get_child("geary");
         paths += home.get_child(
             ".var"
         ).get_child(
@@ -931,7 +968,7 @@ public class Application.Client : Gtk.Application {
                 // likely still loading folders after being
                 // opened. Add a listener to try again later.
                 try {
-                    Geary.Account? first = Geary.Collection.first<Geary.Account>(
+                    Gale.Account? first = Gale.Collection.first<Gale.Account>(
                         this.engine.get_accounts()
                     );
                     if (first != null) {
@@ -951,7 +988,7 @@ public class Application.Client : Gtk.Application {
     private async void create_controller() {
         bool first_run = false;
         bool open_failed = false;
-        int mutex_token = Geary.Nonblocking.Mutex.INVALID_TOKEN;
+        int mutex_token = Gale.Nonblocking.Mutex.INVALID_TOKEN;
         try {
             mutex_token = yield this.controller_mutex.claim_async();
             if (this.controller == null) {
@@ -976,12 +1013,12 @@ public class Application.Client : Gtk.Application {
             var dialog = new Dialogs.ProblemDetailsDialog(
                 null,
                 this,
-                new Geary.ProblemReport(err)
+                new Gale.ProblemReport(err)
             );
             dialog.show();
         }
 
-        if (mutex_token != Geary.Nonblocking.Mutex.INVALID_TOKEN) {
+        if (mutex_token != Gale.Nonblocking.Mutex.INVALID_TOKEN) {
             try {
                 this.controller_mutex.release(ref mutex_token);
             } catch (GLib.Error error) {
@@ -1034,38 +1071,38 @@ public class Application.Client : Gtk.Application {
         bool activated = false;
 
         // Suppress some noisy domains from third-party libraries
-        Geary.Logging.suppress_domain("GdkPixbuf");
-        Geary.Logging.suppress_domain("GLib-Net");
+        Gale.Logging.suppress_domain("GdkPixbuf");
+        Gale.Logging.suppress_domain("GLib-Net");
 
         // Suppress the engine's sub-domains that are extremely
         // verbose by default unless requested not to do so
         if (!options.contains(OPTION_LOG_CONVERSATIONS)) {
-            Geary.Logging.suppress_domain(
-                Geary.App.ConversationMonitor.LOGGING_DOMAIN
+            Gale.Logging.suppress_domain(
+                Gale.App.ConversationMonitor.LOGGING_DOMAIN
             );
         }
         if (!options.contains(OPTION_LOG_DESERIALIZER)) {
-            Geary.Logging.suppress_domain(
-                Geary.Imap.ClientService.DESERIALISATION_LOGGING_DOMAIN
+            Gale.Logging.suppress_domain(
+                Gale.Imap.ClientService.DESERIALISATION_LOGGING_DOMAIN
             );
         }
         if (!options.contains(OPTION_LOG_IMAP)) {
-            Geary.Logging.suppress_domain(
-                Geary.Imap.ClientService.PROTOCOL_LOGGING_DOMAIN
+            Gale.Logging.suppress_domain(
+                Gale.Imap.ClientService.PROTOCOL_LOGGING_DOMAIN
             );
         }
         if (!options.contains(OPTION_LOG_REPLAY_QUEUE)) {
-            Geary.Logging.suppress_domain(
-                Geary.Imap.ClientService.REPLAY_QUEUE_LOGGING_DOMAIN
+            Gale.Logging.suppress_domain(
+                Gale.Imap.ClientService.REPLAY_QUEUE_LOGGING_DOMAIN
             );
         }
         if (!options.contains(OPTION_LOG_SMTP)) {
-            Geary.Logging.suppress_domain(
-                Geary.Smtp.ClientService.PROTOCOL_LOGGING_DOMAIN
+            Gale.Logging.suppress_domain(
+                Gale.Smtp.ClientService.PROTOCOL_LOGGING_DOMAIN
             );
         }
         if (options.contains(OPTION_LOG_SQL)) {
-            Geary.Db.Context.enable_sql_logging = true;
+            Gale.Db.Context.enable_sql_logging = true;
         }
 
         if (options.contains(OPTION_NEW_WINDOW)) {
@@ -1141,7 +1178,7 @@ public class Application.Client : Gtk.Application {
         }
     }
 
-    private string get_geary_home_dir_name() {
+    private string get_gale_home_dir_name() {
         // Return the standard name if running a release build or
         // running under Flatpak, otherwise append the build profile
         // as a suffix so (e.g.) devel builds don't mess with release
@@ -1152,8 +1189,8 @@ public class Application.Client : Gtk.Application {
         // hence don't need the suffix.
         return (
             Config.PROFILE == PROFILE_RELEASE || this.is_flatpak_sandboxed
-            ? "geary"
-            : "geary-" + Config.PROFILE
+            ? "gale"
+            : "gale-" + Config.PROFILE
         );
     }
 
@@ -1182,8 +1219,8 @@ public class Application.Client : Gtk.Application {
     private void on_activate_new_window() {
         // If there was an existing active main, select the same
         // account/folder/conversation.
-        Geary.Folder? folder = null;
-        Gee.Collection<Geary.App.Conversation>? conversations = null;
+        Gale.Folder? folder = null;
+        Gee.Collection<Gale.App.Conversation>? conversations = null;
         MainWindow? current = this.last_active_main_window;
         if (current != null) {
             folder = current.selected_folder;
@@ -1213,7 +1250,7 @@ public class Application.Client : Gtk.Application {
     private void on_activate_help() {
         try {
             if (this.is_installed) {
-                this.show_uri.begin("help:geary");
+                this.show_uri.begin("help:gale");
             } else {
                 Pid pid;
                 File exec_dir = this.exec_dir;
@@ -1247,9 +1284,9 @@ public class Application.Client : Gtk.Application {
         }
     }
 
-    private void on_folders_first_available(Geary.Account account,
-        Gee.BidirSortedSet<Geary.Folder>? available,
-        Gee.BidirSortedSet<Geary.Folder>? unavailable
+    private void on_folders_first_available(Gale.Account account,
+        Gee.BidirSortedSet<Gale.Folder>? available,
+        Gee.BidirSortedSet<Gale.Folder>? unavailable
     ) {
         if (get_active_main_window().select_first_inbox(true)) {
             // The handler has done its job, so disconnect it
@@ -1273,7 +1310,7 @@ public class Application.Client : Gtk.Application {
         if (main != null) {
             this.controller.unregister_window(main);
             if (this.last_active_main_window == main) {
-                this.last_active_main_window = Geary.Collection.first(
+                this.last_active_main_window = Gale.Collection.first(
                     get_main_windows()
                 );
             }

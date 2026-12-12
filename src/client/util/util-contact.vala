@@ -23,7 +23,7 @@ namespace Util.Contact {
             return true;
         // Contact domain trusted
         } else {
-            foreach (Geary.RFC822.MailboxAddress email in email_addresses) {
+            foreach (Gale.RFC822.MailboxAddress email in email_addresses) {
                 if (email.domain in domains) {
                     return true;
                 }

@@ -10,7 +10,7 @@
       <placeholder/>
     </child>
     <style>
-      <class name="geary_email"/>
+      <class name="gale_email"/>
     </style>
   </template>
   <object class="GtkGrid" id="actions">
@@ -131,7 +131,7 @@
       <placeholder/>
     </child>
     <style>
-      <class name="geary-submessages"/>
+      <class name="gale-submessages"/>
     </style>
   </object>
 </interface>

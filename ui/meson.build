@@ -1,3 +1,3 @@
-geary_resources = gnome.compile_resources('org.gnome.Geary',
-  files('org.gnome.Geary.gresource.xml'),
+gale_resources = gnome.compile_resources('io.github.dragosboca.Gale',
+  files('io.github.dragosboca.Gale.gresource.xml'),
 )

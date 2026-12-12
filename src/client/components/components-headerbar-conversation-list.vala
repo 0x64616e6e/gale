@@ -13,7 +13,7 @@
  *
  * @see Application.MainWindow
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-headerbar-conversation-list.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-headerbar-conversation-list.ui")]
 public class Components.ConversationListHeaderBar : Hdy.HeaderBar {
 
     public string account { get; set; }

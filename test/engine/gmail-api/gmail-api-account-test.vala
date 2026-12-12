@@ -6,7 +6,7 @@
  */
 
 /** Provides a fixed OAuth2 token. */
-private class Geary.GmailApi.TestMediator : GLib.Object, CredentialsMediator {
+private class Gale.GmailApi.TestMediator : GLib.Object, CredentialsMediator {
 
     public int loads = 0;
 
@@ -36,7 +36,7 @@ private class Geary.GmailApi.TestMediator : GLib.Object, CredentialsMediator {
  * (list, get, batchModify, trash, untrash, batchDelete, send),
  * drafts and history.
  */
-private class Geary.GmailApi.FakeGmail : GLib.Object {
+private class Gale.GmailApi.FakeGmail : GLib.Object {
 
     public class Msg {
         public string id;
@@ -505,7 +505,7 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
 }
 
 
-class Geary.GmailApi.AccountTest : TestCase {
+class Gale.GmailApi.AccountTest : TestCase {
 
 
     private GLib.File? tmp_dir = null;
@@ -516,7 +516,7 @@ class Geary.GmailApi.AccountTest : TestCase {
 
 
     public AccountTest() {
-        base("Geary.GmailApi.AccountTest");
+        base("Gale.GmailApi.AccountTest");
         add_test("full_sync", full_sync);
         add_test("paging_and_nested_labels", paging_and_nested_labels);
         add_test("mark_and_archive", mark_and_archive);
@@ -543,7 +543,7 @@ class Geary.GmailApi.AccountTest : TestCase {
 
     public override void set_up() throws GLib.Error {
         this.tmp_dir = GLib.File.new_for_path(
-            GLib.DirUtils.make_tmp("geary-gmail-api-test-XXXXXX")
+            GLib.DirUtils.make_tmp("gale-gmail-api-test-XXXXXX")
         );
         this.server = new FakeGmail();
         this.server.add("m1", 1700000100, { "INBOX", "UNREAD" }, false);
@@ -578,19 +578,19 @@ class Geary.GmailApi.AccountTest : TestCase {
         sync();
 
         var inbox = get_folder("INBOX");
-        assert_equal<int?>(inbox.used_as, Geary.Folder.SpecialUse.INBOX);
+        assert_equal<int?>(inbox.used_as, Gale.Folder.SpecialUse.INBOX);
         assert_equal<int?>(inbox.properties.email_total, 2);
         assert_equal<int?>(inbox.properties.email_unread, 1);
         assert_true(inbox is FolderSupport.Archive);
 
         var all_mail = get_folder("All Mail");
-        assert_equal<int?>(all_mail.used_as, Geary.Folder.SpecialUse.ALL_MAIL);
+        assert_equal<int?>(all_mail.used_as, Gale.Folder.SpecialUse.ALL_MAIL);
         assert_equal<int?>(all_mail.properties.email_total, 3);
         assert_equal<int?>(all_mail.properties.email_unread, 1);
         assert_false(all_mail is FolderSupport.Archive);
 
         var trash = get_folder("Trash");
-        assert_equal<int?>(trash.used_as, Geary.Folder.SpecialUse.TRASH);
+        assert_equal<int?>(trash.used_as, Gale.Folder.SpecialUse.TRASH);
         assert_equal<int?>(trash.properties.email_total, 1);
         assert_true(trash is FolderSupport.Empty);
 
@@ -598,7 +598,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         assert_equal<int?>(starred.properties.email_total, 1);
 
         assert_true(get_folder("Drafts") is FolderSupport.Create);
-        assert_equal<int?>(get_folder("Sent").used_as, Geary.Folder.SpecialUse.SENT);
+        assert_equal<int?>(get_folder("Sent").used_as, Gale.Folder.SpecialUse.SENT);
         assert_equal<int?>(get_folder("Sent").properties.email_total, 0);
 
         // Category labels are not shown
@@ -924,7 +924,7 @@ class Geary.GmailApi.AccountTest : TestCase {
             }
         }
         ((FolderSupport.Mark) inbox).mark_email_async.begin(
-            Geary.Collection.single(unread.id),
+            Gale.Collection.single(unread.id),
             null,
             new EmailFlags.with(EmailFlags.UNREAD),
             null,
@@ -1120,7 +1120,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         assert_equal<int?>(inbox.properties.email_total, 2);
         open_folder(inbox);
         assert_equal<int?>(
-            list(inbox, Geary.Folder.ListFlags.LOCAL_ONLY).size, 2
+            list(inbox, Gale.Folder.ListFlags.LOCAL_ONLY).size, 2
         );
         close_folder(inbox);
     }
@@ -1159,7 +1159,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         this.account.synchronizer.sync_now.end(async_result());
     }
 
-    private Geary.Folder get_folder(string name, string? child = null)
+    private Gale.Folder get_folder(string name, string? child = null)
         throws GLib.Error {
         FolderPath path = this.account.local.imap_folder_root.get_child(name);
         if (child != null) {
@@ -1168,18 +1168,18 @@ class Geary.GmailApi.AccountTest : TestCase {
         return this.account.get_folder(path);
     }
 
-    private void open_folder(Geary.Folder folder) throws GLib.Error {
+    private void open_folder(Gale.Folder folder) throws GLib.Error {
         folder.open_async.begin(NONE, null, this.async_completion);
         folder.open_async.end(async_result());
     }
 
-    private void close_folder(Geary.Folder folder) throws GLib.Error {
+    private void close_folder(Gale.Folder folder) throws GLib.Error {
         folder.close_async.begin(null, this.async_completion);
         folder.close_async.end(async_result());
     }
 
-    private Gee.List<Email> list(Geary.Folder folder,
-                                 Geary.Folder.ListFlags flags = NONE)
+    private Gee.List<Email> list(Gale.Folder folder,
+                                 Gale.Folder.ListFlags flags = NONE)
         throws GLib.Error {
         bool opened = false;
         if (folder.get_open_state() == CLOSED) {

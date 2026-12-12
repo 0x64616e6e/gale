@@ -8,7 +8,7 @@
 /**
  * Display contact information and supported actions for a contact.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/conversation-contact-popover.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/conversation-contact-popover.ui")]
 public class Conversation.ContactPopover : Gtk.Popover {
 
 
@@ -37,7 +37,7 @@ public class Conversation.ContactPopover : Gtk.Popover {
 
     public Application.Contact contact { get; private set; }
 
-    public Geary.RFC822.MailboxAddress mailbox { get; private set; }
+    public Gale.RFC822.MailboxAddress mailbox { get; private set; }
 
     private GLib.Cancellable load_cancellable = new GLib.Cancellable();
 
@@ -76,7 +76,7 @@ public class Conversation.ContactPopover : Gtk.Popover {
 
     public ContactPopover(Gtk.Widget relative_to,
                           Application.Contact contact,
-                          Geary.RFC822.MailboxAddress mailbox,
+                          Gale.RFC822.MailboxAddress mailbox,
                           Application.Configuration config) {
 
         this.relative_to = relative_to;
@@ -157,7 +157,7 @@ public class Conversation.ContactPopover : Gtk.Popover {
             this.deceptive_pane.show();
             this.contact_pane.hide();
 
-            this.forged_email_label.label = Geary.String.reduce_whitespace(
+            this.forged_email_label.label = Gale.String.reduce_whitespace(
                 this.mailbox.name
             );
             this.actual_email_label.label = this.mailbox.address;
@@ -188,7 +188,7 @@ public class Conversation.ContactPopover : Gtk.Popover {
             // Otherwise, user may not understand why images are always shown
             if (!enabled) {
                 var email_addresses = this.contact.email_addresses;
-                foreach (Geary.RFC822.MailboxAddress email in email_addresses) {
+                foreach (Gale.RFC822.MailboxAddress email in email_addresses) {
                     this.config.remove_images_trusted_domain(email.domain);
                 }
             }

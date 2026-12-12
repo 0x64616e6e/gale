@@ -7,21 +7,21 @@
     <link type="next" xref="limits"/>
   </info>
 
-  <title>Need help with Geary?</title>
+  <title>Need help with Gale?</title>
 
   <section id="getting-support">
     <title>Getting support</title>
 
-    <p>If you are having trouble using Geary, please <link
-    href="https://wiki.gnome.org/Apps/Geary/Contact">get in
-    touch</link> with the Geary community about the problem.</p>
+    <p>If you are having trouble using Gale, please <link
+    href="https://github.com/dragosboca/gale/issues">get in
+    touch</link> with the Gale community about the problem.</p>
   </section>
 
   <section id="reporting-bugs">
     <title>Reporting bugs</title>
 
-    <p>If you suspect you have found a bug in Geary, please follow the
-    <link href="https://wiki.gnome.org/Apps/Geary/ReportingABug">bug
+    <p>If you suspect you have found a bug in Gale, please follow the
+    <link href="https://github.com/dragosboca/gale/issues">bug
     reporting guidelines</link> so the problem can be diagnosed and
     fixed.</p>
 
@@ -29,7 +29,7 @@
     include the following information:</p>
 
     <list>
-      <item><p>Geary version and installation method (Package?
+      <item><p>Gale version and installation method (Package?
       Flathub?  Source code?)</p></item>
       <item><p>Your desktop (GNOME? KDE? Something else?)</p></item>
       <item><p>Your operating system and version (Ubuntu 16.04? Fedora
@@ -41,7 +41,7 @@
       <item><p>What did you expect to happen?</p></item>
     </list>
 
-    <p>Log files can be accessed via the Geary Inspector, press
+    <p>Log files can be accessed via the Gale Inspector, press
     <keyseq><key>Alt</key><key>I</key></keyseq> to open it, select and
     save any relevant log files, and attach them to the bug
     report.</p>

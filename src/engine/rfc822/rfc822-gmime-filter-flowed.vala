@@ -12,11 +12,11 @@
  * This class assumes that CRLF sequences have been replaced with a
  * single LF character.
  *
- * The character `Geary.RFC822.Utils.QUOTE_MARKER` will be output as the
+ * The character `Gale.RFC822.Utils.QUOTE_MARKER` will be output as the
  * quote character instead of `>` if the `to_html` constructor
  * argument is set to `true`.
  */
-private class Geary.RFC822.FilterFlowed : GMime.Filter {
+private class Gale.RFC822.FilterFlowed : GMime.Filter {
 
     private char quote_marker;
     private bool delsp;
@@ -35,7 +35,7 @@ private class Geary.RFC822.FilterFlowed : GMime.Filter {
     private uint sig_level = 0;
 
     public FilterFlowed(bool to_html, bool delsp) {
-        this.quote_marker = to_html ? Geary.RFC822.Utils.QUOTE_MARKER : '>';
+        this.quote_marker = to_html ? Gale.RFC822.Utils.QUOTE_MARKER : '>';
         this.delsp = delsp;
     }
 
@@ -47,7 +47,7 @@ private class Geary.RFC822.FilterFlowed : GMime.Filter {
     }
 
     public override GMime.Filter copy() {
-        FilterFlowed new_filter = new FilterFlowed(quote_marker == Geary.RFC822.Utils.QUOTE_MARKER, delsp);
+        FilterFlowed new_filter = new FilterFlowed(quote_marker == Gale.RFC822.Utils.QUOTE_MARKER, delsp);
 
         new_filter.saw_space = this.saw_space;
         new_filter.in_prefix = this.in_prefix;

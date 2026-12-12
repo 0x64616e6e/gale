@@ -4,7 +4,7 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-[GtkTemplate (ui = "/org/gnome/Geary/composer-headerbar.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/composer-headerbar.ui")]
 public class Composer.Headerbar : Hdy.HeaderBar {
 
 

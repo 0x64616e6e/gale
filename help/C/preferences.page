@@ -9,7 +9,7 @@
 
   <title>Preferences</title>
 
-  <p>Geary allows you to customise how it works via its <gui
+  <p>Gale allows you to customise how it works via its <gui
   style="group">Preferences</gui> window. To open the window, select
   <gui style="menuitem">Preferences</gui> from the application menu on
   the main window's toolbar. You can change the following options:</p>
@@ -17,9 +17,9 @@
   <terms>
     <item>
       <title><gui>Automatically select next message</gui></title>
-      <p>When this option is enabled, Geary automatically selects the
+      <p>When this option is enabled, Gale automatically selects the
       latest message in a folder when you enter the folder. In
-      addition, after archiving a message, Geary automatically selects
+      addition, after archiving a message, Gale automatically selects
       an adjacent message.</p>
     </item>
     <item>
@@ -35,7 +35,7 @@
     </item>
     <item>
       <title><gui>Watch for new mail when closed</gui></title>
-      <p>Geary will watch your accounts for new mail even when the
+      <p>Gale will watch your accounts for new mail even when the
       main window is not open.  To do this, it will silently start
       when you log in to your computer, and it will continue to run
       after you close all windows.</p>

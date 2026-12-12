@@ -121,7 +121,7 @@
               <placeholder/>
             </child>
             <style>
-              <class name=".geary-conversation-scroller"/>
+              <class name=".gale-conversation-scroller"/>
             </style>
           </object>
           <packing>

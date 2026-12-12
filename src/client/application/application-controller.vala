@@ -14,7 +14,7 @@
  * when the primary application instance is started.
  */
 internal class Application.Controller :
-    Geary.BaseObject, AccountInterface, Composer.ApplicationInterface {
+    Gale.BaseObject, AccountInterface, Composer.ApplicationInterface {
 
 
     private const uint MAX_AUTH_ATTEMPTS = 3;
@@ -22,28 +22,28 @@ internal class Application.Controller :
     private const uint CLEANUP_CHECK_AFTER_IDLE_BACKGROUND_MINUTES = 5;
 
     /** Determines if conversations can be trashed from the given folder. */
-    public static bool does_folder_support_trash(Geary.Folder? target) {
+    public static bool does_folder_support_trash(Gale.Folder? target) {
         return (
             target != null &&
             target.used_as != TRASH &&
             !target.properties.is_local_only &&
-            (target as Geary.FolderSupport.Move) != null
+            (target as Gale.FolderSupport.Move) != null
         );
     }
 
     /** Determines if folders should be added to main windows. */
-    private static bool should_add_folder(Gee.Collection<Geary.Folder>? all,
-                                          Geary.Folder folder) {
+    private static bool should_add_folder(Gee.Collection<Gale.Folder>? all,
+                                          Gale.Folder folder) {
         // if folder is openable, add it
-        if (folder.properties.is_openable != Geary.Trillian.FALSE)
+        if (folder.properties.is_openable != Gale.Trillian.FALSE)
             return true;
-        else if (folder.properties.has_children == Geary.Trillian.FALSE)
+        else if (folder.properties.has_children == Gale.Trillian.FALSE)
             return false;
 
         // if folder contains children, we must ensure that there is
         // at least one of the same type
-        Geary.Folder.SpecialUse type = folder.used_as;
-        foreach (Geary.Folder other in all) {
+        Gale.Folder.SpecialUse type = folder.used_as;
+        foreach (Gale.Folder other in all) {
             if (other.used_as == type && other.path.parent == folder.path)
                 return true;
         }
@@ -74,8 +74,8 @@ internal class Application.Controller :
     }
 
     // Primary collection of the application's open accounts
-    private Gee.Map<Geary.AccountInformation,AccountContext> accounts =
-        new Gee.HashMap<Geary.AccountInformation,AccountContext>();
+    private Gee.Map<Gale.AccountInformation,AccountContext> accounts =
+        new Gee.HashMap<Gale.AccountInformation,AccountContext>();
     private bool is_loading_accounts = true;
 
     // Cancelled if the controller is closed
@@ -92,8 +92,8 @@ internal class Application.Controller :
     private Gee.List<string?> pending_mailtos = new Gee.ArrayList<string>();
 
     // Timeout to do work in idle after all windows have been sent to the background
-    private Geary.TimeoutManager all_windows_backgrounded_timeout;
-    private Geary.TimeoutManager user_inactive_timeout;
+    private Gale.TimeoutManager all_windows_backgrounded_timeout;
+    private Gale.TimeoutManager user_inactive_timeout;
     private bool user_active = false;
 
     private GLib.Cancellable? storage_cleanup_cancellable;
@@ -128,7 +128,7 @@ internal class Application.Controller :
         GLib.File data_dir = application.get_home_data_directory();
 
         // This initializes the IconFactory, important to do before
-        // the actions are created (as they refer to some of Geary's
+        // the actions are created (as they refer to some of Gale's
         // custom icons)
         IconFactory.init(application.get_resource_directory());
         GLib.File? icon_dir = application.get_icon_theme_directory();
@@ -155,10 +155,10 @@ internal class Application.Controller :
         Accounts.SignatureWebView.load_resources();
 
         this.all_windows_backgrounded_timeout =
-            new Geary.TimeoutManager.seconds(CLEANUP_CHECK_AFTER_IDLE_BACKGROUND_MINUTES * 60, on_unfocused_idle);
-        // Moving focus between Geary's own windows briefly unfocuses
+            new Gale.TimeoutManager.seconds(CLEANUP_CHECK_AFTER_IDLE_BACKGROUND_MINUTES * 60, on_unfocused_idle);
+        // Moving focus between Gale's own windows briefly unfocuses
         // all of them, so wait a little before telling accounts
-        this.user_inactive_timeout = new Geary.TimeoutManager.seconds(
+        this.user_inactive_timeout = new Gale.TimeoutManager.seconds(
             2, (t) => { set_user_active(false); }
         );
 
@@ -191,6 +191,9 @@ internal class Application.Controller :
         }
 
         // Migrate configuration if necessary.
+        Util.Migrate.geary_config(
+            application.get_geary_config_search_path(), config_dir
+        );
         Util.Migrate.xdg_config_dir(config_dir, data_dir);
         Util.Migrate.release_config(
             application.get_config_search_path(), config_dir
@@ -206,7 +209,7 @@ internal class Application.Controller :
         // above, so remove it if found. This can be pulled out post
         // v40.
         try {
-            yield Geary.Files.recursive_delete_async(
+            yield Gale.Files.recursive_delete_async(
                 config_dir.get_child("pinned-certs")
             );
         } catch (GLib.IOError.NOT_FOUND err) {
@@ -272,7 +275,7 @@ internal class Application.Controller :
         // Close any open composers up-front before anything else is
         // shut down so any pending operations have a chance to
         // complete.
-        var composer_barrier = new Geary.Nonblocking.CountingSemaphore(null);
+        var composer_barrier = new Gale.Nonblocking.CountingSemaphore(null);
         // Take a copy of the collection of composers since
         // closing any will cause the underlying collection to change.
         var composers = new Gee.LinkedList<Composer.Widget>();
@@ -303,7 +306,7 @@ internal class Application.Controller :
         // Release folder and conversations in main windows before
         // closing them so we know they are released before closing
         // the accounts
-        var window_barrier = new Geary.Nonblocking.CountingSemaphore(null);
+        var window_barrier = new Gale.Nonblocking.CountingSemaphore(null);
         foreach (MainWindow window in this.application.get_main_windows()) {
             window_barrier.acquire();
             window.select_folder.begin(
@@ -336,7 +339,7 @@ internal class Application.Controller :
         // explode if accounts are removed while iterating.
         var closing_accounts = new Gee.LinkedList<AccountContext>();
         closing_accounts.add_all(this.accounts.values);
-        var account_barrier = new Geary.Nonblocking.CountingSemaphore(null);
+        var account_barrier = new Gale.Nonblocking.CountingSemaphore(null);
         foreach (AccountContext context in closing_accounts) {
             account_barrier.acquire();
             this.close_account.begin(
@@ -361,7 +364,7 @@ internal class Application.Controller :
      * Opens a composer for writing a new, blank message.
      */
     public async Composer.Widget compose_blank(AccountContext send_context,
-                                               Geary.RFC822.MailboxAddress? to = null) {
+                                               Gale.RFC822.MailboxAddress? to = null) {
         MainWindow main = this.application.get_active_main_window();
         Composer.Widget composer = main.conversation_viewer.current_composer;
         if (composer == null ||
@@ -379,7 +382,7 @@ internal class Application.Controller :
         try {
             yield composer.load_empty_body(to);
         } catch (GLib.Error err) {
-            report_problem(new Geary.ProblemReport(err));
+            report_problem(new Gale.ProblemReport(err));
         }
         return composer;
     }
@@ -397,7 +400,7 @@ internal class Application.Controller :
      */
     public async Composer.Widget? compose_with_context(AccountContext send_context,
                                                        Composer.Widget.ContextType type,
-                                                       Geary.Email context,
+                                                       Gale.Email context,
                                                        string? quote) {
         MainWindow main = this.application.get_active_main_window();
         Composer.Widget? composer = null;
@@ -429,8 +432,8 @@ internal class Application.Controller :
                         existing.append_to_email(context, quote, type);
                         composer = existing;
                         break;
-                    } catch (Geary.EngineError error) {
-                        report_problem(new Geary.ProblemReport(error));
+                    } catch (Gale.EngineError error) {
+                        report_problem(new Gale.ProblemReport(error));
                     }
                 }
             }
@@ -458,7 +461,7 @@ internal class Application.Controller :
             try {
                 yield composer.load_context(type, context, quote);
             } catch (GLib.Error err) {
-                report_problem(new Geary.ProblemReport(err));
+                report_problem(new Gale.ProblemReport(err));
             }
         }
         return composer;
@@ -483,7 +486,7 @@ internal class Application.Controller :
                 try {
                     yield composer.load_mailto(mailto);
                 } catch (GLib.Error err) {
-                    report_problem(new Geary.ProblemReport(err));
+                    report_problem(new Gale.ProblemReport(err));
                 }
             }
         } else {
@@ -493,7 +496,7 @@ internal class Application.Controller :
     }
 
     /** Displays a problem report when an error has been encountered. */
-    public void report_problem(Geary.ProblemReport report) {
+    public void report_problem(Gale.ProblemReport report) {
         debug("Problem reported: %s", report.to_string());
 
         if (report.error == null ||
@@ -503,8 +506,8 @@ internal class Application.Controller :
             this.application.get_active_main_window().show_info_bar(info_bar);
         }
 
-        Geary.ServiceProblemReport? service_report =
-            report as Geary.ServiceProblemReport;
+        Gale.ServiceProblemReport? service_report =
+            report as Gale.ServiceProblemReport;
         if (service_report != null && service_report.service.protocol == SMTP) {
             this.application.send_error_notification(
                 /// Notification title.
@@ -525,29 +528,29 @@ internal class Application.Controller :
      * will remove the flag if not set on all conversations or else
      * add it.
      */
-    public async void mark_conversations(Geary.Folder location,
-                                         Gee.Collection<Geary.App.Conversation> conversations,
-                                         Geary.NamedFlag flag,
+    public async void mark_conversations(Gale.Folder location,
+                                         Gee.Collection<Gale.App.Conversation> conversations,
+                                         Gale.NamedFlag flag,
                                          bool prefer_adding)
         throws GLib.Error {
-        Geary.Iterable<Geary.App.Conversation> selecting =
-            Geary.traverse(conversations);
-        Geary.EmailFlags flags = new Geary.EmailFlags();
+        Gale.Iterable<Gale.App.Conversation> selecting =
+            Gale.traverse(conversations);
+        Gale.EmailFlags flags = new Gale.EmailFlags();
 
-        if (flag.equal_to(Geary.EmailFlags.UNREAD)) {
+        if (flag.equal_to(Gale.EmailFlags.UNREAD)) {
             selecting = selecting.filter(c => prefer_adding ^ c.is_unread());
-            flags.add(Geary.EmailFlags.UNREAD);
-        } else if (flag.equal_to(Geary.EmailFlags.FLAGGED)) {
+            flags.add(Gale.EmailFlags.UNREAD);
+        } else if (flag.equal_to(Gale.EmailFlags.FLAGGED)) {
             selecting = selecting.filter(c => prefer_adding ^ c.is_flagged());
-            flags.add(Geary.EmailFlags.FLAGGED);
+            flags.add(Gale.EmailFlags.FLAGGED);
         } else {
-            throw new Geary.EngineError.UNSUPPORTED(
+            throw new Gale.EngineError.UNSUPPORTED(
                 "Marking as %s is not supported", flag.to_string()
             );
         }
 
-        Gee.Collection<Geary.EmailIdentifier>? messages = null;
-        Gee.Collection<Geary.App.Conversation> selected =
+        Gee.Collection<Gale.EmailIdentifier>? messages = null;
+        Gee.Collection<Gale.App.Conversation> selected =
             selecting.to_linked_list();
 
         bool do_add = prefer_adding ^ selected.is_empty;
@@ -559,14 +562,14 @@ internal class Application.Controller :
             // Only apply to the latest in-folder message in
             // conversations that don't already have the flag, since
             // we don't want to flag every message in the conversation
-            messages = Geary.traverse(selected).map<Geary.EmailIdentifier>(
+            messages = Gale.traverse(selected).map<Gale.EmailIdentifier>(
                 c => c.get_latest_recv_email(IN_FOLDER_OUT_OF_FOLDER).id
             ).to_linked_list();
         } else {
             // Remove the flag from those that have it
-            messages = new Gee.LinkedList<Geary.EmailIdentifier>();
-            foreach (Geary.App.Conversation convo in selected) {
-                foreach (Geary.Email email in
+            messages = new Gee.LinkedList<Gale.EmailIdentifier>();
+            foreach (Gale.App.Conversation convo in selected) {
+                foreach (Gale.Email email in
                          convo.get_emails(RECV_DATE_DESCENDING)) {
                     if (email.email_flags != null &&
                         email.email_flags.contains(flag)) {
@@ -593,11 +596,11 @@ internal class Application.Controller :
      * rather than when working with whole conversations. In that
      * case, use {@link mark_conversations}.
      */
-    public async void mark_messages(Geary.Folder location,
-                                    Gee.Collection<Geary.App.Conversation> conversations,
-                                    Gee.Collection<Geary.EmailIdentifier> messages,
-                                    Geary.EmailFlags? to_add,
-                                    Geary.EmailFlags? to_remove)
+    public async void mark_messages(Gale.Folder location,
+                                    Gee.Collection<Gale.App.Conversation> conversations,
+                                    Gee.Collection<Gale.EmailIdentifier> messages,
+                                    Gale.EmailFlags? to_add,
+                                    Gale.EmailFlags? to_remove)
         throws GLib.Error {
         AccountContext? context = this.accounts.get(location.account.information);
         if (context != null) {
@@ -627,9 +630,9 @@ internal class Application.Controller :
         }
     }
 
-    public async void move_conversations(Geary.FolderSupport.Move source,
-                                         Geary.Folder destination,
-                                         Gee.Collection<Geary.App.Conversation> conversations)
+    public async void move_conversations(Gale.FolderSupport.Move source,
+                                         Gale.Folder destination,
+                                         Gee.Collection<Gale.App.Conversation> conversations)
         throws GLib.Error {
         AccountContext? context = this.accounts.get(source.account.information);
         if (context != null) {
@@ -661,14 +664,14 @@ internal class Application.Controller :
         }
     }
 
-    public async void move_conversations_special(Geary.Folder source,
-                                                 Geary.Folder.SpecialUse destination,
-                                                 Gee.Collection<Geary.App.Conversation> conversations)
+    public async void move_conversations_special(Gale.Folder source,
+                                                 Gale.Folder.SpecialUse destination,
+                                                 Gee.Collection<Gale.App.Conversation> conversations)
         throws GLib.Error {
         AccountContext? context = this.accounts.get(source.account.information);
         if (context != null) {
             Command? command = null;
-            Gee.Collection<Geary.EmailIdentifier> messages =
+            Gee.Collection<Gale.EmailIdentifier> messages =
                 to_in_folder_email_ids(conversations);
             /// Translators: Label for in-app notification. String
             /// substitution is the name of the destination folder.
@@ -679,11 +682,11 @@ internal class Application.Controller :
             ).printf(Util.I18n.to_folder_display_name(source));
 
             if (destination == ARCHIVE) {
-                Geary.FolderSupport.Archive? archive_source = (
-                    source as Geary.FolderSupport.Archive
+                Gale.FolderSupport.Archive? archive_source = (
+                    source as Gale.FolderSupport.Archive
                 );
                 if (archive_source == null) {
-                    throw new Geary.EngineError.UNSUPPORTED(
+                    throw new Gale.EngineError.UNSUPPORTED(
                         "Folder does not support archiving: %s",
                         source.to_string()
                     );
@@ -701,20 +704,20 @@ internal class Application.Controller :
                     undone_tooltip
                 );
             } else {
-                Geary.FolderSupport.Move? move_source = (
-                    source as Geary.FolderSupport.Move
+                Gale.FolderSupport.Move? move_source = (
+                    source as Gale.FolderSupport.Move
                 );
                 if (move_source == null) {
-                    throw new Geary.EngineError.UNSUPPORTED(
+                    throw new Gale.EngineError.UNSUPPORTED(
                         "Folder does not support moving: %s",
                         source.to_string()
                     );
                 }
-                Geary.Folder? dest = source.account.get_special_folder(
+                Gale.Folder? dest = source.account.get_special_folder(
                     destination
                 );
                 if (dest == null) {
-                    throw new Geary.EngineError.NOT_FOUND(
+                    throw new Gale.EngineError.NOT_FOUND(
                         "No folder found for: %s", destination.to_string()
                     );
                 }
@@ -739,10 +742,10 @@ internal class Application.Controller :
         }
     }
 
-    public async void move_messages_special(Geary.Folder source,
-                                            Geary.Folder.SpecialUse destination,
-                                            Gee.Collection<Geary.App.Conversation> conversations,
-                                            Gee.Collection<Geary.EmailIdentifier> messages)
+    public async void move_messages_special(Gale.Folder source,
+                                            Gale.Folder.SpecialUse destination,
+                                            Gee.Collection<Gale.App.Conversation> conversations,
+                                            Gee.Collection<Gale.EmailIdentifier> messages)
         throws GLib.Error {
         AccountContext? context = this.accounts.get(source.account.information);
         if (context != null) {
@@ -756,11 +759,11 @@ internal class Application.Controller :
             ).printf(Util.I18n.to_folder_display_name(source));
 
             if (destination == ARCHIVE) {
-                Geary.FolderSupport.Archive? archive_source = (
-                    source as Geary.FolderSupport.Archive
+                Gale.FolderSupport.Archive? archive_source = (
+                    source as Gale.FolderSupport.Archive
                 );
                 if (archive_source == null) {
-                    throw new Geary.EngineError.UNSUPPORTED(
+                    throw new Gale.EngineError.UNSUPPORTED(
                         "Folder does not support archiving: %s",
                         source.to_string()
                     );
@@ -778,21 +781,21 @@ internal class Application.Controller :
                     undone_tooltip
                 );
             } else {
-                Geary.FolderSupport.Move? move_source = (
-                    source as Geary.FolderSupport.Move
+                Gale.FolderSupport.Move? move_source = (
+                    source as Gale.FolderSupport.Move
                 );
                 if (move_source == null) {
-                    throw new Geary.EngineError.UNSUPPORTED(
+                    throw new Gale.EngineError.UNSUPPORTED(
                         "Folder does not support moving: %s",
                         source.to_string()
                     );
                 }
 
-                Geary.Folder? dest = source.account.get_special_folder(
+                Gale.Folder? dest = source.account.get_special_folder(
                     destination
                 );
                 if (dest == null) {
-                    throw new Geary.EngineError.NOT_FOUND(
+                    throw new Gale.EngineError.NOT_FOUND(
                         "No folder found for: %s", destination.to_string()
                     );
                 }
@@ -818,9 +821,9 @@ internal class Application.Controller :
         }
     }
 
-    public async void copy_conversations(Geary.FolderSupport.Copy source,
-                                         Geary.Folder destination,
-                                         Gee.Collection<Geary.App.Conversation> conversations)
+    public async void copy_conversations(Gale.FolderSupport.Copy source,
+                                         Gale.Folder destination,
+                                         Gee.Collection<Gale.App.Conversation> conversations)
         throws GLib.Error {
         AccountContext? context = this.accounts.get(source.account.information);
         if (context != null) {
@@ -852,8 +855,8 @@ internal class Application.Controller :
         }
     }
 
-    public async void delete_conversations(Geary.FolderSupport.Remove target,
-                                           Gee.Collection<Geary.App.Conversation> conversations)
+    public async void delete_conversations(Gale.FolderSupport.Remove target,
+                                           Gee.Collection<Gale.App.Conversation> conversations)
         throws GLib.Error {
         var messages = target.properties.is_virtual
             ? to_all_email_ids(conversations)
@@ -861,9 +864,9 @@ internal class Application.Controller :
         yield delete_messages(target, conversations, messages);
     }
 
-    public async void delete_messages(Geary.FolderSupport.Remove target,
-                                      Gee.Collection<Geary.App.Conversation> conversations,
-                                      Gee.Collection<Geary.EmailIdentifier> messages)
+    public async void delete_messages(Gale.FolderSupport.Remove target,
+                                      Gee.Collection<Gale.App.Conversation> conversations,
+                                      Gee.Collection<Gale.EmailIdentifier> messages)
         throws GLib.Error {
         AccountContext? context = this.accounts.get(target.account.information);
         if (context != null) {
@@ -877,15 +880,15 @@ internal class Application.Controller :
         }
     }
 
-    public async void empty_folder(Geary.Folder target)
+    public async void empty_folder(Gale.Folder target)
         throws GLib.Error {
         AccountContext? context = this.accounts.get(target.account.information);
         if (context != null) {
-            Geary.FolderSupport.Empty? emptyable = (
-                target as Geary.FolderSupport.Empty
+            Gale.FolderSupport.Empty? emptyable = (
+                target as Gale.FolderSupport.Empty
             );
             if (emptyable == null) {
-                throw new Geary.EngineError.UNSUPPORTED(
+                throw new Gale.EngineError.UNSUPPORTED(
                     "Emptying folder not supported %s", target.path.to_string()
                 );
             }
@@ -894,7 +897,7 @@ internal class Application.Controller :
             command.executed.connect(
                 // Not quite accurate, but close enough
                 () => context.controller_stack.folders_removed(
-                    Geary.Collection.single(emptyable)
+                    Gale.Collection.single(emptyable)
                 )
             );
             yield context.commands.execute(command, context.cancellable);
@@ -902,7 +905,7 @@ internal class Application.Controller :
     }
 
     /** Returns a context for an account, if any. */
-    internal AccountContext? get_context_for_account(Geary.AccountInformation account) {
+    internal AccountContext? get_context_for_account(Gale.AccountInformation account) {
         return this.accounts.get(account);
     }
 
@@ -936,7 +939,7 @@ internal class Application.Controller :
                 context.cancellable
             );
         } catch (GLib.Error err) {
-            report_problem(new Geary.ProblemReport(err));
+            report_problem(new Gale.ProblemReport(err));
         }
     }
 
@@ -953,7 +956,7 @@ internal class Application.Controller :
                 context.cancellable
             );
         } catch (GLib.Error err) {
-            report_problem(new Geary.ProblemReport(err));
+            report_problem(new Gale.ProblemReport(err));
         }
     }
 
@@ -966,7 +969,7 @@ internal class Application.Controller :
                 context.cancellable
             );
         } catch (GLib.Error err) {
-            report_problem(new Geary.ProblemReport(err));
+            report_problem(new Gale.ProblemReport(err));
         }
     }
 
@@ -975,25 +978,25 @@ internal class Application.Controller :
         try {
             yield this.account_manager.expunge_accounts(this.controller_open);
         } catch (GLib.Error err) {
-            report_problem(new Geary.ProblemReport(err));
+            report_problem(new Gale.ProblemReport(err));
         }
     }
 
-    private void add_account(Geary.AccountInformation added) {
+    private void add_account(Gale.AccountInformation added) {
         try {
             this.application.engine.add_account(added);
-        } catch (Geary.EngineError.ALREADY_EXISTS err) {
+        } catch (Gale.EngineError.ALREADY_EXISTS err) {
             // all good
         } catch (GLib.Error err) {
-            report_problem(new Geary.AccountProblemReport(added, err));
+            report_problem(new Gale.AccountProblemReport(added, err));
         }
     }
 
-    private async void open_account(Geary.Account account) {
+    private async void open_account(Gale.Account account) {
         AccountContext context = new AccountContext(
             account,
-            new Geary.App.SearchFolder(account, account.local_folder_root),
-            new Geary.App.EmailStore(account),
+            new Gale.App.SearchFolder(account, account.local_folder_root),
+            new Gale.App.EmailStore(account),
             new Application.ContactStore(account, this.folks)
         );
         this.accounts.set(account.information, context);
@@ -1011,8 +1014,8 @@ internal class Application.Controller :
         account.folders_available_unavailable.connect(on_folders_available_unavailable);
         account.report_problem.connect(on_report_problem);
 
-        Geary.Smtp.ClientService? smtp = (
-            account.outgoing as Geary.Smtp.ClientService
+        Gale.Smtp.ClientService? smtp = (
+            account.outgoing as Gale.Smtp.ClientService
         );
         if (smtp != null) {
             smtp.email_sent.connect(on_sent);
@@ -1031,13 +1034,13 @@ internal class Application.Controller :
             } catch (GLib.Error open_err) {
                 debug("Unable to open account %s: %s", account.to_string(), open_err.message);
 
-                if (open_err is Geary.EngineError.CORRUPT) {
+                if (open_err is Gale.EngineError.CORRUPT) {
                     retry = yield account_database_error_async(account);
                 }
 
                 if (!retry) {
                     report_problem(
-                        new Geary.AccountProblemReport(
+                        new Gale.AccountProblemReport(
                             account.information,
                             open_err
                         )
@@ -1052,25 +1055,25 @@ internal class Application.Controller :
         update_account_status();
     }
 
-    private async void remove_account(Geary.AccountInformation removed) {
+    private async void remove_account(Gale.AccountInformation removed) {
         yield close_account(removed, false);
         try {
             this.application.engine.remove_account(removed);
-        } catch (Geary.EngineError.NOT_FOUND err) {
+        } catch (Gale.EngineError.NOT_FOUND err) {
             // all good
         } catch (GLib.Error err) {
             report_problem(
-                new Geary.AccountProblemReport(removed, err)
+                new Gale.AccountProblemReport(removed, err)
             );
         }
     }
 
-    private async void close_account(Geary.AccountInformation config,
+    private async void close_account(Gale.AccountInformation config,
                                      bool is_shutdown) {
         AccountContext? context = this.accounts.get(config);
         if (context != null) {
             debug("Closing account: %s", context.account.information.id);
-            Geary.Account account = context.account;
+            Gale.Account account = context.account;
 
             account_unavailable(context, is_shutdown);
 
@@ -1092,8 +1095,8 @@ internal class Application.Controller :
 
             account.folders_available_unavailable.disconnect(on_folders_available_unavailable);
 
-            Geary.Smtp.ClientService? smtp = (
-                account.outgoing as Geary.Smtp.ClientService
+            Gale.Smtp.ClientService? smtp = (
+                account.outgoing as Gale.Smtp.ClientService
             );
             if (smtp != null) {
                 smtp.email_sent.disconnect(on_sent);
@@ -1109,7 +1112,7 @@ internal class Application.Controller :
             context.cancellable.cancel();
 
             // Explicitly close the inbox since we explicitly open it
-            Geary.Folder? inbox = context.inbox;
+            Gale.Folder? inbox = context.inbox;
             if (inbox != null) {
                 try {
                     yield inbox.close_async(null);
@@ -1133,15 +1136,15 @@ internal class Application.Controller :
         // Start off assuming all accounts are online and error free
         // (i.e. no status issues to indicate) and proceed until
         // proven incorrect.
-        Geary.Account.Status effective_status = ONLINE;
+        Gale.Account.Status effective_status = ONLINE;
         bool has_auth_error = false;
         bool only_google_sign_in = true;
         bool has_cert_error = false;
-        Geary.Account? service_problem_source = null;
+        Gale.Account? service_problem_source = null;
         foreach (AccountContext context in this.accounts.values) {
-            Geary.Account.Status status = context.get_effective_status();
+            Gale.Account.Status status = context.get_effective_status();
             if (!status.is_online()) {
-                effective_status &= ~Geary.Account.Status.ONLINE;
+                effective_status &= ~Gale.Account.Status.ONLINE;
             }
             if (status.has_service_problem()) {
                 effective_status |= SERVICE_PROBLEM;
@@ -1180,10 +1183,10 @@ internal class Application.Controller :
     }
 
     private async void prompt_for_password(AccountContext context,
-                                           Geary.ServiceInformation service) {
-        Geary.AccountInformation account = context.account.information;
+                                           Gale.ServiceInformation service) {
+        Gale.AccountInformation account = context.account.information;
         bool is_incoming = (service == account.incoming);
-        Geary.Credentials credentials = is_incoming
+        Gale.Credentials credentials = is_incoming
             ? account.incoming.credentials
             : account.get_outgoing_credentials();
 
@@ -1210,7 +1213,7 @@ internal class Application.Controller :
                 // Bail out right away, but probably should be opening
                 // the GOA control panel.
                 handled = false;
-                report_problem(new Geary.AccountProblemReport(account, err));
+                report_problem(new Gale.AccountProblemReport(account, err));
             }
             context.authentication_prompting = false;
         } else {
@@ -1224,7 +1227,7 @@ internal class Application.Controller :
             if (password_dialog.run()) {
                 // The update the credentials for the service that the
                 // credentials actually came from
-                Geary.ServiceInformation creds_service =
+                Gale.ServiceInformation creds_service =
                     (credentials == account.incoming.credentials)
                     ? account.incoming
                     : account.outgoing;
@@ -1257,7 +1260,7 @@ internal class Application.Controller :
                     // all good
                 } catch (GLib.Error err) {
                     report_problem(
-                        new Geary.ServiceProblemReport(account, service, err)
+                        new Gale.ServiceProblemReport(account, service, err)
                     );
                 }
 
@@ -1276,7 +1279,7 @@ internal class Application.Controller :
                 );
             } catch (GLib.Error err) {
                 report_problem(
-                    new Geary.ServiceProblemReport(account, service, err)
+                    new Gale.ServiceProblemReport(account, service, err)
                 );
             }
         } else {
@@ -1287,8 +1290,8 @@ internal class Application.Controller :
     }
 
     private async void prompt_untrusted_host(AccountContext context,
-                                             Geary.ServiceInformation service,
-                                             Geary.Endpoint endpoint,
+                                             Gale.ServiceInformation service,
+                                             Gale.Endpoint endpoint,
                                              GLib.TlsConnection cx) {
         if (this.application.config.revoke_certs) {
             // XXX
@@ -1313,7 +1316,7 @@ internal class Application.Controller :
             // since the cert may not have been saved
             context.tls_validation_failed = false;
             report_problem(
-                new Geary.ServiceProblemReport(
+                new Gale.ServiceProblemReport(
                     context.account.information,
                     service,
                     err
@@ -1326,16 +1329,16 @@ internal class Application.Controller :
     }
 
     // Returns true if the caller should try opening the account again
-    private async bool account_database_error_async(Geary.Account account) {
+    private async bool account_database_error_async(Gale.Account account) {
         bool retry = true;
 
-        // give the user two options: reset the Account local store, or exit Geary.  A third
+        // give the user two options: reset the Account local store, or exit Gale.  A third
         // could be done to leave the Account in an unopened state, but we don't currently
         // have provisions for that.
         QuestionDialog dialog = new QuestionDialog(
             this.application.get_active_main_window(),
             _("Unable to open the database for %s").printf(account.information.id),
-            _("There was an error opening the local mail database for this account. This is possibly due to corruption of the database file in this directory:\n\n%s\n\nGeary can rebuild the database and re-synchronize with the server or exit.\n\nRebuilding the database will destroy all local email and its attachments. <b>The mail on the your server will not be affected.</b>")
+            _("There was an error opening the local mail database for this account. This is possibly due to corruption of the database file in this directory:\n\n%s\n\nGale can rebuild the database and re-synchronize with the server or exit.\n\nRebuilding the database will destroy all local email and its attachments. <b>The mail on the your server will not be affected.</b>")
                 .printf(account.information.data_dir.get_path()),
             _("_Rebuild"), _("E_xit"));
         dialog.use_secondary_markup(true);
@@ -1364,9 +1367,9 @@ internal class Application.Controller :
     }
 
     private void on_folders_available_unavailable(
-        Geary.Account account,
-        Gee.BidirSortedSet<Geary.Folder>? available,
-        Gee.BidirSortedSet<Geary.Folder>? unavailable) {
+        Gale.Account account,
+        Gee.BidirSortedSet<Gale.Folder>? available,
+        Gee.BidirSortedSet<Gale.Folder>? unavailable) {
         var account_context = this.accounts.get(account.information);
 
         if (available != null && available.size > 0) {
@@ -1392,12 +1395,12 @@ internal class Application.Controller :
         }
 
         if (unavailable != null) {
-            Gee.BidirIterator<Geary.Folder> unavailable_iterator =
+            Gee.BidirIterator<Gale.Folder> unavailable_iterator =
                 unavailable.bidir_iterator();
             bool has_prev = unavailable_iterator.last();
             var removed_contexts = new Gee.LinkedList<FolderContext>();
             while (has_prev) {
-                Geary.Folder folder = unavailable_iterator.get();
+                Gale.Folder folder = unavailable_iterator.get();
 
                 if (folder.used_as == INBOX) {
                     account_context.inbox = null;
@@ -1420,8 +1423,8 @@ internal class Application.Controller :
     }
 
     /** Clears new message counts in notification plugin contexts. */
-    internal void clear_new_messages(Geary.Folder source,
-                                     Gee.Set<Geary.App.Conversation> visible) {
+    internal void clear_new_messages(Gale.Folder source,
+                                     Gee.Set<Gale.App.Conversation> visible) {
         foreach (MainWindow window in this.application.get_main_windows()) {
             window.folder_list.set_has_new(source, false);
         }
@@ -1432,8 +1435,8 @@ internal class Application.Controller :
     }
 
     /** Notifies plugins of new email being displayed. */
-    internal void email_loaded(Geary.AccountInformation account,
-                               Geary.Email loaded) {
+    internal void email_loaded(Gale.AccountInformation account,
+                               Gale.Email loaded) {
         foreach (EmailPluginContext plugin in
                  this.plugins.get_email_contexts()) {
             plugin.email_displayed(account, loaded);
@@ -1457,7 +1460,7 @@ internal class Application.Controller :
             foreach (AccountContext context in this.accounts.values) {
                 context.cancellable.cancelled.disconnect(this.storage_cleanup_cancellable.cancel);
 
-                Geary.Account account = context.account;
+                Gale.Account account = context.account;
                 account.last_storage_cleanup = null;
             }
             this.storage_cleanup_cancellable = null;
@@ -1522,8 +1525,8 @@ internal class Application.Controller :
         }
     }
 
-    private void on_sent(Geary.Smtp.ClientService service,
-                         Geary.Email sent) {
+    private void on_sent(Gale.Smtp.ClientService service,
+                         Gale.Email sent) {
         /// Translators: The label for an in-app notification.
         string message = _("Email sent");
         Components.InAppNotification notification =
@@ -1543,12 +1546,12 @@ internal class Application.Controller :
         }
     }
 
-    private Gee.Collection<Geary.EmailIdentifier>
-        to_in_folder_email_ids(Gee.Collection<Geary.App.Conversation> conversations) {
-        Gee.Collection<Geary.EmailIdentifier> messages =
-            new Gee.LinkedList<Geary.EmailIdentifier>();
-        foreach (Geary.App.Conversation conversation in conversations) {
-            foreach (Geary.Email email in
+    private Gee.Collection<Gale.EmailIdentifier>
+        to_in_folder_email_ids(Gee.Collection<Gale.App.Conversation> conversations) {
+        Gee.Collection<Gale.EmailIdentifier> messages =
+            new Gee.LinkedList<Gale.EmailIdentifier>();
+        foreach (Gale.App.Conversation conversation in conversations) {
+            foreach (Gale.Email email in
                      conversation.get_emails(RECV_DATE_ASCENDING, IN_FOLDER)) {
                 messages.add(email.id);
             }
@@ -1556,24 +1559,24 @@ internal class Application.Controller :
         return messages;
     }
 
-    private Gee.Collection<Geary.EmailIdentifier>
-        to_all_email_ids(Gee.Collection<Geary.App.Conversation> conversations) {
-        Gee.Collection<Geary.EmailIdentifier> messages =
-            new Gee.LinkedList<Geary.EmailIdentifier>();
-        foreach (Geary.App.Conversation conversation in conversations) {
-            foreach (Geary.Email email in conversation.get_emails(NONE)) {
+    private Gee.Collection<Gale.EmailIdentifier>
+        to_all_email_ids(Gee.Collection<Gale.App.Conversation> conversations) {
+        Gee.Collection<Gale.EmailIdentifier> messages =
+            new Gee.LinkedList<Gale.EmailIdentifier>();
+        foreach (Gale.App.Conversation conversation in conversations) {
+            foreach (Gale.Email email in conversation.get_emails(NONE)) {
                 messages.add(email.id);
             }
         }
         return messages;
     }
 
-    private void on_account_available(Geary.AccountInformation info) {
-        Geary.Account? account = null;
+    private void on_account_available(Gale.AccountInformation info) {
+        Gale.Account? account = null;
         try {
             account = this.application.engine.get_account(info);
         } catch (GLib.Error error) {
-            report_problem(new Geary.ProblemReport(error));
+            report_problem(new Gale.ProblemReport(error));
             warning(
                 "Error creating account %s instance: %s",
                 info.id,
@@ -1586,14 +1589,14 @@ internal class Application.Controller :
         }
     }
 
-    private void on_account_added(Geary.AccountInformation added,
+    private void on_account_added(Gale.AccountInformation added,
                                   Accounts.Manager.Status status) {
         if (status == Accounts.Manager.Status.ENABLED) {
             this.add_account(added);
         }
     }
 
-    private void on_account_status_changed(Geary.AccountInformation changed,
+    private void on_account_status_changed(Gale.AccountInformation changed,
                                            Accounts.Manager.Status status) {
         switch (status) {
         case Accounts.Manager.Status.ENABLED:
@@ -1611,26 +1614,26 @@ internal class Application.Controller :
         }
     }
 
-    private void on_account_removed(Geary.AccountInformation removed) {
+    private void on_account_removed(Gale.AccountInformation removed) {
         this.remove_account.begin(removed);
     }
 
-    private void on_report_problem(Geary.ProblemReport problem) {
+    private void on_report_problem(Gale.ProblemReport problem) {
         report_problem(problem);
     }
 
     private void on_retry_problem(Components.ProblemReportInfoBar info_bar) {
-        Geary.ServiceProblemReport? service_report =
-            info_bar.report as Geary.ServiceProblemReport;
+        Gale.ServiceProblemReport? service_report =
+            info_bar.report as Gale.ServiceProblemReport;
         if (service_report != null) {
             AccountContext? context = this.accounts.get(service_report.account);
             if (context != null && context.account.is_open()) {
                 switch (service_report.service.protocol) {
-                case Geary.Protocol.IMAP:
+                case Gale.Protocol.IMAP:
                     context.account.incoming.restart.begin(context.cancellable);
                     break;
 
-                case Geary.Protocol.SMTP:
+                case Gale.Protocol.SMTP:
                     context.account.outgoing.restart.begin(context.cancellable);
                     break;
                 }
@@ -1642,17 +1645,17 @@ internal class Application.Controller :
         update_account_status();
     }
 
-    private void on_authentication_failure(Geary.AccountInformation account,
-                                           Geary.ServiceInformation service) {
+    private void on_authentication_failure(Gale.AccountInformation account,
+                                           Gale.ServiceInformation service) {
         AccountContext? context = this.accounts.get(account);
         if (context != null && !is_currently_prompting()) {
             this.prompt_for_password.begin(context, service);
         }
     }
 
-    private void on_untrusted_host(Geary.AccountInformation account,
-                                   Geary.ServiceInformation service,
-                                   Geary.Endpoint endpoint,
+    private void on_untrusted_host(Gale.AccountInformation account,
+                                   Gale.ServiceInformation service,
+                                   Gale.Endpoint endpoint,
                                    TlsConnection cx) {
         AccountContext? context = this.accounts.get(account);
         if (context != null && !is_currently_prompting()) {
@@ -1660,15 +1663,15 @@ internal class Application.Controller :
         }
     }
 
-    private void on_retry_service_problem(Geary.ClientService.Status type) {
+    private void on_retry_service_problem(Gale.ClientService.Status type) {
         bool has_restarted = false;
         foreach (AccountContext context in this.accounts.values) {
-            Geary.Account account = context.account;
+            Gale.Account account = context.account;
             if (account.current_status.has_service_problem() &&
                 (account.incoming.current_status == type ||
                  account.outgoing.current_status == type)) {
 
-                Geary.ClientService service =
+                Gale.ClientService service =
                     (account.incoming.current_status == type)
                         ? account.incoming
                         : account.outgoing;
@@ -1726,12 +1729,12 @@ internal class Application.Controller :
         this.storage_cleanup_cancellable = new GLib.Cancellable();
 
         foreach (AccountContext context in this.accounts.values) {
-            Geary.Account account = context.account;
+            Gale.Account account = context.account;
             context.cancellable.cancelled.connect(this.storage_cleanup_cancellable.cancel);
             try {
                 yield account.cleanup_storage(this.storage_cleanup_cancellable);
             } catch (GLib.Error err) {
-                report_problem(new Geary.ProblemReport(err));
+                report_problem(new Gale.ProblemReport(err));
             }
             context.cancellable.cancelled.disconnect(this.storage_cleanup_cancellable.cancel);
             if (this.storage_cleanup_cancellable.is_cancelled())
@@ -1748,11 +1751,11 @@ internal class Application.ControllerCommandStack : CommandStack {
 
 
     private EmailCommand? last_executed = null;
-    private Geary.TimeoutManager last_executed_timeout;
+    private Gale.TimeoutManager last_executed_timeout;
 
 
     public ControllerCommandStack() {
-        this.last_executed_timeout = new Geary.TimeoutManager.milliseconds(
+        this.last_executed_timeout = new Gale.TimeoutManager.milliseconds(
             250,
             () => { this.last_executed = null; }
         );
@@ -1794,7 +1797,7 @@ internal class Application.ControllerCommandStack : CommandStack {
      * to un-recoverable changes, e.g. when the server notifies that a
      * folder has been removed.
      */
-    internal void folders_removed(Gee.Collection<Geary.Folder> removed) {
+    internal void folders_removed(Gee.Collection<Gale.Folder> removed) {
         Gee.Iterator<Command> commands = this.undo_stack.iterator();
         while (commands.next()) {
             EmailCommand? email = commands.get() as EmailCommand;
@@ -1817,8 +1820,8 @@ internal class Application.ControllerCommandStack : CommandStack {
      * removed as a result of some other client removing it, or the
      * message being deleted completely.
      */
-    internal void email_removed(Geary.Folder location,
-                                Gee.Collection<Geary.EmailIdentifier> targets) {
+    internal void email_removed(Gale.Folder location,
+                                Gee.Collection<Gale.EmailIdentifier> targets) {
         Gee.Iterator<Command> commands = this.undo_stack.iterator();
         while (commands.next()) {
             EmailCommand? email = commands.get() as EmailCommand;
@@ -1853,7 +1856,7 @@ public abstract class Application.EmailCommand : Command {
      * This is used by the main window to return to the folder where
      * the command was first carried out.
      */
-    public Geary.Folder location {
+    public Gale.Folder location {
         get; protected set;
     }
 
@@ -1863,7 +1866,7 @@ public abstract class Application.EmailCommand : Command {
      * This is used by the main window to return to the conversation where
      * the command was first carried out.
      */
-    public Gee.Collection<Geary.App.Conversation> conversations {
+    public Gee.Collection<Gale.App.Conversation> conversations {
         get; private set;
     }
 
@@ -1873,17 +1876,17 @@ public abstract class Application.EmailCommand : Command {
      * This is used by the main window to return to the conversation where
      * the command was first carried out.
      */
-    public Gee.Collection<Geary.EmailIdentifier> email {
+    public Gee.Collection<Gale.EmailIdentifier> email {
         get; private set;
     }
 
-    private Gee.Collection<Geary.App.Conversation> mutable_conversations;
-    private Gee.Collection<Geary.EmailIdentifier> mutable_email;
+    private Gee.Collection<Gale.App.Conversation> mutable_conversations;
+    private Gee.Collection<Gale.EmailIdentifier> mutable_email;
 
 
-    protected EmailCommand(Geary.Folder location,
-                           Gee.Collection<Geary.App.Conversation> conversations,
-                           Gee.Collection<Geary.EmailIdentifier> email) {
+    protected EmailCommand(Gale.Folder location,
+                           Gee.Collection<Gale.App.Conversation> conversations,
+                           Gee.Collection<Gale.EmailIdentifier> email) {
         this.location = location;
         this.conversations = conversations.read_only_view;
         this.email = email.read_only_view;
@@ -1928,7 +1931,7 @@ public abstract class Application.EmailCommand : Command {
      * longer valid and hence must be removed.
      */
     internal virtual StateChangePolicy folders_removed(
-        Gee.Collection<Geary.Folder> removed
+        Gee.Collection<Gale.Folder> removed
     ) {
         return (
             this.location in removed
@@ -1949,15 +1952,15 @@ public abstract class Application.EmailCommand : Command {
      * longer valid and hence must be removed.
      */
     internal virtual StateChangePolicy email_removed(
-        Geary.Folder location,
-        Gee.Collection<Geary.EmailIdentifier> targets
+        Gale.Folder location,
+        Gee.Collection<Gale.EmailIdentifier> targets
     ) {
         StateChangePolicy ret = IGNORE;
         if (this.location == location) {
             // Any removed email should have already been removed from
             // their conversations by the time we here, so just remove
             // any conversations that don't have any messages left.
-            Gee.Iterator<Geary.App.Conversation> conversations =
+            Gee.Iterator<Gale.App.Conversation> conversations =
                 this.mutable_conversations.iterator();
             while (conversations.next()) {
                 var conversation = conversations.get();
@@ -1997,17 +2000,17 @@ public interface Application.TrivialCommand : Command {
 private class Application.MarkEmailCommand : TrivialCommand, EmailCommand {
 
 
-    private Geary.App.EmailStore store;
-    private Geary.EmailFlags? to_add;
-    private Geary.EmailFlags? to_remove;
+    private Gale.App.EmailStore store;
+    private Gale.EmailFlags? to_add;
+    private Gale.EmailFlags? to_remove;
 
 
-    public MarkEmailCommand(Geary.Folder location,
-                            Gee.Collection<Geary.App.Conversation> conversations,
-                            Gee.Collection<Geary.EmailIdentifier> messages,
-                            Geary.App.EmailStore store,
-                            Geary.EmailFlags? to_add,
-                            Geary.EmailFlags? to_remove,
+    public MarkEmailCommand(Gale.Folder location,
+                            Gee.Collection<Gale.App.Conversation> conversations,
+                            Gee.Collection<Gale.EmailIdentifier> messages,
+                            Gale.App.EmailStore store,
+                            Gale.EmailFlags? to_add,
+                            Gale.EmailFlags? to_remove,
                             string? executed_label = null,
                             string? undone_label = null) {
         base(location, conversations, messages);
@@ -2063,12 +2066,12 @@ private abstract class Application.RevokableCommand : EmailCommand {
         get { return this.revokable != null && this.revokable.valid; }
     }
 
-    private Geary.Revokable? revokable = null;
+    private Gale.Revokable? revokable = null;
 
 
-    protected RevokableCommand(Geary.Folder location,
-                               Gee.Collection<Geary.App.Conversation> conversations,
-                               Gee.Collection<Geary.EmailIdentifier> email) {
+    protected RevokableCommand(Gale.Folder location,
+                               Gee.Collection<Gale.App.Conversation> conversations,
+                               Gee.Collection<Gale.EmailIdentifier> email) {
         base(location, conversations, email);
     }
 
@@ -2083,7 +2086,7 @@ private abstract class Application.RevokableCommand : EmailCommand {
     public override async void undo(GLib.Cancellable? cancellable)
         throws GLib.Error {
         if (this.revokable == null) {
-            throw new Geary.EngineError.UNSUPPORTED(
+            throw new Gale.EngineError.UNSUPPORTED(
                 "Cannot undo command, no revokable available"
             );
         }
@@ -2092,11 +2095,11 @@ private abstract class Application.RevokableCommand : EmailCommand {
         set_revokable(null);
     }
 
-    protected abstract async Geary.Revokable
+    protected abstract async Gale.Revokable
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error;
 
-    private void set_revokable(Geary.Revokable? updated) {
+    private void set_revokable(Gale.Revokable? updated) {
         if (this.revokable != null) {
             this.revokable.committed.disconnect(on_revokable_committed);
         }
@@ -2108,7 +2111,7 @@ private abstract class Application.RevokableCommand : EmailCommand {
         }
     }
 
-    private void on_revokable_committed(Geary.Revokable? updated) {
+    private void on_revokable_committed(Gale.Revokable? updated) {
         set_revokable(updated);
     }
 
@@ -2118,14 +2121,14 @@ private abstract class Application.RevokableCommand : EmailCommand {
 private class Application.MoveEmailCommand : RevokableCommand {
 
 
-    private Geary.FolderSupport.Move source;
-    private Geary.Folder destination;
+    private Gale.FolderSupport.Move source;
+    private Gale.Folder destination;
 
 
-    public MoveEmailCommand(Geary.FolderSupport.Move source,
-                            Geary.Folder destination,
-                            Gee.Collection<Geary.App.Conversation> conversations,
-                            Gee.Collection<Geary.EmailIdentifier> messages,
+    public MoveEmailCommand(Gale.FolderSupport.Move source,
+                            Gale.Folder destination,
+                            Gee.Collection<Gale.App.Conversation> conversations,
+                            Gee.Collection<Gale.EmailIdentifier> messages,
                             string? executed_label = null,
                             string? undone_label = null) {
         base(source, conversations, messages);
@@ -2138,7 +2141,7 @@ private class Application.MoveEmailCommand : RevokableCommand {
     }
 
     internal override EmailCommand.StateChangePolicy folders_removed(
-        Gee.Collection<Geary.Folder> removed
+        Gee.Collection<Gale.Folder> removed
     ) {
         return (
             this.destination in removed
@@ -2148,8 +2151,8 @@ private class Application.MoveEmailCommand : RevokableCommand {
     }
 
     internal override EmailCommand.StateChangePolicy email_removed(
-        Geary.Folder location,
-        Gee.Collection<Geary.EmailIdentifier> targets
+        Gale.Folder location,
+        Gee.Collection<Gale.EmailIdentifier> targets
     ) {
         // With the current revokable mechanism we can't determine if
         // specific messages removed from the destination are
@@ -2162,13 +2165,13 @@ private class Application.MoveEmailCommand : RevokableCommand {
         );
     }
 
-    protected override async Geary.Revokable
+    protected override async Gale.Revokable
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error {
         bool open = false;
         try {
             yield this.source.open_async(
-                Geary.Folder.OpenFlags.NO_DELAY, cancellable
+                Gale.Folder.OpenFlags.NO_DELAY, cancellable
             );
             open = true;
             return yield this.source.move_email_async(
@@ -2194,26 +2197,26 @@ private class Application.ArchiveEmailCommand : RevokableCommand {
 
 
     /** {@inheritDoc} */
-    public Geary.Folder command_location {
+    public Gale.Folder command_location {
         get; protected set;
     }
 
     /** {@inheritDoc} */
-    public Gee.Collection<Geary.EmailIdentifier> command_conversations {
+    public Gee.Collection<Gale.EmailIdentifier> command_conversations {
         get; protected set;
     }
 
     /** {@inheritDoc} */
-    public Gee.Collection<Geary.EmailIdentifier> command_email {
+    public Gee.Collection<Gale.EmailIdentifier> command_email {
         get; protected set;
     }
 
-    private Geary.FolderSupport.Archive source;
+    private Gale.FolderSupport.Archive source;
 
 
-    public ArchiveEmailCommand(Geary.FolderSupport.Archive source,
-                               Gee.Collection<Geary.App.Conversation> conversations,
-                               Gee.Collection<Geary.EmailIdentifier> messages,
+    public ArchiveEmailCommand(Gale.FolderSupport.Archive source,
+                               Gee.Collection<Gale.App.Conversation> conversations,
+                               Gee.Collection<Gale.EmailIdentifier> messages,
                                string? executed_label = null,
                                string? undone_label = null) {
         base(source, conversations, messages);
@@ -2224,7 +2227,7 @@ private class Application.ArchiveEmailCommand : RevokableCommand {
     }
 
     internal override EmailCommand.StateChangePolicy folders_removed(
-        Gee.Collection<Geary.Folder> removed
+        Gee.Collection<Gale.Folder> removed
     ) {
         EmailCommand.StateChangePolicy ret = base.folders_removed(removed);
         if (ret == IGNORE) {
@@ -2243,8 +2246,8 @@ private class Application.ArchiveEmailCommand : RevokableCommand {
     }
 
     internal override EmailCommand.StateChangePolicy email_removed(
-        Geary.Folder location,
-        Gee.Collection<Geary.EmailIdentifier> targets
+        Gale.Folder location,
+        Gee.Collection<Gale.EmailIdentifier> targets
     ) {
         // With the current revokable mechanism we can't determine if
         // specific messages removed from the destination are
@@ -2257,13 +2260,13 @@ private class Application.ArchiveEmailCommand : RevokableCommand {
         );
     }
 
-    protected override async Geary.Revokable
+    protected override async Gale.Revokable
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error {
         bool open = false;
         try {
             yield this.source.open_async(
-                Geary.Folder.OpenFlags.NO_DELAY, cancellable
+                Gale.Folder.OpenFlags.NO_DELAY, cancellable
             );
             open = true;
             return yield this.source.archive_email_async(
@@ -2291,14 +2294,14 @@ private class Application.CopyEmailCommand : EmailCommand {
         get { return false; }
     }
 
-    private Geary.FolderSupport.Copy source;
-    private Geary.Folder destination;
+    private Gale.FolderSupport.Copy source;
+    private Gale.Folder destination;
 
 
-    public CopyEmailCommand(Geary.FolderSupport.Copy source,
-                            Geary.Folder destination,
-                            Gee.Collection<Geary.App.Conversation> conversations,
-                            Gee.Collection<Geary.EmailIdentifier> messages,
+    public CopyEmailCommand(Gale.FolderSupport.Copy source,
+                            Gale.Folder destination,
+                            Gee.Collection<Gale.App.Conversation> conversations,
+                            Gee.Collection<Gale.EmailIdentifier> messages,
                             string? executed_label = null,
                             string? undone_label = null) {
         base(source, conversations, messages);
@@ -2314,7 +2317,7 @@ private class Application.CopyEmailCommand : EmailCommand {
         bool open = false;
         try {
             yield this.source.open_async(
-                Geary.Folder.OpenFlags.NO_DELAY, cancellable
+                Gale.Folder.OpenFlags.NO_DELAY, cancellable
             );
             open = true;
             yield this.source.copy_email_async(
@@ -2333,13 +2336,13 @@ private class Application.CopyEmailCommand : EmailCommand {
 
     public override async void undo(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        throw new Geary.EngineError.UNSUPPORTED(
+        throw new Gale.EngineError.UNSUPPORTED(
             "Cannot undo copy, not yet supported"
         );
     }
 
     internal override EmailCommand.StateChangePolicy folders_removed(
-        Gee.Collection<Geary.Folder> removed
+        Gee.Collection<Gale.Folder> removed
     ) {
         return (
             this.destination in removed
@@ -2349,8 +2352,8 @@ private class Application.CopyEmailCommand : EmailCommand {
     }
 
     internal override EmailCommand.StateChangePolicy email_removed(
-        Geary.Folder location,
-        Gee.Collection<Geary.EmailIdentifier> targets
+        Gale.Folder location,
+        Gee.Collection<Gale.EmailIdentifier> targets
     ) {
         // With the current revokable mechanism we can't determine if
         // specific messages removed from the destination are
@@ -2373,12 +2376,12 @@ private class Application.DeleteEmailCommand : EmailCommand {
         get { return false; }
     }
 
-    private Geary.FolderSupport.Remove target;
+    private Gale.FolderSupport.Remove target;
 
 
-    public DeleteEmailCommand(Geary.FolderSupport.Remove target,
-                              Gee.Collection<Geary.App.Conversation> conversations,
-                              Gee.Collection<Geary.EmailIdentifier> email) {
+    public DeleteEmailCommand(Gale.FolderSupport.Remove target,
+                              Gee.Collection<Gale.App.Conversation> conversations,
+                              Gee.Collection<Gale.EmailIdentifier> email) {
         base(target, conversations, email);
         this.target = target;
     }
@@ -2388,7 +2391,7 @@ private class Application.DeleteEmailCommand : EmailCommand {
         bool open = false;
         try {
             yield this.target.open_async(
-                Geary.Folder.OpenFlags.NO_DELAY, cancellable
+                Gale.Folder.OpenFlags.NO_DELAY, cancellable
             );
             open = true;
             yield this.target.remove_email_async(this.email, cancellable);
@@ -2405,7 +2408,7 @@ private class Application.DeleteEmailCommand : EmailCommand {
 
     public override async void undo(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        throw new Geary.EngineError.UNSUPPORTED(
+        throw new Gale.EngineError.UNSUPPORTED(
             "Cannot undo emptying a folder: %s",
             this.target.path.to_string()
         );
@@ -2421,10 +2424,10 @@ private class Application.EmptyFolderCommand : Command {
         get { return false; }
     }
 
-    private Geary.FolderSupport.Empty target;
+    private Gale.FolderSupport.Empty target;
 
 
-    public EmptyFolderCommand(Geary.FolderSupport.Empty target) {
+    public EmptyFolderCommand(Gale.FolderSupport.Empty target) {
         this.target = target;
     }
 
@@ -2433,7 +2436,7 @@ private class Application.EmptyFolderCommand : Command {
         bool open = false;
         try {
             yield this.target.open_async(
-                Geary.Folder.OpenFlags.NO_DELAY, cancellable
+                Gale.Folder.OpenFlags.NO_DELAY, cancellable
             );
             open = true;
             yield this.target.empty_folder_async(cancellable);
@@ -2450,7 +2453,7 @@ private class Application.EmptyFolderCommand : Command {
 
     public override async void undo(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        throw new Geary.EngineError.UNSUPPORTED(
+        throw new Gale.EngineError.UNSUPPORTED(
             "Cannot undo emptying a folder: %s",
             this.target.path.to_string()
         );
@@ -2503,9 +2506,9 @@ private class Application.SendComposerCommand : ComposerCommand {
 
     private Client application;
     private AccountContext context;
-    private Geary.Smtp.ClientService smtp;
-    private Geary.TimeoutManager commit_timer;
-    private Geary.EmailIdentifier? saved = null;
+    private Gale.Smtp.ClientService smtp;
+    private Gale.TimeoutManager commit_timer;
+    private Gale.EmailIdentifier? saved = null;
 
 
     public SendComposerCommand(Client application,
@@ -2514,10 +2517,10 @@ private class Application.SendComposerCommand : ComposerCommand {
         base(composer);
         this.application = application;
         this.context = context;
-        this.smtp = (Geary.Smtp.ClientService) context.account.outgoing;
+        this.smtp = (Gale.Smtp.ClientService) context.account.outgoing;
 
         int send_delay = this.application.config.undo_send_delay;
-        this.commit_timer = new Geary.TimeoutManager.seconds(
+        this.commit_timer = new Gale.TimeoutManager.seconds(
             send_delay > 0 ? send_delay : 0,
             on_commit_timeout
         );
@@ -2525,7 +2528,7 @@ private class Application.SendComposerCommand : ComposerCommand {
 
     public override async void execute(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        Geary.ComposedEmail email = yield this.composer.to_composed_email();
+        Gale.ComposedEmail email = yield this.composer.to_composed_email();
         if (this.can_undo) {
             /// Translators: The label for an in-app notification. The
             /// string substitution is a list of recipients of the email.
@@ -2544,7 +2547,7 @@ private class Application.SendComposerCommand : ComposerCommand {
         throws GLib.Error {
         this.commit_timer.reset();
         yield this.smtp.outbox.remove_email_async(
-            Geary.Collection.single(this.saved),
+            Gale.Collection.single(this.saved),
             cancellable
         );
         this.saved = null;
@@ -2574,7 +2577,7 @@ private class Application.SaveComposerCommand : ComposerCommand {
 
     private Controller controller;
 
-    private Geary.TimeoutManager destroy_timer;
+    private Gale.TimeoutManager destroy_timer;
 
 
     public SaveComposerCommand(Controller controller,
@@ -2582,7 +2585,7 @@ private class Application.SaveComposerCommand : ComposerCommand {
         base(composer);
         this.controller = controller;
 
-        this.destroy_timer = new Geary.TimeoutManager.seconds(
+        this.destroy_timer = new Gale.TimeoutManager.seconds(
             DESTROY_TIMEOUT_SEC,
             on_destroy_timeout
         );
@@ -2628,7 +2631,7 @@ private class Application.DiscardComposerCommand : ComposerCommand {
 
     private Controller controller;
 
-    private Geary.TimeoutManager destroy_timer;
+    private Gale.TimeoutManager destroy_timer;
 
 
     public DiscardComposerCommand(Controller controller,
@@ -2636,7 +2639,7 @@ private class Application.DiscardComposerCommand : ComposerCommand {
         base(composer);
         this.controller = controller;
 
-        this.destroy_timer = new Geary.TimeoutManager.seconds(
+        this.destroy_timer = new Gale.TimeoutManager.seconds(
             DESTROY_TIMEOUT_SEC,
             on_destroy_timeout
         );

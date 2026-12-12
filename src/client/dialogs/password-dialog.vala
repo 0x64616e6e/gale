@@ -13,7 +13,7 @@ public class PasswordDialog {
     // strings, and Glade doesn't support the "larger" size attribute. See this bug report for
     // details: https://bugzilla.gnome.org/show_bug.cgi?id=679006
     private const string PRIMARY_TEXT_MARKUP = "<span weight=\"bold\" size=\"larger\">%s</span>";
-    private const string PRIMARY_TEXT_FIRST_TRY = _("Geary requires your email password to continue");
+    private const string PRIMARY_TEXT_FIRST_TRY = _("Gale requires your email password to continue");
 
     private Gtk.Dialog dialog;
     private Gtk.Entry entry_password;
@@ -24,9 +24,9 @@ public class PasswordDialog {
     public bool remember_password { get; private set; }
 
     public PasswordDialog(Gtk.Window? parent,
-                          Geary.AccountInformation account,
-                          Geary.ServiceInformation service,
-                          Geary.Credentials? credentials) {
+                          Gale.AccountInformation account,
+                          Gale.ServiceInformation service,
+                          Gale.Credentials? credentials) {
         Gtk.Builder builder = GioUtil.create_builder("password-dialog.glade");
 
         dialog = (Gtk.Dialog) builder.get_object("PasswordDialog");
@@ -50,7 +50,7 @@ public class PasswordDialog {
         }
         check_remember_password.active = service.remember_password;
 
-        if ((service.protocol == Geary.Protocol.SMTP)) {
+        if ((service.protocol == Gale.Protocol.SMTP)) {
             label_smtp.show();
         }
 
@@ -61,7 +61,7 @@ public class PasswordDialog {
     }
 
     private void refresh_ok_button_sensitivity() {
-        ok_button.sensitive = !Geary.String.is_empty_or_whitespace(entry_password.get_text());
+        ok_button.sensitive = !Gale.String.is_empty_or_whitespace(entry_password.get_text());
     }
 
     public bool run() {

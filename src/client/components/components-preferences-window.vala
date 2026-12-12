@@ -159,7 +159,7 @@ public class Components.PreferencesWindow : Hdy.PreferencesWindow {
         startup_notifications_row.use_underline = true;
         /// Translators: Preferences tooltip
         startup_notifications_row.tooltip_text = _(
-            "Geary will keep running after all windows are closed"
+            "Gale will keep running after all windows are closed"
         );
         startup_notifications_row.activatable_widget = startup_notifications;
         startup_notifications_row.add(startup_notifications);
@@ -254,7 +254,7 @@ public class Components.PreferencesWindow : Hdy.PreferencesWindow {
         /// Translators: Preferences group title
         //group.title = _("Plugins");
         /// Translators: Preferences group description
-        //group.description = _("Optional features for Geary");
+        //group.description = _("Optional features for Gale");
 
         Application.Client? application = this.application;
         if (application != null) {

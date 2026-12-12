@@ -14,7 +14,7 @@
  * @see ListCommand
  */
 
-public class Geary.Imap.MailboxInformation : BaseObject {
+public class Gale.Imap.MailboxInformation : BaseObject {
     /**
      * Name of the mailbox.
      */
@@ -77,7 +77,7 @@ public class Geary.Imap.MailboxInformation : BaseObject {
         // Inbox name, otherwise decode it
         MailboxSpecifier? specifier =
             (canonical_inbox &&
-             Geary.Imap.MailboxAttribute.XLIST_INBOX in attributes)
+             Gale.Imap.MailboxAttribute.XLIST_INBOX in attributes)
             ? MailboxSpecifier.inbox
             : new MailboxSpecifier.from_parameter(mailbox);
 

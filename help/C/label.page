@@ -10,7 +10,7 @@
 	<title>Label or move a conversation</title>
 	<section id="label-conversation">
 	<title>Label a conversation</title>
-	<p>Geary lets you apply one or more <em>labels</em> to each conversation.  Geary labels
+	<p>Gale lets you apply one or more <em>labels</em> to each conversation.  Gale labels
 	correspond to labels in Gmail, or ordinary folders in other mail services.</p>
 	<p>To label one or more conversations, first select the conversation(s), then
 	do either of the following:</p>

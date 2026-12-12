@@ -7,7 +7,7 @@
  */
 
 /** GNOME Online Accounts token adapter. */
-public class GoaMediator : Geary.CredentialsMediator, Object {
+public class GoaMediator : Gale.CredentialsMediator, Object {
 
 
     private Goa.Object handle;
@@ -17,15 +17,15 @@ public class GoaMediator : Geary.CredentialsMediator, Object {
         this.handle = handle;
     }
 
-    public Geary.ServiceProvider get_service_provider() {
-        Geary.ServiceProvider provider = Geary.ServiceProvider.OTHER;
+    public Gale.ServiceProvider get_service_provider() {
+        Gale.ServiceProvider provider = Gale.ServiceProvider.OTHER;
         switch (this.handle.get_account().provider_type) {
         case "google":
-            provider = Geary.ServiceProvider.GMAIL;
+            provider = Gale.ServiceProvider.GMAIL;
             break;
 
         case "windows_live":
-            provider = Geary.ServiceProvider.OUTLOOK;
+            provider = Gale.ServiceProvider.OUTLOOK;
             break;
         }
         return provider;
@@ -35,19 +35,19 @@ public class GoaMediator : Geary.CredentialsMediator, Object {
         return this.handle.get_account().provider_name;
     }
 
-    public async void update(Geary.AccountInformation geary_account,
+    public async void update(Gale.AccountInformation gale_account,
                              GLib.Cancellable? cancellable)
         throws GLib.Error {
         // Call this to get the exception thrown if no auth method is
         // supported.
         get_auth_method();
 
-        update_imap_config(geary_account.incoming);
-        update_smtp_config(geary_account.outgoing);
+        update_imap_config(gale_account.incoming);
+        update_smtp_config(gale_account.outgoing);
     }
 
-    public virtual async bool load_token(Geary.AccountInformation account,
-                                         Geary.ServiceInformation service,
+    public virtual async bool load_token(Gale.AccountInformation account,
+                                         Gale.ServiceInformation service,
                                          Cancellable? cancellable)
         throws GLib.Error {
         // Per GOA docs
@@ -80,13 +80,13 @@ public class GoaMediator : Geary.CredentialsMediator, Object {
 
         case PASSWORD:
             switch (service.protocol) {
-            case Geary.Protocol.IMAP:
+            case Gale.Protocol.IMAP:
                 yield this.handle.get_password_based().call_get_password(
                     "imap-password", cancellable, out token
                 );
                 break;
 
-            case Geary.Protocol.SMTP:
+            case Gale.Protocol.SMTP:
                 yield this.handle.get_password_based().call_get_password(
                     "smtp-password", cancellable, out token
                 );
@@ -105,33 +105,33 @@ public class GoaMediator : Geary.CredentialsMediator, Object {
         return loaded;
     }
 
-    private Geary.Credentials.Method get_auth_method() throws GLib.Error {
+    private Gale.Credentials.Method get_auth_method() throws GLib.Error {
         if (this.handle.get_oauth2_based() != null) {
-            return Geary.Credentials.Method.OAUTH2;
+            return Gale.Credentials.Method.OAUTH2;
         }
         if (this.handle.get_password_based() != null) {
-            return Geary.Credentials.Method.PASSWORD;
+            return Gale.Credentials.Method.PASSWORD;
         }
-        throw new Geary.EngineError.UNSUPPORTED(
+        throw new Gale.EngineError.UNSUPPORTED(
             "GOA account supports neither password or OAuth2 auth"
         );
     }
 
-    private void update_imap_config(Geary.ServiceInformation service)
+    private void update_imap_config(Gale.ServiceInformation service)
         throws GLib.Error {
         Goa.Mail? mail = this.handle.get_mail();
         if (mail != null) {
             parse_host_name(service, mail.imap_host);
 
             if (mail.imap_use_ssl) {
-                service.transport_security = Geary.TlsNegotiationMethod.TRANSPORT;
+                service.transport_security = Gale.TlsNegotiationMethod.TRANSPORT;
             } else if (mail.imap_use_tls) {
-                service.transport_security = Geary.TlsNegotiationMethod.START_TLS;
+                service.transport_security = Gale.TlsNegotiationMethod.START_TLS;
             } else {
-                service.transport_security = Geary.TlsNegotiationMethod.NONE;
+                service.transport_security = Gale.TlsNegotiationMethod.NONE;
             }
 
-            service.credentials = new Geary.Credentials(
+            service.credentials = new Gale.Credentials(
                 get_auth_method(), mail.imap_user_name
             );
 
@@ -141,28 +141,28 @@ public class GoaMediator : Geary.CredentialsMediator, Object {
         }
     }
 
-    private void update_smtp_config(Geary.ServiceInformation service)
+    private void update_smtp_config(Gale.ServiceInformation service)
         throws GLib.Error {
         Goa.Mail? mail = this.handle.get_mail();
         if (mail != null) {
             parse_host_name(service, mail.smtp_host);
 
             if (mail.smtp_use_ssl) {
-                service.transport_security = Geary.TlsNegotiationMethod.TRANSPORT;
+                service.transport_security = Gale.TlsNegotiationMethod.TRANSPORT;
             } else if (mail.smtp_use_tls) {
-                service.transport_security = Geary.TlsNegotiationMethod.START_TLS;
+                service.transport_security = Gale.TlsNegotiationMethod.START_TLS;
             } else {
-                service.transport_security = Geary.TlsNegotiationMethod.NONE;
+                service.transport_security = Gale.TlsNegotiationMethod.NONE;
             }
 
             if (mail.smtp_use_auth) {
-                service.credentials_requirement = Geary.Credentials.Requirement.CUSTOM;
+                service.credentials_requirement = Gale.Credentials.Requirement.CUSTOM;
             } else {
-                service.credentials_requirement = Geary.Credentials.Requirement.NONE;
+                service.credentials_requirement = Gale.Credentials.Requirement.NONE;
             }
 
             if (mail.smtp_use_auth) {
-                service.credentials = new Geary.Credentials(
+                service.credentials = new Gale.Credentials(
                     get_auth_method(), mail.smtp_user_name
                 );
             }
@@ -173,7 +173,7 @@ public class GoaMediator : Geary.CredentialsMediator, Object {
         }
     }
 
-    private void parse_host_name(Geary.ServiceInformation service,
+    private void parse_host_name(Gale.ServiceInformation service,
                                  string host_name) {
         // Fall back to trying to use the host name as-is.
         // At least the user can see it in the settings if

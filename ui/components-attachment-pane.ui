@@ -133,7 +133,7 @@
     </child>
     <style>
       <class name="view"/>
-      <class name="geary-attachment-pane"/>
+      <class name="gale-attachment-pane"/>
     </style>
   </template>
 </interface>

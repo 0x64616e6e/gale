@@ -114,7 +114,7 @@
                         <property name="halign">start</property>
                         <property name="label" translatable="yes">Receiving</property>
                         <style>
-                          <class name="geary-settings-heading"/>
+                          <class name="gale-settings-heading"/>
                         </style>
                       </object>
                       <packing>
@@ -150,7 +150,7 @@
                         <property name="halign">start</property>
                         <property name="label" translatable="yes">Sending</property>
                         <style>
-                          <class name="geary-settings-heading"/>
+                          <class name="gale-settings-heading"/>
                         </style>
                       </object>
                       <packing>
@@ -181,7 +181,7 @@
                       </packing>
                     </child>
                     <style>
-                      <class name="geary-accounts-editor-pane-content"/>
+                      <class name="gale-accounts-editor-pane-content"/>
                     </style>
                   </object>
                 </child>
@@ -196,7 +196,7 @@
       </packing>
     </child>
     <style>
-      <class name="geary-accounts-editor-pane"/>
+      <class name="gale-accounts-editor-pane"/>
     </style>
   </template>
 </interface>

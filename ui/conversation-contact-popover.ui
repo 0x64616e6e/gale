@@ -279,7 +279,7 @@
               <object class="GtkLabel" id="actual_email_label">
                 <property name="visible">True</property>
                 <style>
-                  <class name="geary-deceptive"/>
+                  <class name="gale-deceptive"/>
                 </style>
               </object>
               <packing>
@@ -302,7 +302,7 @@
               <object class="GtkLabel" id="forged_email_label">
                 <property name="visible">True</property>
                 <style>
-                  <class name="geary-deceptive"/>
+                  <class name="gale-deceptive"/>
                 </style>
               </object>
               <packing>
@@ -331,7 +331,7 @@
     </child>
     <style>
       <class name="menu"/>
-      <class name="geary-contact-popover"/>
+      <class name="gale-contact-popover"/>
     </style>
   </template>
 </interface>

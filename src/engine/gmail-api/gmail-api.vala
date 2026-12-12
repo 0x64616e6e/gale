@@ -19,7 +19,7 @@
  *
  * See `docs/gmail-api-design.md` for an overview.
  */
-namespace Geary.GmailApi {
+namespace Gale.GmailApi {
 
     /** Host name of the Gmail REST API. */
     public const string API_HOST = "gmail.googleapis.com";

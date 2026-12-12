@@ -8,7 +8,7 @@
 /**
  * A Gmail message resource, as returned by `users.messages.get`.
  */
-internal class Geary.GmailApi.Message : BaseObject {
+internal class Gale.GmailApi.Message : BaseObject {
 
     /** The message's opaque Gmail id. */
     public string id { get; private set; }
@@ -81,20 +81,20 @@ internal class Geary.GmailApi.Message : BaseObject {
     }
 
     /**
-     * Constructs a complete Geary email from this message.
+     * Constructs a complete Gale email from this message.
      *
      * The message must have been fetched with `format=raw`. The
      * given identifier must be a UID-only ImapDB identifier for the
      * folder the email will be first saved in.
      */
-    public Geary.Email to_email(ImapDB.EmailIdentifier id) throws GLib.Error {
+    public Gale.Email to_email(ImapDB.EmailIdentifier id) throws GLib.Error {
         if (this.raw == null) {
             throw new ApiError.BAD_REQUEST(
                 "Message %s was not fetched in raw format", this.id
             );
         }
         var message = new RFC822.Message.from_buffer(this.raw);
-        var email = new Geary.Email.from_message(id, message);
+        var email = new Gale.Email.from_message(id, message);
         email.set_flags(to_flags());
         email.set_email_properties(to_properties());
         return email;

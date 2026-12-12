@@ -7,7 +7,7 @@
  */
 
 /**
- * Base implementation of {@link Geary.Folder}.
+ * Base implementation of {@link Gale.Folder}.
  *
  * This class maintains both a local database and a remote IMAP
  * session and mediates between the two using the replay queue. Events
@@ -25,8 +25,8 @@
  * from the IMAP stack, i.e. when connectivity to the server has been
  * restored.
  */
-private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport.Copy,
-    Geary.FolderSupport.Mark, Geary.FolderSupport.Move {
+private class Gale.ImapEngine.MinimalFolder : Gale.Folder, Gale.FolderSupport.Copy,
+    Gale.FolderSupport.Mark, Gale.FolderSupport.Move {
 
 
     private const int FLAG_UPDATE_TIMEOUT_SEC = 2;
@@ -54,8 +54,8 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     private Folder.SpecialUse _used_as;
 
     private ProgressMonitor _opening_monitor =
-        new Geary.ReentrantProgressMonitor(Geary.ProgressType.ACTIVITY);
-    public override Geary.ProgressMonitor opening_monitor {
+        new Gale.ReentrantProgressMonitor(Gale.ProgressType.ACTIVITY);
+    public override Gale.ProgressMonitor opening_monitor {
         get {
             return _opening_monitor;
         }
@@ -68,8 +68,8 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     internal ContactHarvester harvester { get; private set; }
 
     private weak GenericAccount _account;
-    private Geary.AggregatedFolderProperties _properties =
-        new Geary.AggregatedFolderProperties(false, false);
+    private Gale.AggregatedFolderProperties _properties =
+        new Gale.AggregatedFolderProperties(false, false);
     private EmailPrefetcher email_prefetcher;
 
     private int open_count = 0;
@@ -109,10 +109,10 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
      * Some internal code (especially Revokables) mark messages for removal but delay the network
      * operation.  They need to know if the message is removed by another client, however.
      */
-    public signal void marked_email_removed(Gee.Collection<Geary.EmailIdentifier> removed);
+    public signal void marked_email_removed(Gee.Collection<Gale.EmailIdentifier> removed);
 
     /** Emitted to notify the account that some problem has occurred. */
-    internal signal void report_problem(Geary.ProblemReport problem);
+    internal signal void report_problem(Gale.ProblemReport problem);
 
 
     public MinimalFolder(GenericAccount account,
@@ -158,15 +158,15 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
      * ReplayOperations can directly fire the associated signals while within the queue.
      */
 
-    public void replay_notify_email_inserted(Gee.Collection<Geary.EmailIdentifier> ids) {
+    public void replay_notify_email_inserted(Gee.Collection<Gale.EmailIdentifier> ids) {
         notify_email_inserted(ids);
     }
 
-    public void replay_notify_email_locally_inserted(Gee.Collection<Geary.EmailIdentifier> ids) {
+    public void replay_notify_email_locally_inserted(Gee.Collection<Gale.EmailIdentifier> ids) {
         notify_email_locally_inserted(ids);
     }
 
-    public void replay_notify_email_removed(Gee.Collection<Geary.EmailIdentifier> ids) {
+    public void replay_notify_email_removed(Gee.Collection<Gale.EmailIdentifier> ids) {
         notify_email_removed(ids);
     }
 
@@ -174,7 +174,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
         notify_email_count_changed(new_count, reason);
     }
 
-    public void replay_notify_email_flags_changed(Gee.Map<Geary.EmailIdentifier, Geary.EmailFlags> flag_map) {
+    public void replay_notify_email_flags_changed(Gee.Map<Gale.EmailIdentifier, Gale.EmailFlags> flag_map) {
         notify_email_flags_changed(flag_map);
     }
 
@@ -208,13 +208,13 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     }
 
     /** {@inheritDoc} */
-    public override Geary.Folder.OpenState get_open_state() {
+    public override Gale.Folder.OpenState get_open_state() {
         if (this.open_count == 0)
-            return Geary.Folder.OpenState.CLOSED;
+            return Gale.Folder.OpenState.CLOSED;
 
         return (this.remote_session != null)
-           ? Geary.Folder.OpenState.REMOTE
-           : Geary.Folder.OpenState.LOCAL;
+           ? Gale.Folder.OpenState.REMOTE
+           : Gale.Folder.OpenState.LOCAL;
     }
 
     /** {@inheritDoc} */
@@ -359,7 +359,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     // used by normalize_folders() during the normalization process; should not be used elsewhere
     private async void detach_all_emails_async(Cancellable? cancellable) throws Error {
         Gee.List<Email>? all = yield local_folder.list_email_by_id_async(null, -1,
-            Geary.Email.Field.NONE, ImapDB.Folder.ListFlags.NONE, cancellable);
+            Gale.Email.Field.NONE, ImapDB.Folder.ListFlags.NONE, cancellable);
 
         yield local_folder.detach_all_emails_async(cancellable);
 
@@ -377,13 +377,13 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
      * See [[https://tools.ietf.org/html/rfc4549|RFC 4549]] for an
      * overview of the process
      */
-    private async void normalize_folders(Geary.Imap.FolderSession session,
+    private async void normalize_folders(Gale.Imap.FolderSession session,
                                          Cancellable cancellable)
         throws Error {
         debug("Begin normalizing remote and local folders");
 
-        Geary.Imap.FolderProperties local_properties = this.local_folder.get_properties();
-        Geary.Imap.FolderProperties remote_properties = session.folder.properties;
+        Gale.Imap.FolderProperties local_properties = this.local_folder.get_properties();
+        Gale.Imap.FolderProperties remote_properties = session.folder.properties;
 
         /*
          * Step 1: Check UID validity. If there are any problems, we
@@ -592,13 +592,13 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
 
         // fetch from the server the local store's required flags for all appended/inserted messages
         // (which is simply equal to all remaining remote UIDs)
-        Gee.List<Geary.Email> to_create = new Gee.ArrayList<Geary.Email>();
+        Gee.List<Gale.Email> to_create = new Gee.ArrayList<Gale.Email>();
         if (remote_uids.size > 0) {
             // for new messages, get the local store's required fields (which provide duplicate
             // detection)
             Gee.List<Imap.MessageSet> msg_sets = Imap.MessageSet.uid_sparse(remote_uids);
             foreach (Imap.MessageSet msg_set in msg_sets) {
-                Gee.List<Geary.Email>? list = yield session.list_email_async(msg_set,
+                Gee.List<Gale.Email>? list = yield session.list_email_async(msg_set,
                     ImapDB.Folder.REQUIRED_FIELDS, cancellable);
                 if (list != null && list.size > 0)
                     to_create.add_all(list);
@@ -854,7 +854,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
 
         // notify about the local open
         notify_opened(
-            Geary.Folder.OpenState.LOCAL,
+            Gale.Folder.OpenState.LOCAL,
             this.local_folder.get_properties().email_total
         );
 
@@ -1034,7 +1034,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
             // When folder session is claimed, that can lock for some ms.
             // It can be tricky to debug issues happening during this small
             // random delay. Use this build option to force the delay.
-            yield Geary.Scheduler.sleep_async(1);
+            yield Gale.Scheduler.sleep_async(1);
 #endif
             session = yield this._account.claim_folder_session(
                 this.path, cancellable
@@ -1152,7 +1152,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
 
         // notify any subscribers with similar information
         notify_opened(
-            Geary.Folder.OpenState.REMOTE,
+            Gale.Folder.OpenState.REMOTE,
             session.folder.properties.email_total
         );
 
@@ -1166,7 +1166,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
         this.update_flags_timer.start();
     }
 
-    private void on_email_complete(Gee.Collection<Geary.EmailIdentifier> email_ids) {
+    private void on_email_complete(Gee.Collection<Gale.EmailIdentifier> email_ids) {
         notify_email_locally_complete(email_ids);
     }
 
@@ -1227,8 +1227,8 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     }
 
     /** {@inheritDoc} */
-    public override async Gee.Collection<Geary.EmailIdentifier> contains_identifiers(
-        Gee.Collection<Geary.EmailIdentifier> ids,
+    public override async Gee.Collection<Gale.EmailIdentifier> contains_identifiers(
+        Gee.Collection<Gale.EmailIdentifier> ids,
         GLib.Cancellable? cancellable = null)
     throws GLib.Error {
         check_open("contains_identifiers");
@@ -1239,8 +1239,8 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     // list email variants
     //
 
-    public override async Gee.List<Geary.Email>? list_email_by_id_async(Geary.EmailIdentifier? initial_id,
-        int count, Geary.Email.Field required_fields, Folder.ListFlags flags,
+    public override async Gee.List<Gale.Email>? list_email_by_id_async(Gale.EmailIdentifier? initial_id,
+        int count, Gale.Email.Field required_fields, Folder.ListFlags flags,
         Cancellable? cancellable = null) throws Error {
         check_open("list_email_by_id_async");
         check_flags("list_email_by_id_async", flags);
@@ -1260,8 +1260,8 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
         return !op.accumulator.is_empty ? op.accumulator : null;
     }
 
-    public async override Gee.List<Geary.Email>? list_email_by_sparse_id_async(
-        Gee.Collection<Geary.EmailIdentifier> ids, Geary.Email.Field required_fields, Folder.ListFlags flags,
+    public async override Gee.List<Gale.Email>? list_email_by_sparse_id_async(
+        Gee.Collection<Gale.EmailIdentifier> ids, Gale.Email.Field required_fields, Folder.ListFlags flags,
         Cancellable? cancellable = null) throws Error {
         check_open("list_email_by_sparse_id_async");
         check_flags("list_email_by_sparse_id_async", flags);
@@ -1281,8 +1281,8 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
         return !op.accumulator.is_empty ? op.accumulator : null;
     }
 
-    public override async Geary.Email fetch_email_async(Geary.EmailIdentifier id,
-        Geary.Email.Field required_fields, Geary.Folder.ListFlags flags, Cancellable? cancellable = null)
+    public override async Gale.Email fetch_email_async(Gale.EmailIdentifier id,
+        Gale.Email.Field required_fields, Gale.Folder.ListFlags flags, Cancellable? cancellable = null)
         throws Error {
         check_open("fetch_email_async");
         check_flags("fetch_email_async", flags);
@@ -1305,7 +1305,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     // delete/archive question.  This method will mark the message as
     // deleted and expunge it.
     protected async void
-        expunge_email_async(Gee.Collection<Geary.EmailIdentifier> to_expunge,
+        expunge_email_async(Gee.Collection<Gale.EmailIdentifier> to_expunge,
                             GLib.Cancellable? cancellable)
         throws GLib.Error {
         check_open("expunge_email_async");
@@ -1359,9 +1359,9 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     }
 
     public virtual async void
-        mark_email_async(Gee.Collection<Geary.EmailIdentifier> to_mark,
-                         Geary.EmailFlags? flags_to_add,
-                         Geary.EmailFlags? flags_to_remove,
+        mark_email_async(Gee.Collection<Gale.EmailIdentifier> to_mark,
+                         Gale.EmailFlags? flags_to_add,
+                         Gale.EmailFlags? flags_to_remove,
                          GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("mark_email_async");
@@ -1385,11 +1385,11 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     }
 
     public virtual async void
-        copy_email_async(Gee.Collection<Geary.EmailIdentifier> to_copy,
-                         Geary.FolderPath destination,
+        copy_email_async(Gee.Collection<Gale.EmailIdentifier> to_copy,
+                         Gale.FolderPath destination,
                          GLib.Cancellable? cancellable = null)
         throws GLib.Error {
-        Geary.Folder target = this._account.get_folder(destination);
+        Gale.Folder target = this._account.get_folder(destination);
         yield copy_email_uids_async(to_copy, destination, cancellable);
         this._account.update_folder(target);
     }
@@ -1398,8 +1398,8 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
      * Returns the destination folder's UIDs for the copied messages.
      */
     protected async Gee.Set<Imap.UID>?
-        copy_email_uids_async(Gee.Collection<Geary.EmailIdentifier> to_copy,
-                              Geary.FolderPath destination,
+        copy_email_uids_async(Gee.Collection<Gale.EmailIdentifier> to_copy,
+                              Gale.FolderPath destination,
                               GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("copy_email_uids_async");
@@ -1422,9 +1422,9 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
         return copy.destination_uids.size > 0 ? copy.destination_uids : null;
     }
 
-    public virtual async Geary.Revokable? move_email_async(
-        Gee.Collection<Geary.EmailIdentifier> to_move,
-        Geary.FolderPath destination,
+    public virtual async Gale.Revokable? move_email_async(
+        Gee.Collection<Gale.EmailIdentifier> to_move,
+        Gale.FolderPath destination,
         Cancellable? cancellable = null)
     throws Error {
         check_open("move_email_async");
@@ -1444,7 +1444,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
         if (prepare.prepared_for_move == null || prepare.prepared_for_move.size == 0)
             return null;
 
-        Geary.Folder target = this._account.get_folder(destination);
+        Gale.Folder target = this._account.get_folder(destination);
         return new RevokableMove(
             _account, this, target, prepare.prepared_for_move
         );
@@ -1486,8 +1486,8 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
 
     // TODO: A proper public search mechanism; note that this always round-trips to the remote,
     // doesn't go through the replay queue, and doesn't deal with messages marked for deletion
-    internal async Geary.Email? find_earliest_email_async(DateTime datetime,
-        Geary.EmailIdentifier? before_id, Cancellable? cancellable) throws Error {
+    internal async Gale.Email? find_earliest_email_async(DateTime datetime,
+        Gale.EmailIdentifier? before_id, Cancellable? cancellable) throws Error {
         check_open("find_earliest_email_async");
         if (before_id != null)
             check_id("find_earliest_email_async", before_id);
@@ -1508,7 +1508,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
                 new Imap.MessageSet.uid_range(new Imap.UID(Imap.UID.MIN), before_uid.previous(true))));
         }
 
-        ServerSearchEmail op = new ServerSearchEmail(this, criteria, Geary.Email.Field.NONE,
+        ServerSearchEmail op = new ServerSearchEmail(this, criteria, Gale.Email.Field.NONE,
             cancellable);
 
         // need to check again due to the yield in the above conditional block
@@ -1519,9 +1519,9 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
         yield op.wait_for_ready_async(cancellable);
 
         // find earliest ID; because all Email comes from Folder, UID should always be present
-        Geary.Email? earliest = null;
+        Gale.Email? earliest = null;
         ImapDB.EmailIdentifier? earliest_id = null;
-        foreach (Geary.Email email in op.accumulator) {
+        foreach (Gale.Email email in op.accumulator) {
             ImapDB.EmailIdentifier email_id = (ImapDB.EmailIdentifier) email.id;
             if (earliest_id == null || email_id.uid.compare_to(earliest_id.uid) < 0) {
                 earliest = email;
@@ -1562,7 +1562,7 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
     }
 
     /** Fires a {@link marked_email_removed} signal for this folder. */
-    protected virtual void notify_marked_email_removed(Gee.Collection<Geary.EmailIdentifier> removed) {
+    protected virtual void notify_marked_email_removed(Gee.Collection<Gale.EmailIdentifier> removed) {
         marked_email_removed(removed);
     }
 
@@ -1581,30 +1581,30 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
         // Update this to use CHANGEDSINCE FETCH when available, when
         // we support IMAP CONDSTORE (Bug 713117).
         int chunk_size = FLAG_UPDATE_START_CHUNK;
-        Geary.EmailIdentifier? lowest = null;
-        while (get_open_state() != Geary.Folder.OpenState.CLOSED) {
-            Gee.List<Geary.Email>? list_local = yield list_email_by_id_async(
+        Gale.EmailIdentifier? lowest = null;
+        while (get_open_state() != Gale.Folder.OpenState.CLOSED) {
+            Gee.List<Gale.Email>? list_local = yield list_email_by_id_async(
                 lowest, chunk_size,
-                Geary.Email.Field.FLAGS,
-                Geary.Folder.ListFlags.LOCAL_ONLY,
+                Gale.Email.Field.FLAGS,
+                Gale.Folder.ListFlags.LOCAL_ONLY,
                 cancellable
             );
             if (list_local == null || list_local.is_empty)
                 break;
 
             // find the lowest for the next iteration
-            lowest = Geary.EmailIdentifier.sort_emails(list_local).first().id;
+            lowest = Gale.EmailIdentifier.sort_emails(list_local).first().id;
 
             // Get all email identifiers in the local folder mapped to their EmailFlags
-            Gee.HashMap<Geary.EmailIdentifier, Geary.EmailFlags> local_map =
-                new Gee.HashMap<Geary.EmailIdentifier, Geary.EmailFlags>();
-            foreach (Geary.Email e in list_local)
+            Gee.HashMap<Gale.EmailIdentifier, Gale.EmailFlags> local_map =
+                new Gee.HashMap<Gale.EmailIdentifier, Gale.EmailFlags>();
+            foreach (Gale.Email e in list_local)
                 local_map.set(e.id, e.email_flags);
 
             // Fetch e-mail from folder using force update, which will cause the cache to be bypassed
             // and the latest to be gotten from the server (updating the cache in the process)
             debug("Fetching %d flags", local_map.keys.size);
-            Gee.List<Geary.Email>? list_remote = yield list_email_by_sparse_id_async(
+            Gee.List<Gale.Email>? list_remote = yield list_email_by_sparse_id_async(
                 local_map.keys,
                 Email.Field.FLAGS,
                 Folder.ListFlags.FORCE_UPDATE |
@@ -1617,9 +1617,9 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
                 break;
 
             // Build map of emails that have changed.
-            Gee.HashMap<Geary.EmailIdentifier, Geary.EmailFlags> changed_map =
-                new Gee.HashMap<Geary.EmailIdentifier, Geary.EmailFlags>();
-            foreach (Geary.Email e in list_remote) {
+            Gee.HashMap<Gale.EmailIdentifier, Gale.EmailFlags> changed_map =
+                new Gee.HashMap<Gale.EmailIdentifier, Gale.EmailFlags>();
+            foreach (Gale.Email e in list_remote) {
                 if (!local_map.has_key(e.id))
                     continue;
 
@@ -1682,9 +1682,9 @@ private class Geary.ImapEngine.MinimalFolder : Geary.Folder, Geary.FolderSupport
 
         // Need to close the remote session immediately to avoid a
         // race with it opening again
-        Geary.Folder.CloseReason remote_reason = is_error
-            ? Geary.Folder.CloseReason.REMOTE_ERROR
-            : Geary.Folder.CloseReason.REMOTE_CLOSE;
+        Gale.Folder.CloseReason remote_reason = is_error
+            ? Gale.Folder.CloseReason.REMOTE_ERROR
+            : Gale.Folder.CloseReason.REMOTE_CLOSE;
         this.close_remote_session.begin(
             remote_reason,
             (obj, res) => {

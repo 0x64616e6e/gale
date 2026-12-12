@@ -9,7 +9,7 @@
  * A fake Google OAuth token endpoint, plus a Gmail profile endpoint
  * that accepts only the most recently issued access token.
  */
-private class Geary.GmailApi.FakeGoogle : GLib.Object {
+private class Gale.GmailApi.FakeGoogle : GLib.Object {
 
     public const string CODE = "fake-auth-code";
 
@@ -167,7 +167,7 @@ private class Geary.GmailApi.FakeGoogle : GLib.Object {
  * Records the sign-in request and then follows the redirect back to
  * the loopback server with the configured response.
  */
-private class Geary.GmailApi.FakeBrowser : GLib.Object {
+private class Gale.GmailApi.FakeBrowser : GLib.Object {
 
     public FakeGoogle google;
     public int opened = 0;
@@ -229,7 +229,7 @@ private class Geary.GmailApi.FakeBrowser : GLib.Object {
 }
 
 
-class Geary.GmailApi.OAuthTest : TestCase {
+class Gale.GmailApi.OAuthTest : TestCase {
 
     private const string KEY = "account_1";
 
@@ -240,7 +240,7 @@ class Geary.GmailApi.OAuthTest : TestCase {
 
 
     public OAuthTest() {
-        base("Geary.GmailApi.OAuthTest");
+        base("Gale.GmailApi.OAuthTest");
         add_test("pkce_challenge", pkce_challenge_test);
         add_test("random_string", random_string);
         add_test("browser_command", browser_command);
@@ -290,11 +290,11 @@ class Geary.GmailApi.OAuthTest : TestCase {
     }
 
     public void browser_command() throws GLib.Error {
-        string dir = GLib.DirUtils.make_tmp("geary-oauth-browser-XXXXXX");
+        string dir = GLib.DirUtils.make_tmp("gale-oauth-browser-XXXXXX");
         string out_path = GLib.Path.build_filename(dir, "out");
         GLib.Environment.set_variable(
-            "GEARY_OAUTH_BROWSER",
-            "sh -c 'printf \"%s %s\" \"$GEARY_OAUTH_LOGIN_HINT\" \"$1\" > " +
+            "GALE_OAUTH_BROWSER",
+            "sh -c 'printf \"%s %s\" \"$GALE_OAUTH_LOGIN_HINT\" \"$1\" > " +
             out_path + "' sh",
             true
         );
@@ -303,7 +303,7 @@ class Geary.GmailApi.OAuthTest : TestCase {
                 "https://example.com/auth?a=1&b=2", "someone@example.com"
             );
         } finally {
-            GLib.Environment.unset_variable("GEARY_OAUTH_BROWSER");
+            GLib.Environment.unset_variable("GALE_OAUTH_BROWSER");
         }
         string contents = "";
         for (int i = 0; i < 100 && contents == ""; i++) {

@@ -8,7 +8,7 @@
 /**
  * A view that displays system and library information.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-inspector-system-view.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-inspector-system-view.ui")]
 public class Components.InspectorSystemView : Gtk.Grid {
 
 
@@ -30,7 +30,7 @@ public class Components.InspectorSystemView : Gtk.Grid {
 
 
         public DetailRow(string label, string value) {
-            get_style_context().add_class("geary-labelled-row");
+            get_style_context().add_class("gale-labelled-row");
 
             this.label.halign = Gtk.Align.START;
             this.label.valign = Gtk.Align.CENTER;

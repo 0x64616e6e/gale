@@ -3,12 +3,12 @@ conf = configuration_data()
 # keep this in sync with config.vapi
 conf.set_quoted('GETTEXT_PACKAGE', meson.project_name())
 conf.set_quoted('G_LOG_DOMAIN', meson.project_name())
-conf.set_quoted('APP_ID', geary_id)
+conf.set_quoted('APP_ID', gale_id)
 conf.set_quoted('BUILD_ROOT_DIR', meson.project_build_root())
 conf.set_quoted('GOOGLE_OAUTH_CLIENT_ID', get_option('google_oauth_client_id'))
 conf.set_quoted('GOOGLE_OAUTH_CLIENT_SECRET', get_option('google_oauth_client_secret'))
 conf.set_quoted('GSETTINGS_DIR', meson.project_build_root() / 'desktop')
-conf.set_quoted('INSTALL_PREFIX', geary_prefix)
+conf.set_quoted('INSTALL_PREFIX', gale_prefix)
 conf.set_quoted('ISO_CODE_3166_XML', iso_3166_xml)
 conf.set_quoted('ISO_CODE_639_XML', iso_639_xml)
 conf.set_quoted('LANGUAGE_SUPPORT_DIRECTORY', locale_dir)
@@ -17,7 +17,7 @@ conf.set_quoted('PLUGINS_DIR', plugins_dir)
 conf.set_quoted('PROFILE', profile)
 conf.set_quoted('REVNO', revno)
 conf.set_quoted('SOURCE_ROOT_DIR', meson.project_source_root())
-conf.set_quoted('VERSION', geary_version)
+conf.set_quoted('VERSION', gale_version)
 conf.set_quoted('WEB_EXTENSIONS_DIR', web_extensions_dir)
 config_h = configure_file(output: 'config.h', configuration: conf)
 
@@ -30,7 +30,7 @@ config_dep = declare_dependency(
 )
 
 # Common valac options
-geary_vala_args = [
+gale_vala_args = [
   '--abi-stability',
   '--enable-checking',
 ]
@@ -47,10 +47,10 @@ if gmime.version().version_compare('<=3.2.7')
   vala_defines += [ '--define=GMIME_STREAM_WRITE_STRING' ]
 endif
 
-geary_vala_args += vala_defines
+gale_vala_args += vala_defines
 
 # Common cc options
-geary_c_args = [
+gale_c_args = [
   '-include', 'config.h',
   # Enable GLib structured logging
   '-DG_LOG_USE_STRUCTURED',
@@ -74,7 +74,7 @@ web_process_sources = files(
 )
 
 # Web process extension library
-web_process = library('geary-web-process',
+web_process = library('gale-web-process',
   web_process_sources,
   dependencies: [
     config_dep,
@@ -83,20 +83,20 @@ web_process = library('geary-web-process',
     gmime,
     webkit2gtk_web_extension,
   ],
-  vala_args: geary_vala_args,
-  c_args: geary_c_args,
+  vala_args: gale_vala_args,
+  c_args: gale_c_args,
   install: true,
   install_dir: web_extensions_dir
 )
 
-# Now finally, make the geary executable
+# Now finally, make the gale executable
 bin_sources = files(
   'client' / 'application' / 'main.vala',
 )
 
 bin_sources += [
-  geary_compiled_schema,
-  geary_resources # Included here so they show up in the executable.
+  gale_compiled_schema,
+  gale_resources # Included here so they show up in the executable.
 ]
 bin_dependencies = [
   folks,
@@ -114,11 +114,11 @@ bin_dependencies = [
   webkit2gtk,
 ]
 
-bin = executable('geary',
+bin = executable('gale',
   bin_sources,
   dependencies: bin_dependencies,
-  vala_args: geary_vala_args,
-  c_args: geary_c_args,
+  vala_args: gale_vala_args,
+  c_args: gale_c_args,
   install: true,
   install_rpath: client_lib_dir,
 )

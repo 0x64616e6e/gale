@@ -144,7 +144,7 @@ class Components.PageStateTest : WebViewTestCase<WebView> {
     protected override WebView set_up_test_view() {
         WebKit.UserScript test_script;
         test_script = new WebKit.UserScript(
-            "var geary = new PageState()",
+            "var gale = new PageState()",
             WebKit.UserContentInjectedFrames.TOP_FRAME,
             WebKit.UserScriptInjectionTime.START,
             null,
@@ -159,7 +159,7 @@ class Components.PageStateTest : WebViewTestCase<WebView> {
     private void assert_test_result(string expected)
         throws GLib.Error {
         string? result = Util.JS.to_string(
-            run_javascript("geary.testResult")
+            run_javascript("gale.testResult")
         );
         assert_equal(result, expected);
     }

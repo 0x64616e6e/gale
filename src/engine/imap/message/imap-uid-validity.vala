@@ -12,7 +12,7 @@
  * @see UID
  */
 
-public class Geary.Imap.UIDValidity : Geary.MessageData.Int64MessageData, Geary.Imap.MessageData {
+public class Gale.Imap.UIDValidity : Gale.MessageData.Int64MessageData, Gale.Imap.MessageData {
     /**
      * Minimum valid value for a {@link UIDValidity}.
      *

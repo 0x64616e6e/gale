@@ -72,7 +72,7 @@ PageState.prototype = {
         this.updatePreferredHeight();
         this._contentLoaded();
         if (window.UNSET_HTML_COLORS) {
-          document.body.setAttribute("data-geary-theme", "dark");
+          document.body.setAttribute("data-gale-theme", "dark");
           DarkReader.auto({
             // Defaults is too dark. These colors are better fitting into Adwaita style.
             darkSchemeBackgroundColor: "#2a2d30",
@@ -187,6 +187,6 @@ let MessageSender = function(name) {
         // Since typeof(arguments) == 'object', convert to an array so
         // that Components.WebView.MessageCallback callbacks get
         // arrays or tuples rather than dicts as arguments
-        _GearyWebExtension.send(name, Array.from(arguments));
+        _GaleWebExtension.send(name, Array.from(arguments));
     };
 };

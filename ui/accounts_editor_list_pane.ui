@@ -85,7 +85,7 @@
                             <property name="visible">True</property>
                             <property name="halign">start</property>
                             <property name="valign">end</property>
-                            <property name="label" translatable="yes">Welcome to Geary</property>
+                            <property name="label" translatable="yes">Welcome to Gale</property>
                             <property name="xalign">0</property>
                             <property name="wrap">True</property>
                             <attributes>
@@ -98,7 +98,7 @@
                           </packing>
                         </child>
                         <style>
-                          <class name="geary-welcome-panel"/>
+                          <class name="gale-welcome-panel"/>
                         </style>
                       </object>
                       <packing>
@@ -130,7 +130,7 @@
                       </packing>
                     </child>
                     <style>
-                      <class name="geary-accounts-editor-pane-content"/>
+                      <class name="gale-accounts-editor-pane-content"/>
                     </style>
                   </object>
                 </child>
@@ -145,7 +145,7 @@
       </packing>
     </child>
     <style>
-      <class name="geary-accounts-editor-pane"/>
+      <class name="gale-accounts-editor-pane"/>
     </style>
   </template>
 </interface>

@@ -6,7 +6,7 @@
  */
 
 /** LibSecret password adapter. */
-public class SecretMediator : Geary.CredentialsMediator, Object {
+public class SecretMediator : Gale.CredentialsMediator, Object {
 
     private const string ATTR_LOGIN = "login";
     private const string ATTR_HOST = "host";
@@ -14,6 +14,18 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
 
     private static Secret.Schema schema = new Secret.Schema(
         Application.Client.SCHEMA_ID,
+        Secret.SchemaFlags.NONE,
+        ATTR_LOGIN, Secret.SchemaAttributeType.STRING,
+        ATTR_HOST, Secret.SchemaAttributeType.STRING,
+        ATTR_PROTO, Secret.SchemaAttributeType.STRING,
+        null
+    );
+
+    // Passwords stored by Geary, which Gale was forked from. They
+    // are copied to Gale's own schema on first use, but not removed,
+    // so Geary keeps working if it is still installed.
+    private static Secret.Schema geary_schema = new Secret.Schema(
+        "org.gnome.Geary",
         Secret.SchemaFlags.NONE,
         ATTR_LOGIN, Secret.SchemaAttributeType.STRING,
         ATTR_HOST, Secret.SchemaAttributeType.STRING,
@@ -51,8 +63,8 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
         }
     }
 
-    public virtual async bool load_token(Geary.AccountInformation account,
-                                         Geary.ServiceInformation service,
+    public virtual async bool load_token(Gale.AccountInformation account,
+                                         Gale.ServiceInformation service,
                                          Cancellable? cancellable)
         throws GLib.Error {
         bool loaded = false;
@@ -62,6 +74,11 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
                     SecretMediator.schema, new_attrs(service), cancellable
                 );
 
+                if (password == null) {
+                    password = yield migrate_geary_password(
+                        service, cancellable
+                    );
+                }
                 if (password == null) {
                     password = yield migrate_old_password(service, cancellable);
                 }
@@ -81,8 +98,8 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
         return loaded;
     }
 
-    public async void update_token(Geary.AccountInformation account,
-                                   Geary.ServiceInformation service,
+    public async void update_token(Gale.AccountInformation account,
+                                   Gale.ServiceInformation service,
                                    Cancellable? cancellable)
         throws GLib.Error {
         if (service.credentials != null) {
@@ -90,8 +107,8 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
         }
     }
 
-    public async void clear_token(Geary.AccountInformation account,
-                                  Geary.ServiceInformation service,
+    public async void clear_token(Gale.AccountInformation account,
+                                  Gale.ServiceInformation service,
                                   Cancellable? cancellable)
         throws Error {
         if (service.credentials != null) {
@@ -147,7 +164,7 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
         }
     }
 
-    private async void do_store(Geary.ServiceInformation service,
+    private async void do_store(Gale.ServiceInformation service,
                                 string password,
                                 Cancellable? cancellable)
         throws Error {
@@ -155,13 +172,13 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
             SecretMediator.schema,
             new_attrs(service),
             Secret.COLLECTION_DEFAULT,
-            "Geary %s password".printf(to_proto_value(service.protocol)),
+            "Gale %s password".printf(to_proto_value(service.protocol)),
             password,
             cancellable
         );
     }
 
-    private HashTable<string,string> new_attrs(Geary.ServiceInformation service) {
+    private HashTable<string,string> new_attrs(Gale.ServiceInformation service) {
         HashTable<string,string> table = new HashTable<string,string>(
             str_hash, str_equal
         );
@@ -171,11 +188,24 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
         return table;
     }
 
-    private inline string to_proto_value(Geary.Protocol protocol) {
+    private inline string to_proto_value(Gale.Protocol protocol) {
         return protocol.to_value().ascii_up();
     }
 
-    private async string? migrate_old_password(Geary.ServiceInformation service,
+    private async string? migrate_geary_password(
+        Gale.ServiceInformation service,
+        GLib.Cancellable? cancellable
+    ) throws GLib.Error {
+        string? password = yield Secret.password_lookupv(
+            geary_schema, new_attrs(service), cancellable
+        );
+        if (password != null) {
+            yield do_store(service, password, cancellable);
+        }
+        return password;
+    }
+
+    private async string? migrate_old_password(Gale.ServiceInformation service,
                                                GLib.Cancellable? cancellable)
         throws GLib.Error {
         // <= 0.11
@@ -201,11 +231,11 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
         return password;
     }
 
-    private string get_legacy_user(Geary.ServiceInformation service, string user) {
+    private string get_legacy_user(Gale.ServiceInformation service, string user) {
         switch (service.protocol) {
-        case Geary.Protocol.IMAP:
+        case Gale.Protocol.IMAP:
             return "org.yorba.geary imap_username:" + user;
-        case Geary.Protocol.SMTP:
+        case Gale.Protocol.SMTP:
             return "org.yorba.geary smtp_username:" + user;
         default:
             warning("Unknown service type");

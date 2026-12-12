@@ -8,7 +8,7 @@
 /**
  * An account editor pane for adding a new account.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_add_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_add_pane.ui")]
 internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
 
 
@@ -29,10 +29,10 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
 
     protected weak Accounts.Editor editor { get; set; }
 
-    private Geary.ServiceProvider provider;
+    private Gale.ServiceProvider provider;
 
     private Manager accounts;
-    private Geary.Engine engine;
+    private Gale.Engine engine;
 
 
     [GtkChild] private unowned Gtk.HeaderBar header;
@@ -60,12 +60,12 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
 
     private GLib.Cancellable auto_config_cancellable = new GLib.Cancellable();
 
-    private HostnameRow imap_hostname = new HostnameRow(Geary.Protocol.IMAP);
+    private HostnameRow imap_hostname = new HostnameRow(Gale.Protocol.IMAP);
     private TransportSecurityRow imap_tls = new TransportSecurityRow();
     private LoginRow imap_login = new LoginRow();
     private PasswordRow imap_password = new PasswordRow();
 
-    private HostnameRow smtp_hostname = new HostnameRow(Geary.Protocol.SMTP);
+    private HostnameRow smtp_hostname = new HostnameRow(Gale.Protocol.SMTP);
     private TransportSecurityRow smtp_tls = new TransportSecurityRow();
     private OutgoingAuthRow smtp_auth = new OutgoingAuthRow();
     private LoginRow smtp_login = new LoginRow();
@@ -76,7 +76,7 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
 
     internal EditorAddPane(Editor editor) {
         this.editor = editor;
-        this.provider = Geary.ServiceProvider.OTHER;
+        this.provider = Gale.ServiceProvider.OTHER;
 
         this.accounts = editor.application.controller.account_manager;
         this.engine = editor.application.engine;
@@ -136,10 +136,10 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
         string? message = null;
         Gtk.Widget? to_focus = null;
 
-        Geary.AccountInformation account =
+        Gale.AccountInformation account =
             yield this.accounts.new_orphan_account(
                 this.provider,
-                new Geary.RFC822.MailboxAddress(
+                new Gale.RFC822.MailboxAddress(
                     this.real_name.value.text.strip(),
                     this.email.value.text.strip()
                 ),
@@ -150,7 +150,7 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
         account.outgoing = new_smtp_service();
         account.untrusted_host.connect(on_untrusted_host);
 
-        if (this.provider == Geary.ServiceProvider.OTHER &&
+        if (this.provider == Gale.ServiceProvider.OTHER &&
                 this.imap_hostname.get_visible()) {
             bool imap_valid = false;
             bool smtp_valid = false;
@@ -160,7 +160,7 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
                     account, account.incoming, cancellable
                 );
                 imap_valid = true;
-            } catch (Geary.ImapError.UNAUTHENTICATED err) {
+            } catch (Gale.ImapError.UNAUTHENTICATED err) {
                 debug("Error authenticating IMAP service: %s", err.message);
                 to_focus = this.imap_login.value;
                 // Translators: In-app notification label
@@ -173,7 +173,7 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
                 // Nothing to do here, someone just cancelled
                 debug("IMAP validation was cancelled: %s", err.message);
             } catch (GLib.Error err) {
-                Geary.ErrorContext context = new Geary.ErrorContext(err);
+                Gale.ErrorContext context = new Gale.ErrorContext(err);
                 debug("Error validating IMAP service: %s",
                       context.format_full_error());
                 this.imap_tls.show();
@@ -192,13 +192,13 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
                         cancellable
                     );
                     smtp_valid = true;
-                } catch (Geary.SmtpError.AUTHENTICATION_FAILED err) {
+                } catch (Gale.SmtpError.AUTHENTICATION_FAILED err) {
                     debug("Error authenticating SMTP service: %s", err.message);
                     // There was an SMTP auth error, but IMAP already
                     // succeeded, so the user probably needs to
                     // specify custom creds here
                     this.smtp_auth.value.source =
-                        Geary.Credentials.Requirement.CUSTOM;
+                        Gale.Credentials.Requirement.CUSTOM;
                     to_focus = this.smtp_login.value;
                     // Translators: In-app notification label
                     message = _("Check your sending login and password");
@@ -209,7 +209,7 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
                     // Nothing to do here, someone just cancelled
                     debug("SMTP validation was cancelled: %s", err.message);
                 } catch (GLib.Error err) {
-                    Geary.ErrorContext context = new Geary.ErrorContext(err);
+                    Gale.ErrorContext context = new Gale.ErrorContext(err);
                     debug("Error validating SMTP service: %s",
                           context.format_full_error());
                     this.smtp_tls.show();
@@ -226,7 +226,7 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
                     account, account.incoming, cancellable
                 );
                 is_valid = true;
-            } catch (Geary.ImapError.UNAUTHENTICATED err) {
+            } catch (Gale.ImapError.UNAUTHENTICATED err) {
                 debug("Error authenticating provider: %s", err.message);
                 to_focus = this.email.value;
                 // Translators: In-app notification label
@@ -236,7 +236,7 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
                 // handler will be dealing with it
                 debug("Error validating SMTP certificate: %s", err.message);
             } catch (GLib.Error err) {
-                Geary.ErrorContext context = new Geary.ErrorContext(err);
+                Gale.ErrorContext context = new Gale.ErrorContext(err);
                 debug("Error validating SMTP service: %s",
                       context.format_full_error());
                 is_valid = false;
@@ -279,13 +279,13 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
         }
     }
 
-    private Geary.ServiceInformation new_imap_service() {
-        Geary.ServiceInformation service = new Geary.ServiceInformation(
-            Geary.Protocol.IMAP, this.provider
+    private Gale.ServiceInformation new_imap_service() {
+        Gale.ServiceInformation service = new Gale.ServiceInformation(
+            Gale.Protocol.IMAP, this.provider
         );
 
-        service.credentials = new Geary.Credentials(
-            Geary.Credentials.Method.PASSWORD,
+        service.credentials = new Gale.Credentials(
+            Gale.Credentials.Method.PASSWORD,
             this.imap_login.value.get_text().strip(),
             this.imap_password.value.get_text().strip()
         );
@@ -305,16 +305,16 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
         return service;
     }
 
-    private Geary.ServiceInformation new_smtp_service() {
-        Geary.ServiceInformation service = new Geary.ServiceInformation(
-            Geary.Protocol.SMTP, this.provider
+    private Gale.ServiceInformation new_smtp_service() {
+        Gale.ServiceInformation service = new Gale.ServiceInformation(
+            Gale.Protocol.SMTP, this.provider
         );
 
         service.credentials_requirement = this.smtp_auth.value.source;
         if (service.credentials_requirement ==
-                Geary.Credentials.Requirement.CUSTOM) {
-            service.credentials = new Geary.Credentials(
-                Geary.Credentials.Method.PASSWORD,
+                Gale.Credentials.Requirement.CUSTOM) {
+            service.credentials = new Gale.Credentials(
+                Gale.Credentials.Method.PASSWORD,
                 this.smtp_login.value.get_text().strip(),
                 this.smtp_password.value.get_text().strip()
             );
@@ -404,13 +404,13 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
 
         switch (auto_config_values.id) {
         case "googlemail.com":
-            this.provider = Geary.ServiceProvider.GMAIL;
+            this.provider = Gale.ServiceProvider.GMAIL;
             break;
         case "hotmail.com":
-            this.provider = Geary.ServiceProvider.OUTLOOK;
+            this.provider = Gale.ServiceProvider.OUTLOOK;
             break;
         default:
-            this.provider = Geary.ServiceProvider.OTHER;
+            this.provider = Gale.ServiceProvider.OTHER;
             break;
         }
     }
@@ -518,7 +518,7 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
     }
 
     private void on_smtp_auth_changed() {
-        if (this.smtp_auth.value.source == Geary.Credentials.Requirement.CUSTOM) {
+        if (this.smtp_auth.value.source == Gale.Credentials.Requirement.CUSTOM) {
             this.sending_list.add(this.smtp_login);
             this.sending_list.add(this.smtp_password);
         } else if (this.smtp_login.parent != null) {
@@ -528,9 +528,9 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
         check_validation();
     }
 
-    private void on_untrusted_host(Geary.AccountInformation account,
-                                   Geary.ServiceInformation service,
-                                   Geary.Endpoint endpoint,
+    private void on_untrusted_host(Gale.AccountInformation account,
+                                   Gale.ServiceInformation service,
+                                   Gale.Endpoint endpoint,
                                    GLib.TlsConnection cx) {
         this.editor.prompt_pin_certificate.begin(
             account, service, endpoint, this.op_cancellable,
@@ -552,11 +552,11 @@ internal class Accounts.EditorAddPane : Gtk.Grid, EditorPane {
     private void on_action_button_clicked() {
         if (this.stack.get_visible_child_name() == "user_settings") {
             switch (this.provider) {
-            case Geary.ServiceProvider.GMAIL:
-            case Geary.ServiceProvider.OUTLOOK:
+            case Gale.ServiceProvider.GMAIL:
+            case Gale.ServiceProvider.OUTLOOK:
                 add_goa_account();
                 break;
-            case Geary.ServiceProvider.OTHER:
+            case Gale.ServiceProvider.OTHER:
                 switch_to_server_settings();
                 break;
             }
@@ -722,14 +722,14 @@ private class Accounts.PasswordRow : EntryRow {
 private class Accounts.HostnameRow : EntryRow {
 
 
-    private Geary.Protocol type;
+    private Gale.Protocol type;
 
 
-    public HostnameRow(Geary.Protocol type) {
+    public HostnameRow(Gale.Protocol type) {
         string label = "";
         string placeholder = "";
         switch (type) {
-        case Geary.Protocol.IMAP:
+        case Gale.Protocol.IMAP:
             // Translators: Label for the IMAP server hostname when
             // adding an account.
             label = _("IMAP server");
@@ -738,7 +738,7 @@ private class Accounts.HostnameRow : EntryRow {
             placeholder = _("imap.example.com");
             break;
 
-        case Geary.Protocol.SMTP:
+        case Gale.Protocol.SMTP:
             // Translators: Label for the SMTP server hostname when
             // adding an account.
             label = _("SMTP server");
@@ -764,7 +764,7 @@ private class Accounts.TransportSecurityRow :
         TlsComboBox value = new TlsComboBox();
         base(value.label, value);
         // Set to Transport TLS by default per RFC 8314
-        this.value.method = Geary.TlsNegotiationMethod.TRANSPORT;
+        this.value.method = Gale.TlsNegotiationMethod.TRANSPORT;
     }
 
 }
@@ -778,7 +778,7 @@ private class Accounts.OutgoingAuthRow :
         base(value.label, value);
 
         this.activatable = false;
-        this.value.source = Geary.Credentials.Requirement.USE_INCOMING;
+        this.value.source = Gale.Credentials.Requirement.USE_INCOMING;
     }
 
 }

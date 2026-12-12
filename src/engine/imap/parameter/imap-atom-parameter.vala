@@ -17,7 +17,7 @@
  *
  * See [[http://tools.ietf.org/html/rfc3501#section-4.1]]
  */
-public class Geary.Imap.AtomParameter : Geary.Imap.UnquotedStringParameter {
+public class Gale.Imap.AtomParameter : Gale.Imap.UnquotedStringParameter {
 
     public AtomParameter(string value) {
         base (value);

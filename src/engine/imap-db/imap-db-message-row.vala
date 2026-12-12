@@ -4,9 +4,9 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-private class Geary.ImapDB.MessageRow {
+private class Gale.ImapDB.MessageRow {
     public int64 id { get; set; default = Db.INVALID_ROWID; }
-    public Geary.Email.Field fields { get; set; default = Geary.Email.Field.NONE; }
+    public Gale.Email.Field fields { get; set; default = Gale.Email.Field.NONE; }
 
     public string? date { get; set; default = null; }
     public int64 date_time_t { get; set; default = -1; }
@@ -39,87 +39,87 @@ private class Geary.ImapDB.MessageRow {
     public MessageRow() {
     }
 
-    public MessageRow.from_email(Geary.Email email) {
+    public MessageRow.from_email(Gale.Email email) {
         set_from_email(email);
     }
 
     // Converts the current row of the Result object into fields.  It's vitally important that
     // the columns specified in requested_fields be present in Result.
-    public MessageRow.from_result(Geary.Email.Field requested_fields, Db.Result results) throws Error {
+    public MessageRow.from_result(Gale.Email.Field requested_fields, Db.Result results) throws Error {
         id = results.int64_for("id");
 
         // the available fields are an intersection of what's available in the database and
         // what was requested
         fields = requested_fields & results.int_for("fields");
 
-        if (fields.is_all_set(Geary.Email.Field.DATE)) {
+        if (fields.is_all_set(Gale.Email.Field.DATE)) {
             date = results.string_for("date_field");
             date_time_t = results.int64_for("date_time_t");
         }
 
-        if (fields.is_all_set(Geary.Email.Field.ORIGINATORS)) {
+        if (fields.is_all_set(Gale.Email.Field.ORIGINATORS)) {
             from = results.string_for("from_field");
             sender = results.string_for("sender");
             reply_to = results.string_for("reply_to");
         }
 
-        if (fields.is_all_set(Geary.Email.Field.RECEIVERS)) {
+        if (fields.is_all_set(Gale.Email.Field.RECEIVERS)) {
             to = results.string_for("to_field");
             cc = results.string_for("cc");
             bcc = results.string_for("bcc");
         }
 
-        if (fields.is_all_set(Geary.Email.Field.REFERENCES)) {
+        if (fields.is_all_set(Gale.Email.Field.REFERENCES)) {
             message_id = results.string_for("message_id");
             in_reply_to = results.string_for("in_reply_to");
             references = results.string_for("reference_ids");
         }
 
-        if (fields.is_all_set(Geary.Email.Field.SUBJECT))
+        if (fields.is_all_set(Gale.Email.Field.SUBJECT))
             subject = results.string_for("subject");
 
-        if (fields.is_all_set(Geary.Email.Field.HEADER))
+        if (fields.is_all_set(Gale.Email.Field.HEADER))
             header = results.string_buffer_for("header");
 
-        if (fields.is_all_set(Geary.Email.Field.BODY))
+        if (fields.is_all_set(Gale.Email.Field.BODY))
             body = results.string_buffer_for("body");
 
-        if (fields.is_all_set(Geary.Email.Field.PREVIEW))
+        if (fields.is_all_set(Gale.Email.Field.PREVIEW))
             preview = results.string_for("preview");
 
-        if (fields.is_all_set(Geary.Email.Field.FLAGS))
+        if (fields.is_all_set(Gale.Email.Field.FLAGS))
             email_flags = results.string_for("flags");
 
-        if (fields.is_all_set(Geary.Email.Field.PROPERTIES)) {
+        if (fields.is_all_set(Gale.Email.Field.PROPERTIES)) {
             internaldate = results.string_for("internaldate");
             internaldate_time_t = results.int64_for("internaldate_time_t");
             rfc822_size = results.int64_for("rfc822_size");
         }
     }
 
-    public Geary.Email to_email(ImapDB.EmailIdentifier id) throws Error {
+    public Gale.Email to_email(ImapDB.EmailIdentifier id) throws Error {
         // Important to set something in the Email object if the field bit is set ... for example,
         // if the caller expects to see a DATE field, that field is set in the Email's bitmask,
         // even if the Date object is null
-        Geary.Email email = new Geary.Email(id);
+        Gale.Email email = new Gale.Email(id);
 
-        if (fields.is_all_set(Geary.Email.Field.DATE)) {
+        if (fields.is_all_set(Gale.Email.Field.DATE)) {
             email.set_send_date(unflatten_date(date));
         }
 
-        if (fields.is_all_set(Geary.Email.Field.ORIGINATORS)) {
+        if (fields.is_all_set(Gale.Email.Field.ORIGINATORS)) {
             email.set_originators(unflatten_addresses(from),
                                   unflatten_address(sender),
                                   unflatten_addresses(reply_to));
         }
 
-        if (fields.is_all_set(Geary.Email.Field.RECEIVERS)) {
+        if (fields.is_all_set(Gale.Email.Field.RECEIVERS)) {
             email.set_receivers(unflatten_addresses(to),
                                 unflatten_addresses(cc),
                                 unflatten_addresses(bcc));
         }
 
-        if (fields.is_all_set(Geary.Email.Field.REFERENCES)) {
+        if (fields.is_all_set(Gale.Email.Field.REFERENCES)) {
             email.set_full_references(
                 unflatten_message_id(message_id),
                 unflatten_message_id_list(in_reply_to),
@@ -127,22 +127,22 @@ private class Geary.ImapDB.MessageRow {
             );
         }
 
-        if (fields.is_all_set(Geary.Email.Field.SUBJECT))
+        if (fields.is_all_set(Gale.Email.Field.SUBJECT))
             email.set_message_subject(new RFC822.Subject.from_rfc822_string(subject ?? ""));
 
-        if (fields.is_all_set(Geary.Email.Field.HEADER))
+        if (fields.is_all_set(Gale.Email.Field.HEADER))
             email.set_message_header(new RFC822.Header(header ?? Memory.EmptyBuffer.instance));
 
-        if (fields.is_all_set(Geary.Email.Field.BODY))
+        if (fields.is_all_set(Gale.Email.Field.BODY))
             email.set_message_body(new RFC822.Text(body ?? Memory.EmptyBuffer.instance));
 
-        if (fields.is_all_set(Geary.Email.Field.PREVIEW))
-            email.set_message_preview(new RFC822.PreviewText(new Geary.Memory.StringBuffer(preview ?? "")));
+        if (fields.is_all_set(Gale.Email.Field.PREVIEW))
+            email.set_message_preview(new RFC822.PreviewText(new Gale.Memory.StringBuffer(preview ?? "")));
 
-        if (fields.is_all_set(Geary.Email.Field.FLAGS))
+        if (fields.is_all_set(Gale.Email.Field.FLAGS))
             email.set_flags(get_generic_email_flags());
 
-        if (fields.is_all_set(Geary.Email.Field.PROPERTIES)) {
+        if (fields.is_all_set(Gale.Email.Field.PROPERTIES)) {
             Imap.EmailProperties? properties = get_imap_email_properties();
             if (properties != null)
                 email.set_email_properties(properties);
@@ -152,7 +152,7 @@ private class Geary.ImapDB.MessageRow {
     }
 
 
-    public Geary.Imap.EmailProperties? get_imap_email_properties() {
+    public Gale.Imap.EmailProperties? get_imap_email_properties() {
         if (internaldate == null || rfc822_size < 0)
             return null;
 
@@ -171,89 +171,89 @@ private class Geary.ImapDB.MessageRow {
         );
     }
 
-    public Geary.EmailFlags? get_generic_email_flags() {
+    public Gale.EmailFlags? get_generic_email_flags() {
         return (email_flags != null)
-            ? new Geary.Imap.EmailFlags(Geary.Imap.MessageFlags.deserialize(email_flags))
+            ? new Gale.Imap.EmailFlags(Gale.Imap.MessageFlags.deserialize(email_flags))
             : null;
     }
 
-    public void merge_from_remote(Geary.Email email) {
+    public void merge_from_remote(Gale.Email email) {
         set_from_email(email);
     }
 
-    private void set_from_email(Geary.Email email) {
+    private void set_from_email(Gale.Email email) {
         // Although the fields bitmask might indicate various fields are set, they may still be
         // null if empty
 
-        if (email.fields.is_all_set(Geary.Email.Field.DATE)) {
+        if (email.fields.is_all_set(Gale.Email.Field.DATE)) {
             date = (email.date != null) ? email.date.to_rfc822_string() : null;
             date_time_t = (email.date != null) ? email.date.value.to_unix() : -1;
 
-            fields = fields.set(Geary.Email.Field.DATE);
+            fields = fields.set(Gale.Email.Field.DATE);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.ORIGINATORS)) {
+        if (email.fields.is_all_set(Gale.Email.Field.ORIGINATORS)) {
             from = flatten_addresses(email.from);
             sender = flatten_address(email.sender);
             reply_to = flatten_addresses(email.reply_to);
 
-            fields = fields.set(Geary.Email.Field.ORIGINATORS);
+            fields = fields.set(Gale.Email.Field.ORIGINATORS);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.RECEIVERS)) {
+        if (email.fields.is_all_set(Gale.Email.Field.RECEIVERS)) {
             to = flatten_addresses(email.to);
             cc = flatten_addresses(email.cc);
             bcc = flatten_addresses(email.bcc);
 
-            fields = fields.set(Geary.Email.Field.RECEIVERS);
+            fields = fields.set(Gale.Email.Field.RECEIVERS);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.REFERENCES)) {
+        if (email.fields.is_all_set(Gale.Email.Field.REFERENCES)) {
             message_id = (email.message_id != null) ? email.message_id.to_rfc822_string() : null;
             in_reply_to = (email.in_reply_to != null) ? email.in_reply_to.to_rfc822_string() : null;
             references = (email.references != null) ? email.references.to_rfc822_string() : null;
 
-            fields = fields.set(Geary.Email.Field.REFERENCES);
+            fields = fields.set(Gale.Email.Field.REFERENCES);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.SUBJECT)) {
+        if (email.fields.is_all_set(Gale.Email.Field.SUBJECT)) {
             subject = (email.subject != null) ? email.subject.to_rfc822_string() : null;
 
-            fields = fields.set(Geary.Email.Field.SUBJECT);
+            fields = fields.set(Gale.Email.Field.SUBJECT);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.HEADER)) {
+        if (email.fields.is_all_set(Gale.Email.Field.HEADER)) {
             header = (email.header != null) ? email.header.buffer : null;
 
-            fields = fields.set(Geary.Email.Field.HEADER);
+            fields = fields.set(Gale.Email.Field.HEADER);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.BODY)) {
+        if (email.fields.is_all_set(Gale.Email.Field.BODY)) {
             body = (email.body != null) ? email.body.buffer : null;
 
-            fields = fields.set(Geary.Email.Field.BODY);
+            fields = fields.set(Gale.Email.Field.BODY);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.PREVIEW)) {
+        if (email.fields.is_all_set(Gale.Email.Field.PREVIEW)) {
             preview = (email.preview != null) ? email.preview.buffer.to_string() : null;
 
-            fields = fields.set(Geary.Email.Field.PREVIEW);
+            fields = fields.set(Gale.Email.Field.PREVIEW);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.FLAGS)) {
-            Geary.Imap.EmailFlags? imap_flags = (Geary.Imap.EmailFlags) email.email_flags;
+        if (email.fields.is_all_set(Gale.Email.Field.FLAGS)) {
+            Gale.Imap.EmailFlags? imap_flags = (Gale.Imap.EmailFlags) email.email_flags;
             email_flags = (imap_flags != null) ? imap_flags.message_flags.serialize() : null;
 
-            fields = fields.set(Geary.Email.Field.FLAGS);
+            fields = fields.set(Gale.Email.Field.FLAGS);
         }
 
-        if (email.fields.is_all_set(Geary.Email.Field.PROPERTIES)) {
-            Geary.Imap.EmailProperties? imap_properties = (Geary.Imap.EmailProperties) email.properties;
+        if (email.fields.is_all_set(Gale.Email.Field.PROPERTIES)) {
+            Gale.Imap.EmailProperties? imap_properties = (Gale.Imap.EmailProperties) email.properties;
             internaldate = (imap_properties != null) ? imap_properties.internaldate.serialize() : null;
             internaldate_time_t = (imap_properties != null) ? imap_properties.internaldate.value.to_unix() : -1;
             rfc822_size = (imap_properties != null) ? imap_properties.rfc822_size.value : -1;
 
-            fields = fields.set(Geary.Email.Field.PROPERTIES);
+            fields = fields.set(Gale.Email.Field.PROPERTIES);
         }
     }
 

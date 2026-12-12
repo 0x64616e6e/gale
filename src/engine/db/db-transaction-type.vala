@@ -4,7 +4,7 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-public enum Geary.Db.TransactionType {
+public enum Gale.Db.TransactionType {
     DEFERRED,
     IMMEDIATE,
     EXCLUSIVE,

@@ -9,7 +9,7 @@
 /**
  * An account editor pane for editing server details for an account.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_servers_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_servers_pane.ui")]
 internal class Accounts.EditorServersPane :
     Gtk.Grid, EditorPane, AccountPane, CommandPane {
 
@@ -18,7 +18,7 @@ internal class Accounts.EditorServersPane :
     internal weak Accounts.Editor editor { get; set; }
 
     /** {@inheritDoc} */
-    internal Geary.AccountInformation account { get ; protected set; }
+    internal Gale.AccountInformation account { get ; protected set; }
 
     /** {@inheritDoc} */
     internal Application.CommandStack commands {
@@ -41,12 +41,12 @@ internal class Accounts.EditorServersPane :
         get; protected set; default = new GLib.Cancellable();
     }
 
-    private Geary.Engine engine;
+    private Gale.Engine engine;
 
     // These are copies of the originals that can be updated before
     // validating on apply, without breaking anything.
-    private Geary.ServiceInformation incoming_mutable;
-    private Geary.ServiceInformation outgoing_mutable;
+    private Gale.ServiceInformation incoming_mutable;
+    private Gale.ServiceInformation outgoing_mutable;
 
     private Gee.List<Components.Validator> validators =
         new Gee.LinkedList<Components.Validator>();
@@ -87,12 +87,12 @@ internal class Accounts.EditorServersPane :
     private ServicePasswordRow outgoing_password;
 
 
-    public EditorServersPane(Editor editor, Geary.AccountInformation account) {
+    public EditorServersPane(Editor editor, Gale.AccountInformation account) {
         this.editor = editor;
         this.account = account;
         this.engine = editor.application.engine;
-        this.incoming_mutable = new Geary.ServiceInformation.copy(account.incoming);
-        this.outgoing_mutable = new Geary.ServiceInformation.copy(account.outgoing);
+        this.incoming_mutable = new Gale.ServiceInformation.copy(account.incoming);
+        this.outgoing_mutable = new Gale.ServiceInformation.copy(account.outgoing);
 
         this.pane_content.set_focus_vadjustment(this.pane_adjustment);
 
@@ -257,7 +257,7 @@ internal class Accounts.EditorServersPane :
     }
 
     private bool is_valid() {
-        return Geary.traverse(this.validators).all((v) => v.is_valid);
+        return Gale.traverse(this.validators).all((v) => v.is_valid);
     }
 
     private async void save(GLib.Cancellable? cancellable) {
@@ -268,7 +268,7 @@ internal class Accounts.EditorServersPane :
         // settings
         bool is_valid = true;
         bool has_changed = false;
-        if (this.account.service_provider == Geary.ServiceProvider.OTHER &&
+        if (this.account.service_provider == Gale.ServiceProvider.OTHER &&
             !this.editor.accounts.is_goa_account(this.account)) {
             is_valid = yield validate(cancellable);
             if (is_valid) {
@@ -313,8 +313,8 @@ internal class Accounts.EditorServersPane :
     private async bool validate(GLib.Cancellable? cancellable) {
         // Use a copy here so we can handle any prompting needed
         // (auth, certs) directly, rather than through the main window
-        Geary.AccountInformation local_account =
-            new Geary.AccountInformation.copy(this.account);
+        Gale.AccountInformation local_account =
+            new Gale.AccountInformation.copy(this.account);
         local_account.untrusted_host.connect(on_untrusted_host);
 
         string? message = null;
@@ -324,7 +324,7 @@ internal class Accounts.EditorServersPane :
                 local_account, this.incoming_mutable, cancellable
             );
             imap_valid = true;
-        } catch (Geary.ImapError.UNAUTHENTICATED err) {
+        } catch (Gale.ImapError.UNAUTHENTICATED err) {
             debug("Error authenticating IMAP service: %s", err.message);
             // Translators: In-app notification label
             message = _("Check your receiving login and password");
@@ -336,7 +336,7 @@ internal class Accounts.EditorServersPane :
             // Nothing to do here, someone just cancelled
             debug("IMAP validation was cancelled: %s", err.message);
         } catch (GLib.Error err) {
-            Geary.ErrorContext context = new Geary.ErrorContext(err);
+            Gale.ErrorContext context = new Gale.ErrorContext(err);
             debug("Error validating IMAP service: %s",
                   context.format_full_error());
             // Translators: In-app notification label
@@ -354,12 +354,12 @@ internal class Accounts.EditorServersPane :
                     cancellable
                 );
                 smtp_valid = true;
-            } catch (Geary.SmtpError.AUTHENTICATION_FAILED err) {
+            } catch (Gale.SmtpError.AUTHENTICATION_FAILED err) {
                 debug("Error authenticating SMTP service: %s", err.message);
                 // There was an SMTP auth error, but IMAP already
                 // succeeded, so the user probably needs to
                 // specify custom creds here
-                this.outgoing_auth.value.source = Geary.Credentials.Requirement.CUSTOM;
+                this.outgoing_auth.value.source = Gale.Credentials.Requirement.CUSTOM;
                 // Translators: In-app notification label
                 message = _("Check your sending login and password");
             } catch (GLib.TlsError.BAD_CERTIFICATE err) {
@@ -370,7 +370,7 @@ internal class Accounts.EditorServersPane :
                 // Nothing to do here, someone just cancelled
                 debug("SMTP validation was cancelled: %s", err.message);
             } catch (GLib.Error err) {
-                Geary.ErrorContext context = new Geary.ErrorContext(err);
+                Gale.ErrorContext context = new Gale.ErrorContext(err);
                 debug("Error validating SMTP service: %s",
                       context.format_full_error());
                 // Translators: In-app notification label
@@ -396,8 +396,8 @@ internal class Accounts.EditorServersPane :
         return is_valid;
     }
 
-    private async bool update_service(Geary.ServiceInformation existing,
-                                      Geary.ServiceInformation copy,
+    private async bool update_service(Gale.ServiceInformation existing,
+                                      Gale.ServiceInformation copy,
                                       GLib.Cancellable cancellable) {
         bool has_changed = !existing.equal_to(copy);
         if (has_changed) {
@@ -463,9 +463,9 @@ internal class Accounts.EditorServersPane :
         }
     }
 
-    private void on_untrusted_host(Geary.AccountInformation account,
-                                   Geary.ServiceInformation service,
-                                   Geary.Endpoint endpoint,
+    private void on_untrusted_host(Gale.AccountInformation account,
+                                   Gale.ServiceInformation service,
+                                   Gale.Endpoint endpoint,
                                    GLib.TlsConnection cx) {
         this.editor.prompt_pin_certificate.begin(
             account, service, endpoint, null,
@@ -545,12 +545,12 @@ private class Accounts.AccountProviderRow :
     private Manager accounts;
 
     public AccountProviderRow(Manager accounts,
-                              Geary.AccountInformation account) {
+                              Gale.AccountInformation account) {
         base(
             account,
             // Translators: This label describes the program that
             // created the account, e.g. an SSO service like GOA, or
-            // locally by Geary.
+            // locally by Gale.
             _("Account source"),
             new Gtk.Label("")
         );
@@ -566,7 +566,7 @@ private class Accounts.AccountProviderRow :
             source = _("GNOME Online Accounts");
             enabled = true;
         } else {
-            source = _("Geary");
+            source = _("Gale");
         }
 
         this.value.set_text(source);
@@ -604,7 +604,7 @@ private class Accounts.AccountProviderRow :
 private class Accounts.MailAccessRow :
     AccountRow<EditorServersPane,Gtk.Label> {
 
-    public MailAccessRow(Geary.AccountInformation account) {
+    public MailAccessRow(Gale.AccountInformation account) {
         base(
             account,
             // Translators: This label describes how the account's
@@ -639,7 +639,7 @@ private class Accounts.SaveDraftsRow :
     private GLib.Cancellable? cancellable;
 
 
-    public SaveDraftsRow(Geary.AccountInformation account,
+    public SaveDraftsRow(Gale.AccountInformation account,
                          Application.CommandStack commands,
                          GLib.Cancellable? cancellable) {
         Gtk.Switch value = new Gtk.Switch();
@@ -694,7 +694,7 @@ private class Accounts.SaveSentRow :
     private GLib.Cancellable? cancellable;
 
 
-    public SaveSentRow(Geary.AccountInformation account,
+    public SaveSentRow(Gale.AccountInformation account,
                        Application.CommandStack commands,
                        GLib.Cancellable? cancellable) {
         Gtk.Switch value = new Gtk.Switch();
@@ -755,19 +755,19 @@ private class Accounts.ServiceHostRow :
     private GLib.Cancellable? cancellable;
 
 
-    public ServiceHostRow(Geary.AccountInformation account,
-                          Geary.ServiceInformation service,
+    public ServiceHostRow(Gale.AccountInformation account,
+                          Gale.ServiceInformation service,
                           Application.CommandStack commands,
                           GLib.Cancellable? cancellable) {
         string label = "";
         switch (service.protocol) {
-        case Geary.Protocol.IMAP:
+        case Gale.Protocol.IMAP:
             // Translators: This label describes the host name or IP
             // address and port used by an account's IMAP service.
             label = _("IMAP server");
             break;
 
-        case Geary.Protocol.SMTP:
+        case Gale.Protocol.SMTP:
             // Translators: This label describes the host name or IP
             // address and port used by an account's SMTP service.
             label = _("SMTP server");
@@ -790,7 +790,7 @@ private class Accounts.ServiceHostRow :
 
     public override void update() {
         string value = get_entry_text();
-        if (Geary.String.is_empty(value)) {
+        if (Gale.String.is_empty(value)) {
             value = _("None");
         }
         this.value.text = value;
@@ -820,7 +820,7 @@ private class Accounts.ServiceHostRow :
 
     private string? get_entry_text() {
         string? value = this.service.host ?? "";
-        if (!Geary.String.is_empty(value)) {
+        if (!Gale.String.is_empty(value)) {
             // Only show the port if it not the appropriate default port
             uint16 port = this.service.port;
             if (port != this.service.get_default_port()) {
@@ -841,8 +841,8 @@ private class Accounts.ServiceSecurityRow :
     private GLib.Cancellable? cancellable;
 
 
-    public ServiceSecurityRow(Geary.AccountInformation account,
-                              Geary.ServiceInformation service,
+    public ServiceSecurityRow(Gale.AccountInformation account,
+                              Gale.ServiceInformation service,
                               Application.CommandStack commands,
                               GLib.Cancellable? cancellable) {
         TlsComboBox value = new TlsComboBox();
@@ -873,8 +873,8 @@ private class Accounts.ServiceSecurityRow :
                 // Work out what the new port would be by copying the
                 // service and applying the new security param up
                 // front
-                Geary.ServiceInformation copy =
-                    new Geary.ServiceInformation.copy(this.service);
+                Gale.ServiceInformation copy =
+                    new Gale.ServiceInformation.copy(this.service);
                 copy.transport_security = this.value.method;
                 cmd = new Application.CommandSequence(
                     {cmd,
@@ -910,8 +910,8 @@ private class Accounts.ServiceLoginRow :
     private ServicePasswordRow? password_row;
 
 
-    public ServiceLoginRow(Geary.AccountInformation account,
-                           Geary.ServiceInformation service,
+    public ServiceLoginRow(Gale.AccountInformation account,
+                           Gale.ServiceInformation service,
                            Application.CommandStack commands,
                            GLib.Cancellable? cancellable,
                            ServicePasswordRow? password_row = null) {
@@ -951,10 +951,10 @@ private class Accounts.ServiceLoginRow :
     protected void commit() {
         if (this.service.credentials != null) {
             Application.Command cmd =
-                new Application.PropertyCommand<Geary.Credentials?>(
+                new Application.PropertyCommand<Gale.Credentials?>(
                     this.service,
                     "credentials",
-                    new Geary.Credentials(
+                    new Gale.Credentials(
                         this.service.credentials.supported_method,
                         this.value.text
                     )
@@ -981,11 +981,11 @@ private class Accounts.ServiceLoginRow :
             string method = "%s";
             Gtk.StyleContext value_style = this.value.get_style_context();
             switch (this.service.credentials.supported_method) {
-            case Geary.Credentials.Method.PASSWORD:
+            case Gale.Credentials.Method.PASSWORD:
                 value_style.remove_class(Gtk.STYLE_CLASS_DIM_LABEL);
                 break;
 
-            case Geary.Credentials.Method.OAUTH2:
+            case Gale.Credentials.Method.OAUTH2:
                 // Add a suffix for OAuth2 auth so people know they
                 // shouldn't expect to be prompted for a password
 
@@ -999,9 +999,9 @@ private class Accounts.ServiceLoginRow :
             }
 
             label = method.printf(this.service.credentials.user ?? "");
-        } else if (this.service.protocol == Geary.Protocol.SMTP &&
+        } else if (this.service.protocol == Gale.Protocol.SMTP &&
                    this.service.credentials_requirement ==
-                   Geary.Credentials.Requirement.USE_INCOMING) {
+                   Gale.Credentials.Requirement.USE_INCOMING) {
             label = _("Use receiving server login");
         } else {
             // Translators: Label used when no auth scheme is used
@@ -1033,8 +1033,8 @@ private class Accounts.ServicePasswordRow :
     private GLib.Cancellable? cancellable;
 
 
-    public ServicePasswordRow(Geary.AccountInformation account,
-                              Geary.ServiceInformation service,
+    public ServicePasswordRow(Gale.AccountInformation account,
+                              Gale.ServiceInformation service,
                               Application.CommandStack commands,
                               GLib.Cancellable? cancellable) {
         base(
@@ -1068,7 +1068,7 @@ private class Accounts.ServicePasswordRow :
     protected void commit() {
         if (this.service.credentials != null) {
             this.commands.execute.begin(
-                new Application.PropertyCommand<Geary.Credentials?>(
+                new Application.PropertyCommand<Gale.Credentials?>(
                     this.service,
                     "credentials",
                     this.service.credentials.copy_with_token(this.value.text)
@@ -1093,12 +1093,12 @@ private class Accounts.ServiceOutgoingAuthRow :
 
     private Application.CommandStack commands;
     private GLib.Cancellable? cancellable;
-    private Geary.ServiceInformation imap_service;
+    private Gale.ServiceInformation imap_service;
 
 
-    public ServiceOutgoingAuthRow(Geary.AccountInformation account,
-                                  Geary.ServiceInformation smtp_service,
-                                  Geary.ServiceInformation imap_service,
+    public ServiceOutgoingAuthRow(Gale.AccountInformation account,
+                                  Gale.ServiceInformation smtp_service,
+                                  Gale.ServiceInformation imap_service,
                                   Application.CommandStack commands,
                                   GLib.Cancellable? cancellable) {
         OutgoingAuthComboBox value = new OutgoingAuthComboBox();
@@ -1120,15 +1120,15 @@ private class Accounts.ServiceOutgoingAuthRow :
         if (this.service.credentials_requirement != this.value.source) {
             // Need to update the credentials given the new
             // requirements, too
-            Geary.Credentials? new_creds = null;
+            Gale.Credentials? new_creds = null;
             if (this.value.source == CUSTOM) {
-                new_creds = new Geary.Credentials(
-                    Geary.Credentials.Method.PASSWORD, ""
+                new_creds = new Gale.Credentials(
+                    Gale.Credentials.Method.PASSWORD, ""
                 );
             }
 
             Application.Command[] commands = {
-                new Application.PropertyCommand<Geary.Credentials?>(
+                new Application.PropertyCommand<Gale.Credentials?>(
                     this.service, "credentials", new_creds
                 ),
                 new Application.PropertyCommand<uint>(
@@ -1144,8 +1144,8 @@ private class Accounts.ServiceOutgoingAuthRow :
                 // Work out what the new port would be by copying the
                 // service and applying the new security param up
                 // front
-                Geary.ServiceInformation copy =
-                    new Geary.ServiceInformation.copy(this.service);
+                Gale.ServiceInformation copy =
+                    new Gale.ServiceInformation.copy(this.service);
                 copy.credentials_requirement = this.value.source;
                 commands += new Application.PropertyCommand<uint>(
                     this.service, "port", copy.get_default_port()

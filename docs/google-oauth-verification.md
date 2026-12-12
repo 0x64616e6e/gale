@@ -29,11 +29,12 @@ built-in client still work with a user's own client file, see
 
 ## 2. Branding
 
-- [ ] **App name**: use the fork's own name. Google's brand review
-      rejects names that suggest another organisation's product, and
-      "Geary" is a GNOME project.
-- [ ] **Logo**: 120×120 px. Uploading a logo also triggers brand
-      review.
+- [ ] **App name**: "Gale", or "Gale Mail" to tell it apart from
+      Cengage's GALE marks (reference publishing). Google's brand
+      review rejects names that suggest another organisation's
+      product, so don't mention Geary or GNOME in the name.
+- [ ] **Logo**: 120×120 px, Gale's own. Geary's icon belongs to the
+      Geary project. Uploading a logo also triggers brand review.
 - [ ] **Homepage** on a domain you own, describing the app.
 - [ ] **Privacy policy** on the same domain (see below).
 - [ ] **Authorised domains**: that domain, verified in Google Search

@@ -8,7 +8,7 @@
 /**
  * A simple database access layer.
  *
- * Geary.Db is a simple wrapper around SQLite to make it more
+ * Gale.Db is a simple wrapper around SQLite to make it more
  * GObject-ish and easier to code in Vala.  It also uses threads and
  * some concurrency features of SQLite to allow for asynchronous
  * access to the database.
@@ -27,7 +27,7 @@ extern const int SQLITE_OPEN_URI;
 
 extern int sqlite3_enable_shared_cache(int enabled);
 
-namespace Geary.Db {
+namespace Gale.Db {
 
 public const int64 INVALID_ROWID = -1;
 

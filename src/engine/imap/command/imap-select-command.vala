@@ -10,7 +10,7 @@
  *
  * @see ExamineCommand
  */
-public class Geary.Imap.SelectCommand : Command {
+public class Gale.Imap.SelectCommand : Command {
 
     public const string NAME = "select";
 

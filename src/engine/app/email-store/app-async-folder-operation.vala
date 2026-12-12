@@ -4,10 +4,10 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-private abstract class Geary.App.AsyncFolderOperation : BaseObject {
+private abstract class Gale.App.AsyncFolderOperation : BaseObject {
     public abstract Type folder_type { get; }
 
-    public abstract async Gee.Collection<Geary.EmailIdentifier> execute_async(
-        Geary.Folder folder, Gee.Collection<Geary.EmailIdentifier> ids,
+    public abstract async Gee.Collection<Gale.EmailIdentifier> execute_async(
+        Gale.Folder folder, Gee.Collection<Gale.EmailIdentifier> ids,
         Cancellable? cancellable) throws Error;
 }

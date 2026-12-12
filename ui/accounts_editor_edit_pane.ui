@@ -115,7 +115,7 @@
                         <property name="halign">start</property>
                         <property name="label" translatable="yes">Email addresses</property>
                         <style>
-                          <class name="geary-settings-heading"/>
+                          <class name="gale-settings-heading"/>
                         </style>
                       </object>
                       <packing>
@@ -152,7 +152,7 @@
                         <property name="halign">start</property>
                         <property name="label" translatable="yes">Signature</property>
                         <style>
-                          <class name="geary-settings-heading"/>
+                          <class name="gale-settings-heading"/>
                         </style>
                       </object>
                       <packing>
@@ -172,8 +172,8 @@
                           <placeholder/>
                         </child>
                         <style>
-                          <class name="geary-settings"/>
-                          <class name="geary-signature"/>
+                          <class name="gale-settings"/>
+                          <class name="gale-signature"/>
                         </style>
                       </object>
                       <packing>
@@ -187,7 +187,7 @@
                         <property name="halign">start</property>
                         <property name="label" translatable="yes">Settings</property>
                         <style>
-                          <class name="geary-settings-heading"/>
+                          <class name="gale-settings-heading"/>
                         </style>
                       </object>
                       <packing>
@@ -225,7 +225,7 @@
                           <object class="GtkButton" id="remove_button">
                             <property name="visible">True</property>
                             <property name="receives_default">False</property>
-                            <property name="tooltip_text" translatable="yes">Remove this account from Geary</property>
+                            <property name="tooltip_text" translatable="yes">Remove this account from Gale</property>
                             <signal name="clicked" handler="on_remove_account_clicked" swapped="no"/>
                             <style>
                               <class name="destructive-action"/>
@@ -256,7 +256,7 @@
                           </packing>
                         </child>
                         <style>
-                          <class name="geary-settings"/>
+                          <class name="gale-settings"/>
                         </style>
                       </object>
                       <packing>
@@ -265,7 +265,7 @@
                       </packing>
                     </child>
                     <style>
-                      <class name="geary-accounts-editor-pane-content"/>
+                      <class name="gale-accounts-editor-pane-content"/>
                     </style>
                   </object>
 
@@ -281,7 +281,7 @@
       </packing>
     </child>
     <style>
-      <class name="geary-accounts-editor-pane"/>
+      <class name="gale-accounts-editor-pane"/>
     </style>
   </template>
 </interface>

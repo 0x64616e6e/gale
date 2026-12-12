@@ -50,7 +50,7 @@
                               <property name="vexpand">True</property>
                               <property name="hscrollbar_policy">never</property>
                               <style>
-                                <class name="geary-folder"/>
+                                <class name="gale-folder"/>
                               </style>
                           </object>
                           <packing>
@@ -124,7 +124,7 @@
                     <property name="visible">True</property>
                     <property name="orientation">vertical</property>
                     <style>
-                      <class name="geary-sidebar-pane-separator"/>
+                      <class name="gale-sidebar-pane-separator"/>
                     </style>
                   </object>
                   <packing>
@@ -181,7 +181,7 @@
               </packing>
             </child>
             <style>
-              <class name="geary-main-layout"/>
+              <class name="gale-main-layout"/>
             </style>
           </object>
           <packing>
@@ -191,7 +191,7 @@
       </object>
     </child>
     <style>
-      <class name="geary-main-window"/>
+      <class name="gale-main-window"/>
     </style>
   </template>
 </interface>

@@ -21,7 +21,7 @@
 
 /*
  * Borrowed from the Tracker project (see: tracker-fts-tokenizer.c)
- * and adapted for Geary by Michael Gratton <mike@vee.net>.
+ * and adapted for Gale by Michael Gratton <mike@vee.net>.
  */
 
 #include <sqlite3.h>
@@ -52,7 +52,7 @@ offsets_tokenizer_func (void       *data,
 }
 
 static void
-geary_matches (const Fts5ExtensionApi  *api,
+gale_matches (const Fts5ExtensionApi  *api,
                Fts5Context             *fts_ctx,
                sqlite3_context         *ctx,
                int                      n_args,
@@ -160,9 +160,9 @@ gboolean sqlite3_register_fts5_matches(sqlite3 *db) {
     }
 
     rc = api->xCreateFunction(api,
-                              "geary_matches",
+                              "gale_matches",
                               NULL,
-                              &geary_matches,
+                              &gale_matches,
                               NULL);
 
     return (rc == SQLITE_OK) ? TRUE : FALSE;
