@@ -15,8 +15,17 @@
 internal class Calendar.Store : Geary.BaseObject {
 
 
-    /** How long to wait for a calendar's backend to connect. */
-    private const uint32 CONNECT_TIMEOUT_SEC = 30;
+    /**
+     * How long to wait for a calendar's backend to go online.
+     *
+     * Backends of online accounts can take a long time to report
+     * being online, or never do when the network or the account has
+     * problems. Once the wait is over the client works from the
+     * backend's local copy, and changes are uploaded when it is back
+     * online, so there is no point in waiting long. A value of 0
+     * would wait forever.
+     */
+    private const uint32 CONNECT_TIMEOUT_SEC = 2;
 
     private static Store? instance = null;
     // Created on first use: static field initialisers only run once
@@ -139,18 +148,43 @@ internal class Calendar.Store : Geary.BaseObject {
      */
     public async Gee.List<Source> list_calendars(GLib.Cancellable? cancellable)
         throws GLib.Error {
+        // Open all calendars at once, since each may take up to
+        // CONNECT_TIMEOUT_SEC, and keep the registry's order.
+        GLib.List<E.Source> sources =
+            this.registry.list_enabled(E.SOURCE_EXTENSION_CALENDAR);
+        int count = (int) sources.length();
+        var opened = new Source?[count];
+        int pending = count;
+        GLib.SourceFunc resume = list_calendars.callback;
+
+        int index = 0;
+        foreach (var source in sources) {
+            int i = index++;
+            this.open.begin(source, cancellable, (obj, res) => {
+                    try {
+                        opened[i] = this.open.end(res);
+                    } catch (GLib.Error err) {
+                        debug(
+                            "Could not open calendar %s: %s",
+                            source.get_display_name(), err.message
+                        );
+                    }
+                    if (--pending == 0) {
+                        resume();
+                    }
+                });
+        }
+        if (count > 0) {
+            yield;
+        }
+        if (cancellable != null && cancellable.is_cancelled()) {
+            throw new GLib.IOError.CANCELLED("Listing calendars cancelled");
+        }
+
         var calendars = new Gee.ArrayList<Source>();
-        foreach (var source in
-                 this.registry.list_enabled(E.SOURCE_EXTENSION_CALENDAR)) {
-            try {
-                calendars.add(yield open(source, cancellable));
-            } catch (GLib.IOError.CANCELLED err) {
-                throw err;
-            } catch (GLib.Error err) {
-                debug(
-                    "Could not open calendar %s: %s",
-                    source.get_display_name(), err.message
-                );
+        foreach (var calendar in opened) {
+            if (calendar != null) {
+                calendars.add(calendar);
             }
         }
         return calendars;
