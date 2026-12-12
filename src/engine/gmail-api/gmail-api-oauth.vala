@@ -14,9 +14,12 @@
  * OAuth client, using the installed-app flow: PKCE, a loopback
  * redirect to 127.0.0.1 on a random port, and the system browser.
  *
- * The client ID and secret are not compiled in: they are read at
- * runtime from `$XDG_CONFIG_HOME/geary/google-oauth-client.json`,
- * the JSON file the Google Cloud console offers for download.
+ * The client is read at runtime from
+ * `$XDG_CONFIG_HOME/geary/google-oauth-client.json`, the JSON file
+ * the Google Cloud console offers for download, if that exists.
+ * Otherwise the client given at build time by the
+ * `google_oauth_client_id` and `google_oauth_client_secret` meson
+ * options is used, if any. Neither is committed to the source tree.
  * Refresh tokens are kept in the session keyring via libsecret.
  *
  * None of the tokens, nor the client secret, are ever logged.
@@ -121,9 +124,28 @@ internal class Geary.GmailApi.OAuthClient : GLib.Object {
     }
 
     /**
-     * Loads the client configuration from the default location.
+     * Determines if an OAuth client is available.
      *
-     * Returns null if the file does not exist.
+     * This is the case if the client configuration file exists, or
+     * a client was given at build time.
+     */
+    public static bool is_configured() {
+        return (
+            default_file().query_exists() ||
+            from_build_config(
+                Config.GOOGLE_OAUTH_CLIENT_ID,
+                Config.GOOGLE_OAUTH_CLIENT_SECRET
+            ) != null
+        );
+    }
+
+    /**
+     * Loads the client configuration.
+     *
+     * The client in the configuration file at {@link default_file}
+     * is used if the file exists, so that users can use their own
+     * Cloud project. Otherwise the client given at build time is
+     * used. Returns null if there is neither.
      */
     public static OAuthClient? load_default() throws GLib.Error {
         GLib.File file = default_file();
@@ -131,9 +153,32 @@ internal class Geary.GmailApi.OAuthClient : GLib.Object {
         try {
             file.load_contents(null, out contents, null);
         } catch (GLib.IOError.NOT_FOUND err) {
-            return null;
+            return from_build_config(
+                Config.GOOGLE_OAUTH_CLIENT_ID,
+                Config.GOOGLE_OAUTH_CLIENT_SECRET
+            );
         }
         return from_json((string) contents);
+    }
+
+    /**
+     * Returns the client given by the build-time meson options.
+     *
+     * Returns null if no client ID was given.
+     */
+    internal static OAuthClient? from_build_config(string client_id,
+                                                   string client_secret) {
+        string id = client_id.strip();
+        if (id == "") {
+            return null;
+        }
+        string secret = client_secret.strip();
+        return new OAuthClient(
+            id,
+            (secret != "") ? secret : null,
+            DEFAULT_AUTH_URI,
+            DEFAULT_TOKEN_URI
+        );
     }
 
     /**

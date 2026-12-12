@@ -60,7 +60,7 @@ internal class Geary.GmailApi.Account : Geary.Account {
         }
         if (oauth != null) {
             // GOA's own OAuth client cannot access the Gmail API, so
-            // use Geary's when one is configured
+            // use Geary's built-in one, or the user's own
             client.token_source = new OAuthTokenSource(
                 oauth,
                 new SecretTokenStore(oauth.client_id),

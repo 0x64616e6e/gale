@@ -247,6 +247,7 @@ class Geary.GmailApi.OAuthTest : TestCase {
         add_test("id_token_email", id_token_email_test);
         add_test("client_from_json", client_from_json);
         add_test("client_from_json_invalid", client_from_json_invalid);
+        add_test("client_from_build_config", client_from_build_config);
         add_test("sign_in", sign_in);
         add_test("sign_in_request", sign_in_request);
         add_test("cached_token", cached_token);
@@ -361,6 +362,26 @@ class Geary.GmailApi.OAuthTest : TestCase {
         assert_equal(
             OAuthClient.default_file().get_basename(), "google-oauth-client.json"
         );
+    }
+
+    public void client_from_build_config() throws GLib.Error {
+        assert_null(OAuthClient.from_build_config("", ""));
+        assert_null(OAuthClient.from_build_config("  ", "s3cret"));
+
+        OAuthClient? client = OAuthClient.from_build_config(
+            " 123.apps.googleusercontent.com ", "s3cret"
+        );
+        assert_non_null(client);
+        assert_equal(client.client_id, "123.apps.googleusercontent.com");
+        assert_equal(client.client_secret, "s3cret");
+        assert_equal(client.auth_uri, OAuthClient.DEFAULT_AUTH_URI);
+        assert_equal(client.token_uri, OAuthClient.DEFAULT_TOKEN_URI);
+
+        client = OAuthClient.from_build_config(
+            "123.apps.googleusercontent.com", ""
+        );
+        assert_non_null(client);
+        assert_null(client.client_secret);
     }
 
     public void client_from_json_invalid() throws GLib.Error {

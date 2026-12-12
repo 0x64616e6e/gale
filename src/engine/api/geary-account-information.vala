@@ -161,8 +161,8 @@ public class Geary.AccountInformation : BaseObject {
      *
      * This is the case for Gmail accounts if {@link use_gmail_api} is
      * set, `GEARY_GMAIL_API=1` is in the environment, or a Google
-     * OAuth client for the API has been configured (see {@link
-     * GmailApi.OAuthClient.default_file}).
+     * OAuth client for the API is available, either built in or from
+     * the file at {@link GmailApi.OAuthClient.default_file}.
      */
     public bool should_use_gmail_api {
         get {
@@ -170,7 +170,7 @@ public class Geary.AccountInformation : BaseObject {
                 this.service_provider == ServiceProvider.GMAIL &&
                 (this.use_gmail_api ||
                  GLib.Environment.get_variable("GEARY_GMAIL_API") == "1" ||
-                 GmailApi.OAuthClient.default_file().query_exists())
+                 GmailApi.OAuthClient.is_configured())
             );
         }
     }

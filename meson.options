@@ -71,6 +71,18 @@ option(
   description: 'Show meeting invitations with calendars from evolution-data-server.'
 )
 option(
+  'google_oauth_client_id',
+  type: 'string',
+  value: '',
+  description: 'Client ID of the Google "Desktop app" OAuth client the Gmail API backend signs in with. Empty to only use a client from $XDG_CONFIG_HOME/geary/google-oauth-client.json.'
+)
+option(
+  'google_oauth_client_secret',
+  type: 'string',
+  value: '',
+  description: 'Client secret of the Google OAuth client given by google_oauth_client_id.'
+)
+option(
   'tnef',
   type: 'feature',
   value: 'enabled',

@@ -18,15 +18,29 @@ project, and only GNOME could enable the API there. So the backend
 signs in with its own OAuth client (`GmailApi.OAuthTokenSource`,
 `src/engine/gmail-api/gmail-api-oauth.vala`):
 
-* **Client config** is read at runtime from
-  `$XDG_CONFIG_HOME/geary/google-oauth-client.json`. This is the JSON
-  the Google Cloud console downloads for a "Desktop app" OAuth client
-  (`{"installed": {client_id, client_secret, auth_uri, token_uri, …}}`).
-  No client ID or secret is compiled in or committed. With the dev
-  launcher the file goes in
-  `~/.local/opt/geary-gmail/profile/config/geary/`. The Cloud project
-  needs the Gmail API enabled. An Internal consent screen is enough for
-  a Workspace domain.
+* **Client config** comes from one of two places:
+  * The **built-in client**, given at build time with
+    `meson setup -Dgoogle_oauth_client_id=… -Dgoogle_oauth_client_secret=…`.
+    Release builds use the project's verified client this way (see
+    `docs/google-oauth-verification.md`). The values are not committed
+    to the source tree. Google treats a "Desktop app" client secret as
+    non-confidential, since any installed app can be inspected, so
+    putting them in a public Flatpak manifest or CI config is
+    acceptable.
+  * A **user client** in `$XDG_CONFIG_HOME/geary/google-oauth-client.json`.
+    This is the JSON the Google Cloud console downloads for a "Desktop
+    app" OAuth client
+    (`{"installed": {client_id, client_secret, auth_uri, token_uri, …}}`).
+    When the file exists it takes priority over the built-in client, so
+    developers and users of builds without one can use their own Cloud
+    project. With the dev launcher the file goes in
+    `~/.local/opt/geary-gmail/profile/config/geary/`. The Cloud project
+    needs the Gmail API enabled. An Internal consent screen is enough
+    for a Workspace domain. An External one in Testing mode only admits
+    its listed test users, and expires their sign-ins after 7 days.
+
+  Refresh tokens are stored per client ID, so switching between the
+  two clients means signing in again.
 * **Sign-in** uses the installed-app flow:
   * PKCE (S256).
   * A random `state`.
@@ -112,10 +126,12 @@ no client changes beyond account selection.
   (`AccountInformation.use_gmail_api`), or
 * the environment variable `GEARY_GMAIL_API=1` is set (the dev
   launcher `geary-gmail-dev` does this), or
-* the Google OAuth client file above exists.
+* a Google OAuth client is available, either built in or from the
+  file above (`GmailApi.OAuthClient.is_configured()`).
 
-Everything else — including Gmail accounts without the flag — still
-uses `ImapEngine.GmailAccount`, so IMAP users are unaffected. The API
+So in a build with a built-in client every Gmail account uses the API.
+Only builds with neither client fall back to `ImapEngine.GmailAccount`
+(IMAP and SMTP with GOA's token) for Gmail accounts without the flag. The API
 backend keeps its database in a `gmail-api/` sub-directory of the
 account's data directory, so its synthetic UIDs never mix with IMAP
 UIDs and switching backends back and forth is safe.
