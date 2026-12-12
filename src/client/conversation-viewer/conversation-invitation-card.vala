@@ -179,10 +179,12 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
         this.actions.add(this.spinner);
         this.actions.add(this.calendar_chooser);
         this.actions.margin_top = 6;
+        // Show the buttons before hiding their box from show_all(),
+        // which does nothing to a widget with no_show_all set.
+        this.responses.show_all();
         foreach (var child in this.actions.get_children()) {
             child.no_show_all = true;
         }
-        this.responses.show_all();
 
         var grid = new Gtk.Grid();
         grid.column_spacing = 12;
