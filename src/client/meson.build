@@ -176,12 +176,23 @@ client_dependencies = [
   webkit2gtk,
 ]
 
+client_calendar_vala_args = []
+if calendar_enabled
+  client_vala_sources += files(
+    'calendar/calendar-invitation.vala',
+    'calendar/calendar-store.vala',
+    'conversation-viewer/conversation-invitation-card.vala',
+  )
+  client_dependencies += [ libecal, libedataserver, libical_glib ]
+  client_calendar_vala_args += [ '--define=WITH_CALENDAR' ]
+endif
+
 client_build_dir = meson.current_build_dir()
 
 # Generate internal VAPI for unit testing. See Meson issue
 # https://github.com/mesonbuild/meson/issues/1781 for official
 # internal VAPI support.
-client_vala_args = geary_vala_args
+client_vala_args = geary_vala_args + client_calendar_vala_args
 client_vala_args += [
   '--internal-header=@0@/@1@-internal.h'.format(
     client_build_dir, client_package_name

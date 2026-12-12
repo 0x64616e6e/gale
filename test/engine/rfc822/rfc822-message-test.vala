@@ -62,6 +62,7 @@ This is the second line.
         add_test("get_searchable_recipients", get_searchable_recipients);
         add_test("from_composed_email", from_composed_email);
         add_test("from_composed_email_inline_attachments", from_composed_email_inline_attachments);
+        add_test("from_composed_email_calendar", from_composed_email_calendar);
         add_test("get_rfc822_buffer", get_rfc822_buffer);
         add_test("get_rfc822_buffer_dot_stuff", get_rfc822_buffer_dot_stuff);
         add_test("get_rfc822_buffer_no_bcc", get_rfc822_buffer_no_bcc);
@@ -439,6 +440,43 @@ This is the second line.
 
         Memory.Buffer out_buffer =  message.get_native_buffer();
         assert_true(out_buffer.size > (buffer.size+buffer2.size), "Expected sizeable message");
+    }
+
+    public void from_composed_email_calendar() throws GLib.Error {
+        RFC822.MailboxAddress to = new RFC822.MailboxAddress(
+            "Organizer", "organizer@example.com"
+        );
+        RFC822.MailboxAddress from = new RFC822.MailboxAddress(
+            "Attendee", "attendee@example.com"
+        );
+        Geary.ComposedEmail composed = new Geary.ComposedEmail(
+            new GLib.DateTime.now_local(),
+            new Geary.RFC822.MailboxAddresses.single(from)
+        ).set_to(new Geary.RFC822.MailboxAddresses.single(to));
+        composed.body_text = "Accepted";
+        composed.body_calendar =
+            "BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nEND:VCALENDAR\r\n";
+        composed.calendar_method = "REPLY";
+
+        this.message_from_composed_email.begin(
+            composed,
+            this.async_completion
+        );
+        Geary.RFC822.Message message = message_from_composed_email.end(
+            async_result()
+        );
+
+        string data = message.get_rfc822_buffer().to_string();
+        assert_true(
+            data.contains("multipart/alternative"),
+            "Expected an alternative part"
+        );
+        assert_true(
+            data.contains("text/calendar; method=REPLY"),
+            "Expected a text/calendar part with the method"
+        );
+        assert_true(data.contains("METHOD:REPLY"), "Expected the object");
+        assert_true(message.has_plain_body(), "Expected the plain body");
     }
 
     private async Message message_from_composed_email(ComposedEmail composed)

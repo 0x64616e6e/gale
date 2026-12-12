@@ -73,6 +73,7 @@ src/client/conversation-list/conversation-list-row.vala
 src/client/conversation-list/conversation-list-view.vala
 src/client/conversation-list/conversation-list-participant.vala
 src/client/conversation-viewer/conversation-email.vala
+src/client/conversation-viewer/conversation-invitation-card.vala
 src/client/conversation-viewer/conversation-list-box.vala
 src/client/conversation-viewer/conversation-message.vala
 src/client/conversation-viewer/conversation-viewer.vala

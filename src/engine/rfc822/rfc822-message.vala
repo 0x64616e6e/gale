@@ -460,6 +460,30 @@ public class Geary.RFC822.Message : BaseObject, EmailHeaderSet {
             body_parts.add(body_html);
         }
 
+        // Body: iCalendar object (optional), e.g. a meeting reply.
+        // RFC 6047 requires it as an alternative to the text bodies,
+        // with the iTIP method as a content type parameter.
+        if (email.body_calendar != null) {
+            string calendar_type = "text/calendar";
+            if (!Geary.String.is_empty(email.calendar_method)) {
+                calendar_type += "; method=" + email.calendar_method;
+            }
+            try {
+                body_parts.add(
+                    yield body_data_to_part(
+                        email.body_calendar.data,
+                        null,
+                        calendar_type,
+                        false,
+                        constraint,
+                        cancellable
+                    )
+                );
+            } catch (GLib.Error err) {
+                warning("Error creating calendar body part: %s", err.message);
+            }
+        }
+
         // Build the message's main part.
         Gee.List<GMime.Object> main_parts = new Gee.LinkedList<GMime.Object>();
         GMime.Object? body_part = coalesce_parts(body_parts, "alternative");

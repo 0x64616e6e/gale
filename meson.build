@@ -107,6 +107,16 @@ libunwind_generic_dep = dependency(
 )
 libxml = dependency('libxml-2.0', version: '>= 2.7.8')
 libytnef = dependency('libytnef', version: '>= 1.9.3', required: get_option('tnef'))
+libecal = dependency('libecal-2.0', version: '>= 3.38', required: get_option('calendar'))
+libedataserver = dependency('libedataserver-1.2', version: '>= 3.38', required: get_option('calendar'))
+libical_glib = dependency('libical-glib', version: '>= 3.0', required: get_option('calendar'))
+calendar_enabled = (
+  libecal.found() and libedataserver.found() and libical_glib.found()
+)
+if calendar_enabled
+  # libical-glib refuses to be included without this
+  add_project_arguments('-DLIBICAL_GLIB_UNSTABLE_API=1', language: 'c')
+endif
 posix = valac.find_library('posix')
 webkit2gtk_web_extension = dependency('webkit2gtk-web-extension-4.1', version: '>=' + target_webkit)
 

@@ -158,10 +158,16 @@ test_client_dependencies = [
 ]
 test_client_dependencies += client_dependencies
 
+if calendar_enabled
+  test_client_sources += files(
+    'client/calendar/calendar-invitation-test.vala',
+  )
+endif
+
 test_client_bin = executable('test-client',
   test_client_sources + libmock_sources,
   dependencies: test_client_dependencies,
-  vala_args: geary_vala_args,
+  vala_args: geary_vala_args + client_calendar_vala_args,
   c_args: geary_c_args,
   build_rpath: client_build_dir,
 )

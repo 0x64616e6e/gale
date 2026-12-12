@@ -65,6 +65,12 @@ option(
   description: 'Use libunwind for back traces in problem reports.'
 )
 option(
+  'calendar',
+  type: 'feature',
+  value: 'auto',
+  description: 'Show meeting invitations with calendars from evolution-data-server.'
+)
+option(
   'tnef',
   type: 'feature',
   value: 'enabled',

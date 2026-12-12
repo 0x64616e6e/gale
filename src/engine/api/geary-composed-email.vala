@@ -67,6 +67,25 @@ public class Geary.ComposedEmail : EmailHeaderSet, BaseObject {
 
     public string? body_text { get; set; default = null; }
     public string? body_html { get; set; default = null; }
+
+    /**
+     * An iCalendar object to send with the email, if any.
+     *
+     * When set, the object is sent as a `text/calendar` alternative
+     * to the text and HTML bodies, as iMIP (RFC 6047) requires for
+     * meeting invitations and replies to them.
+     *
+     * @see calendar_method
+     */
+    public string? body_calendar { get; set; default = null; }
+
+    /**
+     * The iTIP method of {@link body_calendar}, for example `REPLY`.
+     *
+     * It is sent as the `method` parameter of the part's content
+     * type and should match the object's own `METHOD` property.
+     */
+    public string? calendar_method { get; set; default = null; }
     public string? mailer { get; set; default = null; }
 
     public Geary.Email? reply_to_email { get; set; default = null; }
