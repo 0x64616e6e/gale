@@ -250,31 +250,14 @@ internal class Calendar.Store : Geary.BaseObject {
                                         Invitation invitation,
                                         GLib.Cancellable? cancellable)
         throws GLib.Error {
-        ICal.Component? found = null;
-        try {
-            yield calendar.client.get_object(
-                invitation.uid,
-                invitation.recurrence_id,
-                cancellable,
-                out found
-            );
-        } catch (GLib.Error err) {
-            if (is_not_found(err)) {
-                return null;
-            }
-            throw err;
-        }
-        if (found == null) {
+        ICal.Component? stored = yield find_stored(
+            calendar, invitation, cancellable
+        );
+        if (stored == null) {
             return null;
         }
-
-        // The backend may return a bare VEVENT or a VCALENDAR with
-        // the series and its exceptions.
-        ICal.Component wrapper = found;
-        if (found.isa() != ICal.ComponentKind.VCALENDAR_COMPONENT) {
-            wrapper = new ICal.Component.vcalendar();
-            wrapper.add_component(found.clone());
-        }
+        var wrapper = new ICal.Component.vcalendar();
+        wrapper.add_component(stored);
         return new Invitation.from_string(wrapper.as_ical_string());
     }
 
@@ -357,8 +340,24 @@ internal class Calendar.Store : Geary.BaseObject {
                                     Invitation.Response response,
                                     GLib.Cancellable? cancellable)
         throws GLib.Error {
+        // Use the calendar's own recurrence ID for the occurrence, if
+        // it differs: the backend looks occurrences up by how the ID
+        // is written, and would otherwise not find the stored one.
+        ICal.Property? stored_recurrence_id = null;
+        if (invitation.recurrence_id != null) {
+            ICal.Component? stored = yield find_stored(
+                calendar, invitation, cancellable
+            );
+            if (stored != null &&
+                stored.get_first_property(RECURRENCEID_PROPERTY) != null &&
+                stored.get_recurrenceid().as_ical_string() !=
+                invitation.recurrence_id) {
+                stored_recurrence_id =
+                    stored.get_first_property(RECURRENCEID_PROPERTY);
+            }
+        }
         yield calendar.client.receive_objects(
-            invitation.with_response(attendee, response),
+            invitation.with_response(attendee, response, stored_recurrence_id),
             ECal.OperationFlags.NONE,
             cancellable
         );
@@ -386,15 +385,80 @@ internal class Calendar.Store : Geary.BaseObject {
                                    Invitation invitation,
                                    GLib.Cancellable? cancellable)
         throws GLib.Error {
+        ICal.Component? stored = yield find_stored(
+            calendar, invitation, cancellable
+        );
+        if (stored == null) {
+            throw ECal.Client.error_create(OBJECT_NOT_FOUND, null);
+        }
+        // Remove the occurrence by the calendar's own ID for it
+        string? recurrence_id = invitation.recurrence_id;
+        if (stored.get_first_property(RECURRENCEID_PROPERTY) != null) {
+            recurrence_id = stored.get_recurrenceid().as_ical_string();
+        }
         yield calendar.client.remove_object(
             invitation.uid,
-            invitation.recurrence_id,
-            invitation.recurrence_id != null
+            recurrence_id,
+            recurrence_id != null
                 ? ECal.ObjModType.THIS
                 : ECal.ObjModType.ALL,
             ECal.OperationFlags.DISABLE_ITIP_MESSAGE,
             cancellable
         );
+    }
+
+    /**
+     * Finds the calendar's copy of the event an invitation is about.
+     *
+     * For an invitation to the whole event, this is the series. For
+     * one to an occurrence, this is the calendar's copy of that
+     * occurrence, matched by instant since the calendar may write
+     * its recurrence ID differently, e.g. Google in UTC and Outlook
+     * in the organizer's time zone. If the calendar only has the
+     * series, the series is returned, since the occurrence is part
+     * of it.
+     */
+    private async ICal.Component? find_stored(Source calendar,
+                                              Invitation invitation,
+                                              GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        GLib.SList<ECal.Component> found;
+        try {
+            yield calendar.client.get_objects_for_uid(
+                invitation.uid, cancellable, out found
+            );
+        } catch (GLib.Error err) {
+            if (is_not_found(err)) {
+                return null;
+            }
+            throw err;
+        }
+
+        ICal.Component? series = null;
+        foreach (unowned ECal.Component component in found) {
+            unowned ICal.Component event = component.get_icalcomponent();
+            if (event.get_first_property(RECURRENCEID_PROPERTY) == null) {
+                series = event;
+                if (invitation.recurrence_id == null) {
+                    break;
+                }
+                continue;
+            }
+            if (invitation.recurrence_id == null) {
+                continue;
+            }
+            if (event.get_recurrenceid().as_ical_string() ==
+                invitation.recurrence_id) {
+                return event.clone();
+            }
+            int64? instant = Invitation.instant_of_recurrence_id(event, null);
+            if (instant != null &&
+                invitation.recurrence_instant != null &&
+                instant == invitation.recurrence_instant) {
+                return event.clone();
+            }
+        }
+        return (series != null) ? series.clone() : null;
     }
 
     private async Source open(E.Source source, GLib.Cancellable? cancellable)

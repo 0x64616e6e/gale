@@ -80,6 +80,39 @@ END:VCALENDAR
 """;
 
 
+    // An Outlook update to one occurrence of a series, with the
+    // occurrence in the organizer's time zone
+    private const string OCCURRENCE_ICS = """BEGIN:VCALENDAR
+METHOD:REQUEST
+VERSION:2.0
+BEGIN:VTIMEZONE
+TZID:W. Europe Standard Time
+BEGIN:STANDARD
+DTSTART:16010101T030000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:16010101T020000
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:040000008200E00074C5B7101A82E00800000000
+RECURRENCE-ID;TZID=W. Europe Standard Time:20261209T100000
+DTSTART;TZID=W. Europe Standard Time:20261209T133000
+DTEND;TZID=W. Europe Standard Time:20261209T140000
+SEQUENCE:1
+SUMMARY:Occurrence
+ORGANIZER:mailto:alice@example.com
+ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:bob@example.com
+END:VEVENT
+END:VCALENDAR
+""";
+
     public InvitationTest() {
         base("Calendar.InvitationTest");
         add_test("parse_request", parse_request);
@@ -90,6 +123,9 @@ END:VCALENDAR
         add_test("with_response", with_response);
         add_test("build_reply", build_reply);
         add_test("find_attachment", find_attachment);
+        add_test("recurrence_instant", recurrence_instant);
+        add_test("with_response_stored_recurrence_id",
+                 with_response_stored_recurrence_id);
     }
 
     public void parse_request() throws GLib.Error {
@@ -243,6 +279,47 @@ END:VCALENDAR
         assert_true(reply_data.contains("DTSTAMP:"), "DTSTAMP");
         assert_true(reply_data.contains("BEGIN:VTIMEZONE"), "time zone");
         assert_false(reply.is_recurring, "reply is not recurring");
+    }
+
+    public void recurrence_instant() throws GLib.Error {
+        var invitation = new Invitation.from_string(OCCURRENCE_ICS);
+        assert_equal(invitation.recurrence_id, "20261209T100000");
+
+        // 10:00 in Central Europe in December is 09:00 UTC, which is
+        // how Google stores the same occurrence.
+        int64 expected = new GLib.DateTime.utc(2026, 12, 9, 9, 0, 0).to_unix();
+        assert_equal<int64?>(invitation.recurrence_instant, expected);
+
+        var google = new ICal.Component.from_string(
+            "BEGIN:VEVENT\r\nUID:x\r\nRECURRENCE-ID:20261209T090000Z\r\nEND:VEVENT\r\n"
+        );
+        assert_equal<int64?>(
+            Invitation.instant_of_recurrence_id(google, null), expected
+        );
+
+        assert_null(new Invitation.from_string(REQUEST_ICS).recurrence_instant);
+    }
+
+    public void with_response_stored_recurrence_id() throws GLib.Error {
+        var invitation = new Invitation.from_string(OCCURRENCE_ICS);
+        var bob = invitation.find_attendee(
+            Geary.Collection.single(
+                new Geary.RFC822.MailboxAddress(null, "bob@example.com")
+            )
+        );
+        var stored = new ICal.Property.recurrenceid(
+            new ICal.Time.from_string("20261209T090000Z")
+        );
+
+        var updated = new Invitation.from_string(
+            invitation.with_response(bob, ACCEPTED, stored).as_ical_string()
+        );
+
+        assert_equal(updated.recurrence_id, "20261209T090000Z");
+        assert_equal<int64?>(
+            updated.recurrence_instant, invitation.recurrence_instant
+        );
+        assert_true(updated.attendees.get(0).response == ACCEPTED, "bob");
     }
 
     public void find_attachment() throws GLib.Error {

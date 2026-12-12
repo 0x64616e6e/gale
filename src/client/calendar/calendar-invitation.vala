@@ -172,6 +172,17 @@ internal class Calendar.Invitation : Geary.BaseObject {
      */
     public string? recurrence_id { get; private set; default = null; }
 
+    /**
+     * The instant of {@link recurrence_id} in seconds since the epoch.
+     *
+     * The same occurrence can be identified in different ways, e.g.
+     * in an organizer's time zone or in UTC, which calendars then
+     * treat as different occurrences. Comparing instants finds the
+     * same occurrence however it is written. This is null if there
+     * is no recurrence ID, or if its time zone is not known.
+     */
+    public int64? recurrence_instant { get; private set; default = null; }
+
     /** The revision of the event. */
     public int sequence { get; private set; }
 
@@ -260,6 +271,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
 
         if (event.get_first_property(RECURRENCEID_PROPERTY) != null) {
             this.recurrence_id = event.get_recurrenceid().as_ical_string();
+            this.recurrence_instant = instant_of_recurrence_id(event, calendar);
         }
         this.sequence = event.get_sequence();
         this.summary = non_empty(event.get_summary());
@@ -317,13 +329,27 @@ internal class Calendar.Invitation : Geary.BaseObject {
      * The copy keeps the original method and every event in it, so
      * it can be passed to a calendar to add or update the event, as
      * an iTIP-aware calendar client would.
+     *
+     * If the calendar already has the occurrence the invitation is
+     * about under a differently written recurrence ID, pass that
+     * calendar's RECURRENCE-ID property as `stored_recurrence_id`.
+     * It then replaces the invitation's, since calendars look
+     * occurrences up by how the ID is written, not by its instant.
      */
     public ICal.Component with_response(Attendee attendee,
-                                        Response response) {
+                                        Response response,
+                                        ICal.Property? stored_recurrence_id = null) {
         ICal.Component copy = this.calendar.clone();
         for (var child = copy.get_first_component(VEVENT_COMPONENT);
              child != null;
              child = copy.get_next_component(VEVENT_COMPONENT)) {
+            var recurrence_id = child.get_first_property(RECURRENCEID_PROPERTY);
+            if (stored_recurrence_id != null &&
+                recurrence_id != null &&
+                child.get_recurrenceid().as_ical_string() == this.recurrence_id) {
+                child.remove_property(recurrence_id);
+                child.add_property(stored_recurrence_id.clone());
+            }
             var property = find_attendee_property(child, attendee);
             if (property != null) {
                 property.set_parameter(
@@ -530,6 +556,46 @@ internal class Calendar.Invitation : Geary.BaseObject {
             address = address.substring(MAILTO.length);
         }
         return (address.contains("@")) ? address : null;
+    }
+
+    /**
+     * Returns the instant of an event's recurrence ID, if known.
+     *
+     * The ID's time zone is looked up in the given calendar, if any,
+     * and in libical's built-in zones otherwise.
+     */
+    internal static int64? instant_of_recurrence_id(ICal.Component event,
+                                                  ICal.Component? calendar) {
+        var property = event.get_first_property(RECURRENCEID_PROPERTY);
+        if (property == null) {
+            return null;
+        }
+        ICal.Time time = property.get_recurrenceid();
+        if (time == null || time.is_null_time() || time.is_date()) {
+            return null;
+        }
+        if (time.is_utc()) {
+            return (int64) time.as_timet_with_zone(
+                ICal.Timezone.get_utc_timezone()
+            );
+        }
+
+        var tzid = property.get_first_parameter(TZID_PARAMETER);
+        if (tzid == null || tzid.get_tzid() == null) {
+            // Floating time: not an instant
+            return null;
+        }
+        ICal.Timezone? zone = null;
+        if (calendar != null) {
+            zone = calendar.get_timezone(tzid.get_tzid());
+        }
+        if (zone == null) {
+            zone = ICal.Timezone.get_builtin_timezone(tzid.get_tzid());
+        }
+        if (zone == null) {
+            return null;
+        }
+        return (int64) time.as_timet_with_zone(zone);
     }
 
     private static GLib.DateTime to_date_time(ICal.Time time) {
