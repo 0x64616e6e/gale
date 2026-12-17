@@ -2,14 +2,14 @@
 """A minimal fake IMAP and SMTP server with a self-signed certificate.
 
 Used by run.py to test adding and editing accounts that don't use the
-Gmail API. Its mailbox is always empty. Any login works, as long as the
-password is "secret". Both services support TLS, STARTTLS and neither.
+Gmail API. Has a few messages that can be fetched and flagged, but not
+moved. Any login works, as long as the password is "secret". Both services support TLS, STARTTLS and neither.
 
 Prints the IMAP, SMTP and autoconfig (HTTP) port numbers. The latter
 serves an autoconfig file for any domain starting with "auto".
 """
-import base64, pathlib, re, select, socketserver, ssl, subprocess, sys
-import tempfile, threading
+import base64, email.message, email.utils, pathlib, re, select, socketserver
+import ssl, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PASSWORD = "secret"
@@ -64,6 +64,90 @@ class Handler(socketserver.BaseRequestHandler):
         return line.decode().rstrip("\r\n")
 
 
+def message(days, sender, subject, body, flags=(), attach=None):
+    when = time.time() - days * 86400
+    m = email.message.EmailMessage()
+    m["From"], m["To"], m["Subject"] = sender, "Robin <robin@imap.example>", subject
+    m["Date"] = email.utils.formatdate(when)
+    m["Message-ID"] = email.utils.make_msgid(domain="imap.example")
+    m.set_content(body)
+    if attach:
+        m.add_attachment(b"data", maintype="application", subtype="pdf", filename=attach)
+    return {"raw": m.as_bytes(policy=m.policy.clone(linesep="\r\n")),
+            "when": when, "flags": set(flags)}
+
+
+FOLDERS = {
+    "INBOX": ("", [
+        message(400, "Yuki Sato <yuki@example.net>", "Minutes of last year", "Old notes."),
+        message(20, "Ines Costa <ines@example.net>", "Plan 2026",
+                "The numbers are attached.", ["\\Seen"], "plan-2026.pdf"),
+        message(3, "Yuki Sato <yuki@example.net>", "Lunch on Friday?", "At noon?",
+                ["\\Seen", "\\Flagged"]),
+        message(0.1, "Ines Costa <ines@example.net>", "Re: Plan 2026", "Looks good.")]),
+    "Sent": ("\\Sent", []), "Drafts": ("\\Drafts", []), "Trash": ("\\Trash", []),
+    "Junk": ("\\Junk", [
+        message(1, "Prize Draw <win@spam.example>", "Plan your win", "Click here.")]),
+    "Archive": ("\\Archive", []),
+    "Projects": ("", []),
+    "Projects/Big move": ("", [
+        message(8, "Noor Haddad <noor@example.net>", "Boxes", "We need more boxes.",
+                ["\\Seen"])])}
+
+
+def envelope(head):
+    """Returns the ENVELOPE for a message's header."""
+    parsed = email.message_from_bytes(head)
+
+    def quoted(text):
+        return '"%s"' % text.replace("\\", "\\\\").replace('"', '\\"') if text else "NIL"
+
+    def addresses(name):
+        found = email.utils.getaddresses(parsed.get_all(name, []))
+        return "(%s)" % "".join(
+            "(%s NIL %s %s)" % (quoted(n), *map(quoted, a.split("@")))
+            for n, a in found) if found else "NIL"
+
+    sender = addresses("From")
+    return "(%s)" % " ".join((
+        quoted(parsed["Date"]), quoted(parsed["Subject"]), sender, sender, sender,
+        addresses("To"), addresses("Cc"), addresses("Bcc"),
+        quoted(parsed["In-Reply-To"]), quoted(parsed["Message-ID"])))
+
+
+def fetch(number, m, items):
+    """Returns a FETCH response for a message."""
+    head, _, text = m["raw"].partition(b"\r\n\r\n")
+    head += b"\r\n\r\n"
+    parts = []
+    for item in re.findall(r"[A-Z0-9.]+(?:\[[^\]]*\])?(?:<[\d.]+>)?", items.upper()):
+        if item in ("UID", "FLAGS", "INTERNALDATE", "RFC822.SIZE", "ENVELOPE"):
+            parts.append(("%s %s" % (item, {
+                "UID": number, "FLAGS": "(%s)" % " ".join(m["flags"]),
+                "INTERNALDATE": '"%s"' % time.strftime(
+                    "%d-%b-%Y %H:%M:%S +0000", time.gmtime(m["when"])),
+                "RFC822.SIZE": len(m["raw"]), "ENVELOPE": envelope(head)}[item])).encode())
+        elif item in ("RFC822.HEADER", "RFC822.TEXT"):
+            data = head if item == "RFC822.HEADER" else text
+            parts.append(b"%s {%d}\r\n%s" % (item.encode(), len(data), data))
+        elif item.startswith("BODY"):
+            section = item[item.index("[") + 1:item.index("]")]
+            data = {"HEADER": head, "TEXT": text, "1": text, "1.MIME": b"\r\n",
+                    "": m["raw"]}.get(section, b"")
+            if section.startswith("HEADER.FIELDS"):
+                names = section[section.index("(") + 1:].rstrip(")").split()
+                data = b"".join(
+                    line + b"\r\n" for line in re.split(rb"\r\n(?![ \t])", head)
+                    if line.partition(b":")[0].decode().upper() in names) + b"\r\n"
+            partial = re.search(r"<(\d+)\.(\d+)>", item)
+            name = "BODY[%s]" % section
+            if partial:
+                start, count = int(partial[1]), int(partial[2])
+                data, name = data[start:start + count], name + "<%d>" % start
+            parts.append(b"%s {%d}\r\n%s" % (name.encode(), len(data), data))
+    return b"* %d FETCH (%s)\r\n" % (number, b" ".join(parts))
+
+
 def plain_password(text):
     return base64.b64decode(text).split(b"\0")[-1].decode()
 
@@ -71,6 +155,7 @@ def plain_password(text):
 class Imap(Handler):
     def serve(self):
         self.send("* OK fake IMAP server")
+        selected = []
         while True:
             tag, _, rest = self.receive().partition(" ")
             command, _, args = rest.partition(" ")
@@ -100,17 +185,44 @@ class Imap(Handler):
                 if args.rstrip().endswith('""'):
                     self.send('* LIST (\\Noselect) "/" ""')
                 else:
-                    self.send(*('* LIST (%s) "/" %s' % f for f in (
-                        ("", "INBOX"), ("\\Sent", "Sent"), ("\\Drafts", "Drafts"),
-                        ("\\Trash", "Trash"), ("\\Junk", "Junk"), ("\\Archive", "Archive"))))
+                    pattern = re.escape(re.findall(r'"[^"]*"|\S+', args)[-1].strip('"'))
+                    pattern = pattern.replace("%", "[^/]*").replace("\\*", ".*")
+                    self.send(*('* LIST (%s) "/" "%s"' % (f[0], name)
+                                for name, f in FOLDERS.items()
+                                if re.fullmatch(pattern, name)))
             elif command == "STATUS":
-                self.send("* STATUS %s (MESSAGES 0 RECENT 0 UNSEEN 0 UIDNEXT 1 UIDVALIDITY 1)"
-                          % args.partition(" (")[0])
+                name = args.partition(" (")[0].strip('"')
+                count = len(FOLDERS[name][1])
+                self.send('* STATUS "%s" (MESSAGES %d RECENT 0 UNSEEN %d UIDNEXT %d UIDVALIDITY 1)'
+                          % (name, count, sum("\\Seen" not in m["flags"]
+                                              for m in FOLDERS[name][1]), count + 1))
             elif command in ("SELECT", "EXAMINE"):
-                self.send("* 0 EXISTS", "* 0 RECENT", "* FLAGS (\\Seen \\Flagged)",
+                selected = FOLDERS[args.strip().strip('"')][1]
+                self.send("* %d EXISTS" % len(selected), "* 0 RECENT",
+                          "* FLAGS (\\Seen \\Flagged)",
                           "* OK [PERMANENTFLAGS (\\Seen \\Flagged \\*)] ok",
-                          "* OK [UIDVALIDITY 1] ok", "* OK [UIDNEXT 1] ok")
+                          "* OK [UIDVALIDITY 1] ok", "* OK [UIDNEXT %d] ok" % (len(selected) + 1))
                 ok = "OK [READ-WRITE] done"
+            elif command in ("FETCH", "UID"):
+                # Sequence numbers and UIDs are the same
+                if command == "UID":
+                    command, _, args = args.partition(" ")
+                numbers, _, items = args.partition(" ")
+                if command.upper() in ("FETCH", "STORE"):
+                    for part in numbers.split(","):
+                        ends = [int(n.replace("*", str(len(selected)))) for n in part.split(":")]
+                        for number in range(min(ends), min(max(ends), len(selected)) + 1):
+                            m = selected[number - 1]
+                            if command.upper() == "FETCH":
+                                self.request.sendall(fetch(number, m, "UID " + items))
+                                continue
+                            flags = set(re.findall(r"\\\w+", items))
+                            m["flags"] = (m["flags"] - flags if items.startswith("-")
+                                          else m["flags"] | flags)
+                            self.request.sendall(fetch(number, m, "UID FLAGS"))
+                elif command.upper() == "SEARCH":
+                    self.send("* SEARCH " + " ".join(
+                        str(i + 1) for i in range(len(selected))))
             elif command == "IDLE":
                 self.send("+ idling")
                 self.receive()

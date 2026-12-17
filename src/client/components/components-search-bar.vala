@@ -21,14 +21,30 @@ public class SearchBar : Adw.Bin {
         get; private set; default = new Gtk.SearchEntry();
     }
 
+    /** Chips to filter the search with. */
+    public Components.SearchFilters filters { get; private set; }
+
+    /** Determines if a server is being asked for more results. */
+    public bool is_searching_server { get; private set; default = false; }
+
+    private Adw.Spinner server_spinner = new Adw.Spinner();
+    private Geary.App.SearchFolder? search_folder = null;
+    private bool is_updating_entry = false;
+
     private Components.EntryUndo search_undo;
     private Geary.Account? current_account = null;
     private Geary.Engine engine;
 
     public signal void search_text_changed(string search_text);
 
+    /** Fired when the results are those for the current query. */
+    public signal void results_updated();
 
-    public SearchBar(Geary.Engine engine) {
+    /** Fired when the results should be focused. */
+    public signal void focus_results();
+
+
+    public SearchBar(Geary.Engine engine, Application.Configuration config) {
         var bar = new Gtk.SearchBar();
         this.search_bar = bar;
         this.child = bar;
@@ -49,12 +65,64 @@ public class SearchBar : Adw.Bin {
         });
         this.entry.placeholder_text = DEFAULT_SEARCH_TEXT;
 
+        // Would otherwise move to the filters, which are less likely to
+        // be what is wanted next. Tab still does that.
+        var keys = new Gtk.ShortcutController();
+        keys.add_shortcut(
+            new Gtk.Shortcut(
+                new Gtk.KeyvalTrigger(Gdk.Key.Down, 0),
+                new Gtk.CallbackAction(() => {
+                    focus_results();
+                    return Gdk.EVENT_STOP;
+                })
+            )
+        );
+        this.entry.add_controller(keys);
+
+        this.filters = new Components.SearchFilters(config);
+        this.filters.query_changed.connect(on_query_changed);
+        this.entry.changed.connect(() => {
+            if (!this.is_updating_entry) {
+                this.filters.update(this.entry.text);
+            }
+        });
+
+        // The inner bar only does this for the entry. In a narrow window
+        // it would go back to the folder list instead.
+        var filter_keys = new Gtk.ShortcutController();
+        filter_keys.add_shortcut(
+            new Gtk.Shortcut(
+                new Gtk.KeyvalTrigger(Gdk.Key.Escape, 0),
+                new Gtk.CallbackAction(() => {
+                    this.search_mode_enabled = false;
+                    return Gdk.EVENT_STOP;
+                })
+            )
+        );
+        this.filters.add_controller(filter_keys);
+
+        // In the entry since anywhere else it would move the results
+        this.server_spinner.halign = END;
+        this.server_spinner.valign = CENTER;
+        this.server_spinner.margin_end = 36;
+        this.server_spinner.visible = false;
+        /// Translators: Tooltip of the spinner shown while a server
+        /// is being asked for mail that isn't stored on the computer
+        this.server_spinner.tooltip_text = _("Looking for older mail on the server");
+        var overlay = new Gtk.Overlay();
+        overlay.child = this.entry;
+        overlay.add_overlay(this.server_spinner);
+
         var column = new Adw.Clamp();
         column.maximum_size = 400;
-        column.child = this.entry;
+        column.child = overlay;
 
         search_bar.connect_entry(this.entry);
-        search_bar.child = column;
+
+        var box = new Gtk.Box(VERTICAL, 6);
+        box.append(column);
+        box.append(this.filters);
+        search_bar.child = box;
     }
 
     /**
@@ -66,10 +134,22 @@ public class SearchBar : Adw.Bin {
      */
     public void start_search() {
         this.search_mode_enabled = true;
-        this.entry.grab_focus();
+        Gtk.Widget? focus = this.entry.get_focus_child();
+        if (focus == null || !focus.has_focus) {
+            this.entry.grab_focus();
+            // There may be an old search, so let typing replace it
+            this.entry.select_region(0, -1);
+        }
     }
 
-    public void set_account(Geary.Account? account) {
+    /** Removes all filters from the search, but not other text. */
+    public void clear_filters() {
+        on_query_changed(this.filters.get_unfiltered_query());
+    }
+
+    /** Sets the account to be searched and its context. */
+    public void set_account(Geary.Account? account,
+                            Application.AccountContext? context) {
         if (current_account != null) {
             current_account.information.changed.disconnect(
                 on_information_changed
@@ -83,6 +163,28 @@ public class SearchBar : Adw.Bin {
         }
 
         current_account = account;
+        this.filters.set_account(
+            account, context != null ? context.contacts : null
+        );
+
+        if (this.search_folder != null) {
+            this.search_folder.notify["is-searching-remote"].disconnect(
+                on_searching_remote_changed
+            );
+            this.search_folder.notify["is-searching-local"].disconnect(
+                on_searching_local_changed
+            );
+        }
+        this.search_folder = context != null ? context.search : null;
+        if (this.search_folder != null) {
+            this.search_folder.notify["is-searching-remote"].connect(
+                on_searching_remote_changed
+            );
+            this.search_folder.notify["is-searching-local"].connect(
+                on_searching_local_changed
+            );
+        }
+        on_searching_remote_changed();
 
         on_information_changed(); // Set new account name.
     }
@@ -97,6 +199,28 @@ public class SearchBar : Adw.Bin {
                 this.current_account.information.display_name
             )
         );
+    }
+
+    private void on_searching_local_changed() {
+        if (!this.search_folder.is_searching_local) {
+            results_updated();
+        }
+    }
+
+    private void on_searching_remote_changed() {
+        this.is_searching_server = (
+            this.search_folder != null && this.search_folder.is_searching_remote
+        );
+        this.server_spinner.visible = this.is_searching_server;
+    }
+
+    private void on_query_changed(string query) {
+        // This clears it first, which must not remove all chips
+        this.is_updating_entry = true;
+        this.entry.text = query;
+        this.is_updating_entry = false;
+        this.filters.update(query);
+        this.entry.set_position(-1);
     }
 
     private void on_search_mode_changed() {

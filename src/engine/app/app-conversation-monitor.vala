@@ -333,6 +333,9 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         this.base_folder.email_removed.connect(on_folder_email_removed);
         this.base_folder.email_locally_removed.connect(on_folder_email_removed);
         this.base_folder.opened.connect(on_folder_opened);
+        this.base_folder.notify["may-have-older-email"].connect(
+            on_folder_may_have_older_email
+        );
         this.base_folder.account.email_appended.connect(on_account_email_appended);
         this.base_folder.account.email_inserted.connect(on_account_email_inserted);
         this.base_folder.account.email_locally_complete.connect(on_account_email_complete);
@@ -692,6 +695,9 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         this.base_folder.email_removed.disconnect(on_folder_email_removed);
         this.base_folder.email_locally_removed.disconnect(on_folder_email_removed);
         this.base_folder.opened.disconnect(on_folder_opened);
+        this.base_folder.notify["may-have-older-email"].disconnect(
+            on_folder_may_have_older_email
+        );
         this.base_folder.account.email_appended.disconnect(on_account_email_appended);
         this.base_folder.account.email_inserted.disconnect(on_account_email_inserted);
         this.base_folder.account.email_locally_complete.disconnect(on_account_email_complete);
@@ -1068,6 +1074,14 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         var conversations = this.conversations.read_only_view.to_array();
         foreach (var conversation in conversations) {
             notify_conversation_labels_changed(conversation);
+        }
+    }
+
+    private void on_folder_may_have_older_email() {
+        if (this.base_folder.may_have_older_email) {
+            // May have given up before
+            this.fill_complete = false;
+            check_window_count();
         }
     }
 

@@ -52,6 +52,28 @@ public class Plugin.DesktopNotifications :
 
     private const string ARRIVED_ID = "email-arrived";
 
+    // Twice what is needed, for high density displays
+    private const int AVATAR_SIZE = 64;
+
+    // Those Adwaita uses: start and end of the background's gradient,
+    // and the text
+    private const string[] AVATAR_COLORS = {
+        "#83b6ec", "#337fdc", "#cfe1f5",
+        "#7ad9f1", "#0f9ac8", "#caeaf2",
+        "#8de6b1", "#29ae74", "#cef8d8",
+        "#b5e98a", "#6ab85b", "#e6f9d7",
+        "#f8e359", "#d29d09", "#f9f4e1",
+        "#ffcb62", "#d68400", "#ffead1",
+        "#ffa95a", "#ed5b00", "#ffe5c5",
+        "#f78773", "#e62d42", "#f8d2ce",
+        "#e973ab", "#e33b6a", "#fac7de",
+        "#cb78d4", "#9945b5", "#e7c2e8",
+        "#9e91e8", "#7a59ca", "#d5d2f5",
+        "#e3cf9c", "#b08952", "#f2eade",
+        "#be916d", "#785336", "#e5d6ca",
+        "#c0bfbc", "#6e6d71", "#d8d7d3"
+    };
+
     private EmailStore? email_store = null;
     private GLib.Notification? arrived_notification = null;
     private GLib.Cancellable? cancellable = null;
@@ -132,7 +154,7 @@ public class Plugin.DesktopNotifications :
             );
         }
 
-        Gdk.Texture texture;
+        Gdk.Texture? texture = null;
         if (icon != null) {
             var icon_stream = yield ((LoadableIcon) icon).load_async(32, null);
             var pixbuf = yield new Gdk.Pixbuf.from_stream_at_scale_async(icon_stream, 32, 32, false);
@@ -144,30 +166,71 @@ public class Plugin.DesktopNotifications :
         issue_arrived_notification(title, body, texture, folder, email.identifier);
     }
 
-    private Gdk.Texture generate_fallback_avatar(string title) {
-        Gsk.Renderer renderer = new Gsk.VulkanRenderer();
+    /**
+     * Draws an avatar like that of Adw.Avatar.
+     *
+     * Widgets can only be drawn when in a window that is visible, and
+     * there might not be any.
+     */
+    private Gdk.Texture? generate_fallback_avatar(string title) {
+        var renderer = new Gsk.CairoRenderer();
         try {
             renderer.realize(null);
         } catch (GLib.Error error) {
-            warning("Couldn't realize vulkan renderer: %s", error.message);
-            renderer = new Gsk.CairoRenderer();
-            try {
-                renderer.realize(null);
-            } catch (GLib.Error error) {
-                warning("Couldn't realize Cairo renderer: %s", error.message);
-            }
+            warning("Couldn't realize Cairo renderer: %s", error.message);
+            return null;
         }
 
-        var avatar = new Adw.Avatar(32, title, true);
-        var paintable = new Gtk.WidgetPaintable(avatar);
+        string initials = "";
+        foreach (string word in title.split(" ")) {
+            unichar initial = word.get_char(0);
+            if (initial.isalnum() && initials.char_count() < 2) {
+                initials += initial.totitle().to_string();
+            }
+        }
+        // The same one as in the conversation viewer
+        uint index = GLib.str_hash(title) % (AVATAR_COLORS.length / 3);
+        Gdk.RGBA start = {};
+        Gdk.RGBA end = {};
+        Gdk.RGBA foreground = {};
+        start.parse(AVATAR_COLORS[index * 3]);
+        end.parse(AVATAR_COLORS[index * 3 + 1]);
+        foreground.parse(AVATAR_COLORS[index * 3 + 2]);
 
-        // Ideally we could use Adw.Avatar.draw_to_texture(),
-        // but that unfortunately relies on a Gtk.Native existing already
+        var bounds = Graphene.Rect().init(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+        var circle = Gsk.RoundedRect();
+        circle.init_from_rect(bounds, AVATAR_SIZE / 2);
         var snapshot = new Gtk.Snapshot();
-        paintable.snapshot(snapshot, 32, 32);
-        Gsk.RenderNode node = snapshot.to_node();
-        Gdk.Texture texture = renderer.render_texture(node, null);
+        snapshot.push_rounded_clip(circle);
+        Gsk.ColorStop[] stops = {
+            Gsk.ColorStop() { offset = 0, color = start },
+            Gsk.ColorStop() { offset = 1, color = end }
+        };
+        snapshot.append_linear_gradient(
+            bounds,
+            Graphene.Point().init(0, 0),
+            Graphene.Point().init(0, AVATAR_SIZE),
+            stops
+        );
+        var layout = new Gtk.Label(null).create_pango_layout(null);
+        layout.set_markup(
+            "<span font=\"Sans Bold\" size=\"%dpt\">%s</span>".printf(
+                AVATAR_SIZE * 3 / 10, initials
+            ), -1
+        );
+        int width, height;
+        layout.get_pixel_size(out width, out height);
+        snapshot.translate(
+            Graphene.Point().init(
+                (AVATAR_SIZE - width) / 2, (AVATAR_SIZE - height) / 2
+            )
+        );
+        snapshot.append_layout(layout, foreground);
+        snapshot.pop();
 
+        Gdk.Texture texture = renderer.render_texture(
+            snapshot.to_node(), bounds
+        );
         renderer.unrealize();
         return texture;
     }
@@ -201,7 +264,7 @@ public class Plugin.DesktopNotifications :
 
     private void issue_arrived_notification(string summary,
                                             string body,
-                                            GLib.Icon icon,
+                                            GLib.Icon? icon,
                                             Folder folder,
                                             EmailIdentifier? id) {
         // only one outstanding notification at a time
@@ -230,12 +293,14 @@ public class Plugin.DesktopNotifications :
     private GLib.Notification issue_notification(string id,
                                                  string summary,
                                                  string body,
-                                                 GLib.Icon icon,
+                                                 GLib.Icon? icon,
                                                  string? action,
                                                  GLib.Variant? action_target) {
         GLib.Notification notification = new GLib.Notification(summary);
         notification.set_body(body);
-        notification.set_icon(icon);
+        if (icon != null) {
+            notification.set_icon(icon);
+        }
 
         // Do not show notification actions under Unity, it's
         // notifications daemon doesn't support them.

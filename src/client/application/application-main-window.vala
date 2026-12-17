@@ -220,6 +220,10 @@ public class Application.MainWindow :
     // nothing in it yet
     private bool is_list_focus_pending = false;
 
+    // Set when the search entry should be focused after switching to
+    // the page that it is on
+    private bool is_search_focus_pending = false;
+
     // Caches the last non-search folder so it can be re-selected on
     // the search folder closing
     private Geary.Folder? previous_non_search_folder = null;
@@ -258,6 +262,8 @@ public class Application.MainWindow :
     [GtkChild] private unowned Adw.NavigationPage conversation_list_page;
     [GtkChild] private unowned Adw.ToolbarView conversation_list_toolbar_view;
     [GtkChild] private unowned Gtk.Stack conversation_list_stack;
+    [GtkChild] private unowned Adw.StatusPage empty_search_page;
+    [GtkChild] private unowned Gtk.Button clear_filters_button;
     [GtkChild] private unowned Adw.Bin conversation_list_bin;
     [GtkChild] private unowned Gtk.Stack conversation_list_bottom_stack;
     [GtkChild] private unowned Components.ConversationActions conversation_list_actions;
@@ -306,6 +312,7 @@ public class Application.MainWindow :
         group.add_window(this);
 
         load_config(application.config);
+        Util.Gtk.keep_alert_dialog_focus(this);
 
         if (Config.PROFILE != Client.PROFILE_RELEASE) {
             add_css_class("devel");
@@ -456,6 +463,12 @@ public class Application.MainWindow :
         );
         this.status_banner.button_label = button;
         this.status_banner.revealed = true;
+
+        if (this.selected_folder == null) {
+            // Nothing could be loaded yet, so in a narrow window only
+            // the folder list is visible, and that doesn't say why
+            this.inner_view.show_content = true;
+        }
     }
 
     private void hide_banner() {
@@ -750,6 +763,9 @@ public class Application.MainWindow :
 
     /** Displays and focuses the search bar for the window. */
     public void show_search_bar(string? text = null) {
+        this.is_search_focus_pending = (
+            this.outer_view.collapsed && !this.is_conversation_list_shown
+        );
         this.outer_view.show_content = false;
         this.inner_view.show_content = true;
 
@@ -833,15 +849,22 @@ public class Application.MainWindow :
             try {
                 var expr_factory = new Util.Email.SearchExpressionFactory(
                     this.application.config.get_search_strategy(),
-                    context.account.information
+                    context.account.information,
+                    context.account
                 );
+                var expression = expr_factory.parse_query(query_text);
+                if (expression.is_empty) {
+                    // Nothing to look for yet, such as when typing
+                    // the name of an operator
+                    return;
+                }
                 var query = context.account.new_search_query(
-                    expr_factory.parse_query(query_text),
-                    query_text
+                    expression, query_text
                 );
                 this.folder_list.set_search(
                     this.application.engine, context.search
                 );
+                this.conversation_list_view.search_changed();
                 context.search.update_query(query);
             } catch (GLib.Error error) {
                 handle_error(context.account.information, error);
@@ -862,7 +885,6 @@ public class Application.MainWindow :
                 }
 
             }
-            this.previous_non_search_folder = null;
             if (to_select != null) {
                 this.select_folder.begin(
                     to_select, is_interactive
@@ -871,6 +893,8 @@ public class Application.MainWindow :
                 select_first_inbox(is_interactive);
             }
         }
+        // Another folder may have been selected since then
+        this.previous_non_search_folder = null;
         this.folder_list.remove_search();
 
         foreach (var context in this.controller.get_account_contexts()) {
@@ -1081,6 +1105,9 @@ public class Application.MainWindow :
     }
 
     public void add_toast(Adw.Toast toast) {
+        // May have names in it, such as that of a label
+        toast.use_markup = false;
+        Util.Gtk.wrap_toast_title(toast, this.overlay);
         this.overlay.add_toast(toast);
     }
 
@@ -1096,11 +1123,19 @@ public class Application.MainWindow :
         this.welcome_page.icon_name = Config.APP_ID;
 
         // Search bar
-        this.search_bar = new SearchBar(this.application.engine);
+        this.search_bar = new SearchBar(
+            this.application.engine, this.application.config
+        );
         this.search_bar.search_text_changed.connect(on_search);
+        this.search_bar.focus_results.connect(on_focus_results);
         this.search_bar.notify["search-mode-enabled"].connect(
             on_search_mode_changed
         );
+        this.search_bar.notify["is-searching-server"].connect(
+            update_empty_search_page
+        );
+        // There's no other signal if there were no results before either
+        this.search_bar.results_updated.connect(update_empty_search_page);
         this.conversation_list_toolbar_view.add_top_bar(this.search_bar);
 
         // Folder list
@@ -1426,7 +1461,7 @@ public class Application.MainWindow :
     private void select_account(Geary.Account? account) {
         if (this.selected_account != account) {
             this.selected_account = account;
-            this.search_bar.set_account(account);
+            this.search_bar.set_account(account, get_selected_account_context());
 
             if (account != null) {
                 foreach (var actions in this.folder_conversation_actions) {
@@ -1722,6 +1757,7 @@ public class Application.MainWindow :
             switch (folder.used_as) {
             case SEARCH:
                 page = PAGE_EMPTY_SEARCH;
+                update_empty_search_page();
                 break;
 
             case OUTBOX:
@@ -2035,6 +2071,13 @@ public class Application.MainWindow :
     }
 
     private void focus_visible_list() {
+        if (this.is_search_focus_pending) {
+            this.is_search_focus_pending = false;
+            if (this.is_conversation_list_shown) {
+                this.search_bar.start_search();
+                return;
+            }
+        }
         Gtk.Widget? focus = get_focus();
         if (this.is_closing ||
             this.app_menu_button.active ||
@@ -2278,7 +2321,17 @@ public class Application.MainWindow :
     }
 
     private void on_folder_selected(Geary.Folder? folder) {
+        bool is_leaving_search = (
+            folder != null &&
+            folder.used_as != SEARCH &&
+            this.selected_folder != null &&
+            this.selected_folder.used_as == SEARCH
+        );
         this.select_folder.begin(folder, true);
+        if (is_leaving_search) {
+            // Otherwise the filters would seem to apply to this folder
+            this.search_bar.search_mode_enabled = false;
+        }
     }
 
     private void on_select_inbox(SimpleAction action, Variant? parameter) {
@@ -2298,11 +2351,72 @@ public class Application.MainWindow :
         }
     }
 
+    /** Lets the user know what was looked for but not found. */
+    private void update_empty_search_page() {
+        string[] labels = this.search_bar.filters.get_active_labels();
+        string filters = string.joinv(", ", labels);
+        string text = this.search_bar.filters.get_unfiltered_query();
+        string description = "";
+        if (labels.length == 0) {
+            /// Translators: Sub-title label for placeholder when no
+            /// conversations were found, the string is what the user
+            /// is searching for
+            description = _("Nothing matches “%s”.").printf(text);
+        } else if (text == "") {
+            /// Translators: Sub-title label for placeholder when no
+            /// conversations were found, the string is a list of
+            /// filters, for example "From: jane, Unread"
+            description = _("Nothing matches these filters: %s.").printf(filters);
+        } else {
+            /// Translators: Sub-title label for placeholder when no
+            /// conversations were found. The first string is what the
+            /// user is searching for, the second one a list of
+            /// filters, for example "From: jane, Unread"
+            description = _("Nothing matches “%s” with these filters: %s.").printf(
+                text, filters
+            );
+        }
+
+        if (this.search_bar.is_searching_server) {
+            this.empty_search_page.paintable = new Adw.SpinnerPaintable(
+                this.empty_search_page
+            );
+            /// Translators: Title label for placeholder while a server
+            /// is being asked for mail not stored on this computer
+            this.empty_search_page.title = _("Looking for Older Mail");
+            /// Translators: Sub-title label for placeholder while a
+            /// server is being asked for mail
+            description = _(
+                "Nothing was found on this computer, so the server is being searched."
+            );
+        } else {
+            this.empty_search_page.paintable = null;
+            this.empty_search_page.icon_name = "edit-find-symbolic";
+            /// Translators: Title label for placeholder when no
+            /// conversations were found in a search
+            this.empty_search_page.title = _("No Results Found");
+        }
+        this.empty_search_page.description = GLib.Markup.escape_text(description);
+        this.clear_filters_button.visible = (labels.length > 0);
+    }
+
+    [GtkCallback]
+    private void on_clear_filters_clicked() {
+        this.search_bar.clear_filters();
+        this.search_bar.entry.grab_focus();
+    }
+
     private void on_search(string text) {
         if (Geary.String.is_empty_or_whitespace(text)) {
             stop_search(true);
         } else {
             this.start_search(text, true);
+        }
+    }
+
+    private void on_focus_results() {
+        if (this.conversations != null && this.conversations.size > 0) {
+            this.conversation_list_view.grab_focus();
         }
     }
 

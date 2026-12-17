@@ -2400,7 +2400,7 @@ private class Geary.ImapDB.Folder : BaseObject, Geary.ReferenceSemantics {
 
         if (new_fields.is_any_set(Geary.Email.Field.SUBJECT)) {
             if (email.subject != null)
-                email.subject.to_searchable_string();
+                subject = email.subject.to_searchable_string();
         }
 
         if (new_fields.is_any_set(Geary.Email.Field.ORIGINATORS)) {

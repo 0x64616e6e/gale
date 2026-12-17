@@ -127,9 +127,9 @@ internal class Application.Controller :
         GLib.File config_dir = application.get_home_config_directory();
         GLib.File data_dir = application.get_home_data_directory();
 
-        GLib.File? icon_dir = application.get_icon_theme_directory();
+        GLib.File icon_dir = application.get_icon_theme_directory();
         Gdk.Display? display = Gdk.Display.get_default();
-        if (icon_dir != null && display != null) {
+        if (display != null) {
             // No-op if the prefix is already on XDG_DATA_DIRS: the
             // theme just has one more place to look
             Gtk.IconTheme.get_for_display(display).add_search_path(
@@ -1597,9 +1597,10 @@ internal class Application.Controller :
                          Geary.Email sent) {
         /// Translators: The label for an in-app notification.
         string message = _("Email sent");
-        var toast = new Adw.Toast(message);
-        toast.timeout = application.config.brief_notification_duration;
         foreach (MainWindow window in this.application.get_main_windows()) {
+            // A toast can only be in one window
+            var toast = new Adw.Toast(message);
+            toast.timeout = application.config.brief_notification_duration;
             window.add_toast(toast);
         }
 

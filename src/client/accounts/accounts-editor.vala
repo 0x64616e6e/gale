@@ -72,6 +72,7 @@ public class Accounts.Editor : Adw.Dialog {
         push_pane(this.editor_list_pane);
 
         this.view.notify["visible-page"].connect(on_visible_page_changed);
+        this.close_attempt.connect(on_close_attempt);
         update_command_actions();
 
         this.map.connect(on_map);
@@ -219,6 +220,9 @@ public class Accounts.Editor : Adw.Dialog {
         // Any others are about something that happened before, and e.g.
         // undoing that may not be possible anymore
         this.toast_overlay.dismiss_all();
+        // May have names in it, such as that of an account
+        toast.use_markup = false;
+        Util.Gtk.wrap_toast_title(toast, this.toast_overlay);
         this.toast_overlay.add_toast(toast);
     }
 
@@ -277,6 +281,12 @@ public class Accounts.Editor : Adw.Dialog {
         get_action(Action.Edit.REDO).set_enabled(can_redo);
     }
 
+    /** Updates whether the editor can be closed without asking first. */
+    internal void update_can_close() {
+        EditorPane? pane = get_current_pane();
+        this.can_close = (pane == null || !pane.has_unapplied_changes);
+    }
+
     private inline EditorPane? get_current_pane() {
         return this.view.visible_page as EditorPane;
     }
@@ -290,6 +300,14 @@ public class Accounts.Editor : Adw.Dialog {
         // in another pane
         this.toast_overlay.dismiss_all();
         update_command_actions();
+        update_can_close();
+    }
+
+    private void on_close_attempt() {
+        EditorPane? pane = get_current_pane();
+        if (pane != null) {
+            pane.confirm_leaving.begin(true);
+        }
     }
 
     private void on_undo() {
@@ -334,6 +352,23 @@ internal abstract class Accounts.EditorPane : Adw.NavigationPage {
      * @see cancel_operation
      */
     internal abstract GLib.Cancellable? op_cancellable { get; protected set; }
+
+    /**
+     * Determines if changes would be lost when leaving this pane.
+     *
+     * @see confirm_leaving
+     */
+    internal virtual bool has_unapplied_changes { get { return false; } }
+
+    /**
+     * Asks what to do with any changes before leaving this pane.
+     *
+     * Called when attempting to close the editor while {@link
+     * has_unapplied_changes} is true.
+     */
+    internal virtual async void confirm_leaving(bool close_editor) {
+        // Nothing to ask by default
+    }
 
     /**
      * Cancels this pane's current operation, any.

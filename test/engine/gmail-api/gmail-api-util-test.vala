@@ -32,6 +32,7 @@ Hi there!
         add_test("labels_for_flag_change", labels_for_flag_change_test);
         add_test("label_change_apply_inverse", label_change_apply_inverse);
         add_test("move_change", move_change);
+        add_test("search_query", search_query);
         add_test("message_from_json", message_from_json);
         add_test("message_to_email", message_to_email);
         add_test("message_without_body", message_without_body);
@@ -219,15 +220,15 @@ Hi there!
         var archived = archive.apply(labels);
         assert_false(Label.INBOX in archived);
         assert_true(Label.UNREAD in archived);
-        var restored = archive.inverse().apply(archived);
+        var restored = archive.inverse(labels).apply(archived);
         assert_true(Label.INBOX in restored);
 
         var trash = new LabelChange();
         trash.trash = true;
         var trashed = trash.apply(labels);
         assert_true(Label.TRASH in trashed);
-        assert_true(trash.inverse().untrash);
-        assert_false(Label.TRASH in trash.inverse().apply(trashed));
+        assert_true(trash.inverse(labels).untrash);
+        assert_false(Label.TRASH in trash.inverse(labels).apply(trashed));
     }
 
     public void move_change() throws GLib.Error {
@@ -459,6 +460,85 @@ Hi there!
         } catch (ApiError.BAD_REQUEST err) {
             // expected
         }
+    }
+
+    public void search_query() throws GLib.Error {
+        var root = new FolderRoot("root", false);
+        var work = root.get_child("Work").get_child("Big Project");
+        var trash = root.get_child("Trash");
+        Search.LabelForFolder label_for = (path) => {
+            if (path.equal_to(work)) {
+                return new Label("Label_1", "Work/Big Project", false, false);
+            }
+            if (path.equal_to(trash)) {
+                return new Label("TRASH", "TRASH", true, false);
+            }
+            return null;
+        };
+
+        var terms = new Gee.ArrayList<SearchQuery.Term>();
+        assert_null(Search.to_query(terms, label_for));
+
+        terms.add(new SearchQuery.EmailTextTerm(ALL, EXACT, "big \"plans\""));
+        terms.add(new SearchQuery.EmailTextTerm(FROM, EXACT, "jane@example.com"));
+        assert_equal(
+            Search.to_query(terms, label_for),
+            "\"big  plans\" from:\"jane@example.com\""
+        );
+
+        terms.clear();
+        var to = new SearchQuery.EmailTextTerm.disjunction(
+            TO, EXACT, new Gee.ArrayList<string>.wrap({ "a@x.com", "b@x.com" })
+        );
+        to.is_negated = true;
+        terms.add(to);
+        terms.add(new SearchQuery.EmailAttachmentTerm());
+        var read = new SearchQuery.EmailFlagTerm(EmailFlags.UNREAD);
+        read.is_negated = true;
+        terms.add(read);
+        terms.add(new SearchQuery.EmailFlagTerm(EmailFlags.FLAGGED));
+        assert_equal(
+            Search.to_query(terms, label_for),
+            "-{to:\"a@x.com\" to:\"b@x.com\"} has:attachment -is:unread is:starred"
+        );
+
+        terms.clear();
+        var date = new GLib.DateTime.from_unix_utc(1700000000);
+        terms.add(new SearchQuery.EmailDateTerm(BEFORE, date));
+        terms.add(new SearchQuery.EmailDateTerm(SINCE, date));
+        terms.add(new SearchQuery.EmailSizeTerm(true, 1024));
+        assert_equal(
+            Search.to_query(terms, label_for),
+            "before:1700000000 after:1699999999 larger:1024"
+        );
+
+        terms.clear();
+        terms.add(new SearchQuery.EmailFolderTerm(Collection.single(work)));
+        terms.add(new SearchQuery.EmailFolderTerm(Collection.single(trash)));
+        assert_equal(
+            Search.to_query(terms, label_for),
+            "label:\"Work/Big Project\" in:trash"
+        );
+
+        // Any one of these without an equivalent makes it useless
+        var unknown = new SearchQuery.EmailFolderTerm(
+            Collection.single(root.get_child("Other"))
+        );
+        terms.add(unknown);
+        assert_null(Search.to_query(terms, label_for));
+
+        terms.clear();
+        var inner = new Gee.ArrayList<SearchQuery.Term>();
+        inner.add(new SearchQuery.EmailTextTerm(SUBJECT, EXACT, "a"));
+        inner.add(new SearchQuery.EmailTextTerm(SUBJECT, EXACT, "b"));
+        terms.add(new SearchQuery.GroupTerm(true, inner));
+        var all = new SearchQuery.GroupTerm(false, inner);
+        all.is_negated = true;
+        terms.add(all);
+        assert_equal(
+            Search.to_query(terms, label_for),
+            "{subject:\"a\" subject:\"b\"} -(subject:\"a\" subject:\"b\")"
+        );
     }
 
 }

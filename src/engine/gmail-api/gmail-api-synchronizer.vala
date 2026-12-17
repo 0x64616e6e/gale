@@ -38,13 +38,34 @@ internal class Geary.GmailApi.LabelChange : BaseObject {
         }
     }
 
-    /** Returns the change that undoes this one. */
-    public LabelChange inverse() {
+    /**
+     * Returns the change that undoes this one for a message.
+     *
+     * This depends on the labels the message had before, since labels
+     * it already had must not be removed from it.
+     */
+    public LabelChange inverse(Gee.Collection<string> old_labels) {
         var inverse = new LabelChange();
-        inverse.to_add.add_all(this.to_remove);
-        inverse.to_remove.add_all(this.to_add);
-        inverse.trash = this.untrash;
-        inverse.untrash = this.trash;
+        if (this.trash && !(Label.TRASH in old_labels)) {
+            inverse.untrash = true;
+            // Gmail also removes these, and doesn't restore them
+            foreach (string label in new string[] { Label.INBOX, Label.SPAM }) {
+                if (label in old_labels) {
+                    inverse.to_add.add(label);
+                }
+            }
+        }
+        inverse.trash = this.untrash && Label.TRASH in old_labels;
+        foreach (string label in this.to_remove) {
+            if (label in old_labels) {
+                inverse.to_add.add(label);
+            }
+        }
+        foreach (string label in this.to_add) {
+            if (!(label in old_labels)) {
+                inverse.to_remove.add(label);
+            }
+        }
         return inverse;
     }
 
@@ -128,6 +149,13 @@ internal class Geary.GmailApi.OlderMail : BaseObject {
 
     /** Determines if there is no more mail to fetch. */
     public bool exhausted { get; set; default = false; }
+
+    /**
+     * Determines if the last attempt to fetch some failed.
+     *
+     * Whoever was asking for it will have given up then.
+     */
+    public bool has_failed { get; set; default = false; }
 
     /** Message ids that have been listed but not processed yet. */
     internal Gee.List<string> pending = new Gee.LinkedList<string>();
@@ -2062,7 +2090,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         var old_labels = yield apply_change(ids, change, cancellable, true);
         return old_labels.is_empty
             ? null
-            : new RestoreLabelsRevokable(this, old_labels, change);
+            : new LabelRevokable(this, old_labels, change);
     }
 
     /**
@@ -2078,22 +2106,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         var inverses = new Gee.HashMap<string,LabelChange>();
         var ids = new Gee.HashMultiMap<string,EmailIdentifier>();
         foreach (var entry in old_labels.entries) {
-            var inverse = new LabelChange();
-            var key = new GLib.StringBuilder();
-            foreach (string label in change.to_remove) {
-                if (label in entry.value) {
-                    inverse.to_add.add(label);
-                    key.append_printf("+%s ", label);
-                }
-            }
-            foreach (string label in change.to_add) {
-                if (!(label in entry.value)) {
-                    inverse.to_remove.add(label);
-                    key.append_printf("-%s ", label);
-                }
-            }
-            inverses.set(key.str, inverse);
-            ids.set(key.str, entry.key);
+            var inverse = change.inverse(entry.value);
+            string key = inverse.to_string();
+            inverses.set(key, inverse);
+            ids.set(key, entry.key);
         }
         foreach (var entry in inverses.entries) {
             yield apply_change(ids.get(entry.key), entry.value, cancellable);
@@ -2312,6 +2328,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             throw err;
         } catch (GLib.Error err) {
             debug("Unable to fetch older mail: %s", err.message);
+            older.has_failed = true;
         }
         return false;
     }
@@ -2492,6 +2509,57 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             }
         }
         return now_there - already_there;
+    }
+
+    /**
+     * Downloads mail found by a Gmail search that isn't stored yet.
+     *
+     * Only looks for mail from before the download window, since the
+     * rest gets downloaded anyway. Returns the token for the next page
+     * of results, or null if there are no more.
+     */
+    public async string? fetch_matching(string query,
+                                        int count,
+                                        string? page,
+                                        bool include_spam_trash,
+                                        GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        int days = this.account.information.prefetch_period_days;
+        string[] params = {
+            "maxResults", count.to_string(),
+            "includeSpamTrash", include_spam_trash.to_string(),
+            "q", query + " " + before_query(days)
+        };
+        if (page != null) {
+            params += "pageToken";
+            params += page;
+        }
+        Json.Node? root = yield this.client.call(
+            "GET", "messages", params, null, cancellable
+        );
+        string? next_page = null;
+        var ids = new Gee.ArrayList<string>();
+        if (root != null && root.get_node_type() == Json.NodeType.OBJECT) {
+            Json.Object obj = root.get_object();
+            if (obj.has_member("messages")) {
+                foreach (var node in obj.get_array_member("messages").get_elements()) {
+                    ids.add(node.get_object().get_string_member("id"));
+                }
+            }
+            if (obj.has_member("nextPageToken")) {
+                next_page = obj.get_string_member("nextPageToken");
+            }
+        }
+        var known = yield this.store.get_by_gmail_ids(ids, cancellable);
+        var unknown = new Gee.ArrayList<string>();
+        foreach (string id in ids) {
+            if (!known.has_key(id)) {
+                unknown.add(id);
+            }
+        }
+        debug("Found %d messages, %d not stored", ids.size, unknown.size);
+        yield fetch_and_store(unknown, false, cancellable);
+        return next_page;
     }
 
     /** Re-downloads a message's content, e.g. if it is incomplete. */

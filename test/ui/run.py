@@ -21,6 +21,7 @@ Steps run in order once the main window is up:
   deliver:JSON       deliver a new message (see fake_gmail.py)
   requests:REGEX     print API requests whose "METHOD path" match
   action:NAME        activate an application action over D-Bus, e.g. action:compose
+  network:off        take the app offline (network:on: online again)
   cmd:SHELL          run a shell command (GEARY_FAKE_URL is set)
 
 The {IMAP} and {SMTP} placeholders in type: are replaced by the port
@@ -223,10 +224,6 @@ def run(a, out, home, procs):
     (settings / "keyfile").write_text(
         "[org/gnome/Geary]\n" + "".join(s + "\n" for s in a.setting))
 
-    # Not found otherwise since the app is not installed
-    (home / "data").mkdir()
-    (home / "data" / "icons").symlink_to(ROOT / "icons")
-
     secrets = subprocess.Popen([sys.executable, str(HERE / "fake_secrets.py")],
                                env=env, stdout=subprocess.PIPE, text=True)
     procs.append(secrets)
@@ -240,6 +237,14 @@ def run(a, out, home, procs):
         # Show the panels it was asked to open among the step output
         threading.Thread(target=shutil.copyfileobj, args=(goa.stdout, sys.stdout),
                          daemon=True).start()
+
+    if any(step.startswith("network:") for step in a.steps):
+        portal = subprocess.Popen([sys.executable, str(HERE / "fake_portal.py")],
+                                  env=env, stdout=subprocess.PIPE, text=True)
+        procs.append(portal)
+        portal.stdout.readline()
+        env.update(GIO_USE_PORTALS="1", GIO_USE_NETWORK_MONITOR="portal",
+                   GIO_USE_PROXY_RESOLVER="dummy")
 
     log = open(out / "app.log", "w")
     app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
@@ -324,6 +329,13 @@ def run(a, out, home, procs):
                             "org.freedesktop.Application.ActivateAction", arg, "[]", "{}"],
                            env=env, stdout=subprocess.DEVNULL)
             time.sleep(0.8)
+        elif kind == "network":
+            subprocess.run(["gdbus", "call", "--session", "--dest",
+                            "org.freedesktop.portal.Desktop", "--object-path",
+                            "/org/freedesktop/portal/desktop", "--method",
+                            "org.gnome.Geary.Test.SetAvailable", str(arg == "on").lower()],
+                           env=env, stdout=subprocess.DEVNULL)
+            time.sleep(1)
         elif kind == "cmd":
             subprocess.run(arg, shell=True, env=env)
         else:

@@ -18,10 +18,8 @@
  * denotes the conjunction of all given terms, that is, each term is
  * combined by a Boolean AND function. While the order of the terms is
  * not important, the expression should attempt to reflect the
- * free-text search query it was built from (if any). A more
- * expressive language is not supported since it is designed to work
- * with both the Engine's built-in full text search system as well as
- * other server-based systems, including IMAP.
+ * free-text search query it was built from (if any). Terms can be
+ * combined in other ways with a {@link GroupTerm}.
  *
  * @see Account.new_search_query
  * @see Account.local_search_async
@@ -307,6 +305,242 @@ public abstract class Geary.SearchQuery : BaseObject {
 
 
     /**
+     * A term that matches email with at least one attachment.
+     *
+     * Images shown as part of the body do not count as attachments.
+     */
+    public class EmailAttachmentTerm : Term {
+
+
+        public override string to_string() {
+            return "%sATTACHMENT".printf(this.is_negated ? "!" : "");
+        }
+
+    }
+
+
+    /**
+     * A term that matches when an email was received.
+     */
+    public class EmailDateTerm : Term {
+
+
+        /** Specifies how an email's date is compared. */
+        public enum Comparison {
+            /** Received before the date, not including it. */
+            BEFORE,
+
+            /** Received on the date or later. */
+            SINCE;
+        }
+
+
+        /** Specifies how an email's date is compared. */
+        public Comparison comparison { get; private set; }
+
+        /** The date to compare with. */
+        public GLib.DateTime date { get; private set; }
+
+
+        public EmailDateTerm(Comparison comparison, GLib.DateTime date) {
+            this.comparison = comparison;
+            this.date = date;
+        }
+
+        public override bool equal_to(Term other) {
+            if (this == other) {
+                return true;
+            }
+            if (!base.equal_to(other)) {
+                return false;
+            }
+            var date = (EmailDateTerm) other;
+            return (
+                this.comparison == date.comparison &&
+                this.date.equal(date.date)
+            );
+        }
+
+        public override string to_string() {
+            return "%s%s(%s)".printf(
+                this.is_negated ? "!" : "",
+                ObjectUtils.to_enum_nick(
+                    typeof(Comparison), this.comparison
+                ).up(),
+                this.date.format_iso8601()
+            );
+        }
+
+    }
+
+
+    /**
+     * A term that matches the size of an email.
+     */
+    public class EmailSizeTerm : Term {
+
+
+        /** If true matches larger email, else matches smaller. */
+        public bool is_larger { get; private set; }
+
+        /** The size to compare with, in bytes. */
+        public int64 size { get; private set; }
+
+
+        public EmailSizeTerm(bool is_larger, int64 size) {
+            this.is_larger = is_larger;
+            this.size = size;
+        }
+
+        public override bool equal_to(Term other) {
+            if (this == other) {
+                return true;
+            }
+            if (!base.equal_to(other)) {
+                return false;
+            }
+            var size = (EmailSizeTerm) other;
+            return this.is_larger == size.is_larger && this.size == size.size;
+        }
+
+        public override string to_string() {
+            return "%s%s(%s)".printf(
+                this.is_negated ? "!" : "",
+                this.is_larger ? "LARGER" : "SMALLER",
+                this.size.to_string()
+            );
+        }
+
+    }
+
+
+    /**
+     * A term that matches the folders, including labels, email is in.
+     *
+     * Folders that a search would otherwise leave out, such as the
+     * trash, are searched if there is a term for them.
+     */
+    public class EmailFolderTerm : Term {
+
+
+        /**
+         * The folders to match.
+         *
+         * If more than one, email in any of them is matched. If
+         * empty, nothing is, unless {@link is_anywhere} is true.
+         */
+        public Gee.Set<FolderPath> folders {
+            get; private set; default = new Gee.HashSet<FolderPath>();
+        }
+
+        /**
+         * Determines if email in any folder at all is matched.
+         */
+        public bool is_anywhere { get; private set; default = false; }
+
+
+        public EmailFolderTerm(Gee.Collection<FolderPath> folders) {
+            this.folders.add_all(folders);
+        }
+
+        public EmailFolderTerm.anywhere() {
+            this.is_anywhere = true;
+        }
+
+        public override bool equal_to(Term other) {
+            if (this == other) {
+                return true;
+            }
+            if (!base.equal_to(other)) {
+                return false;
+            }
+            var folder = (EmailFolderTerm) other;
+            return (
+                this.is_anywhere == folder.is_anywhere &&
+                this.folders.size == folder.folders.size &&
+                this.folders.contains_all(folder.folders)
+            );
+        }
+
+        public override string to_string() {
+            var names = new GLib.StringBuilder();
+            foreach (var path in this.folders) {
+                if (names.len > 0) {
+                    names.append_c(',');
+                }
+                names.append(path.to_string());
+            }
+            return "%sFOLDER(%s)".printf(
+                this.is_negated ? "!" : "",
+                this.is_anywhere ? "*" : names.str
+            );
+        }
+
+    }
+
+
+    /**
+     * A term that combines others.
+     */
+    public class GroupTerm : Term {
+
+
+        /**
+         * Determines how the terms are combined.
+         *
+         * If true, at least one must match, otherwise all must.
+         */
+        public bool is_disjunction { get; private set; }
+
+        /** The terms being combined. */
+        public Gee.List<Term> terms {
+            get; private set; default = new Gee.ArrayList<Term>();
+        }
+
+
+        public GroupTerm(bool is_disjunction, Gee.Collection<Term> terms) {
+            this.is_disjunction = is_disjunction;
+            this.terms.add_all(terms);
+        }
+
+        public override bool equal_to(Term other) {
+            if (this == other) {
+                return true;
+            }
+            if (!base.equal_to(other)) {
+                return false;
+            }
+            var group = (GroupTerm) other;
+            if (this.is_disjunction != group.is_disjunction ||
+                this.terms.size != group.terms.size) {
+                return false;
+            }
+            for (int i = 0; i < this.terms.size; i++) {
+                if (!this.terms[i].equal_to(group.terms[i])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        public override string to_string() {
+            var builder = new GLib.StringBuilder();
+            builder.append(this.is_negated ? "!" : "");
+            builder.append(this.is_disjunction ? "ANY(" : "EVERY(");
+            for (int i = 0; i < this.terms.size; i++) {
+                if (i > 0) {
+                    builder.append_c(',');
+                }
+                builder.append(this.terms[i].to_string());
+            }
+            builder.append_c(')');
+            return builder.str;
+        }
+
+    }
+
+
+    /**
      * A read-only list of search terms to be evaluated.
      *
      * Each given term is used in a conjunction, that is combined
@@ -344,6 +578,30 @@ public abstract class Geary.SearchQuery : BaseObject {
             }
         }
         return true;
+    }
+
+    /** Returns all folder terms in the query, including in groups. */
+    internal Gee.List<EmailFolderTerm> get_folder_terms(bool include_negated) {
+        var found = new Gee.ArrayList<EmailFolderTerm>();
+        add_folder_terms(this.expression, include_negated, found);
+        return found;
+    }
+
+    private void add_folder_terms(Gee.Collection<Term> terms,
+                                  bool include_negated,
+                                  Gee.Collection<EmailFolderTerm> found) {
+        foreach (var term in terms) {
+            if (term.is_negated && !include_negated) {
+                continue;
+            }
+            if (term is EmailFolderTerm) {
+                found.add((EmailFolderTerm) term);
+            } else if (term is GroupTerm) {
+                add_folder_terms(
+                    ((GroupTerm) term).terms, include_negated, found
+                );
+            }
+        }
     }
 
     /** Returns a string representation of this query, for debugging. */
