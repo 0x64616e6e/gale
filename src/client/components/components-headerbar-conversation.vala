@@ -13,7 +13,7 @@
  *
  * @see Application.MainWindow
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-headerbar-conversation.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-headerbar-conversation.ui")]
 public class Components.ConversationHeaderBar : Adw.Bin {
 
     /** Determines if only the menu is shown, for when space is tight. */

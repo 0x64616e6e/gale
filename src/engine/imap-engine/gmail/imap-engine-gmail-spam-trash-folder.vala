@@ -9,7 +9,7 @@
  * Gmail's Spam and Trash folders support basic operations and
  * removing messages with a traditional IMAP STORE/EXPUNGE operation.
  */
-private class Geary.ImapEngine.GmailSpamTrashFolder :
+private class Gale.ImapEngine.GmailSpamTrashFolder :
     MinimalFolder,
     FolderSupport.Remove,
     FolderSupport.Empty {
@@ -21,7 +21,7 @@ private class Geary.ImapEngine.GmailSpamTrashFolder :
     }
 
     public async void
-        remove_email_async(Gee.Collection<Geary.EmailIdentifier> email_ids,
+        remove_email_async(Gee.Collection<Gale.EmailIdentifier> email_ids,
                            GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         yield expunge_email_async(email_ids, cancellable);

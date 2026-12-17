@@ -22,7 +22,7 @@
           <object class="GtkStack" id="stack">
             <child>
               <object class="AdwStatusPage" id="welcome_page">
-                <property name="title" translatable="yes">Welcome to Geary</property>
+                <property name="title" translatable="yes">Welcome to Gale</property>
                 <property name="description" translatable="yes">To get started, choose your email provider</property>
                 <property name="child">
                   <object class="AdwClamp">

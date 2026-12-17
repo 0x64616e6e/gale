@@ -3,7 +3,7 @@
 # 
 msgid ""
 msgstr ""
-"Project-Id-Version: geary-help\n"
+"Project-Id-Version: gale-help\n"
 "POT-Creation-Date: 2020-02-19 00:44+0000\n"
 "PO-Revision-Date: 2020-02-20 06:31+0000\n"
 "Last-Translator: Jaume Jorba <jaume.jorba@gmail.com>, 2020\n"
@@ -33,13 +33,13 @@ msgstr "Editor de comptes"
 #: C/accounts.page:15
 msgid ""
 "Your email accounts can be added, updated, and removed using the "
-"<em>accounts editor</em>. To open it, click Geary’s application menu button "
+"<em>accounts editor</em>. To open it, click Gale’s application menu button "
 "in the main window above the folder list, then click <gui>Accounts</gui> in "
 "the pop-up menu."
 msgstr ""
 "Els vostres comptes de correu es poden afegir, actualitzar, i esborrar "
 "utilitzant l'<em>editor de comptes</em>. Per a obrir-lo, feu clic al botó de "
-"menú de l'aplicació Geary a la finestra principal sobre la llista de "
+"menú de l'aplicació Gale a la finestra principal sobre la llista de "
 "carpetes i, a continuació, feu clic al menú emergent <gui>Comptes</gui>."
 
 #. (itstool) path: section/p
@@ -67,16 +67,16 @@ msgstr "Afegeix comptes"
 #. (itstool) path: section/p
 #: C/accounts.page:31
 msgid ""
-"Geary will automatically use any email accounts you have added via the "
+"Gale will automatically use any email accounts you have added via the "
 "<app>Online Accounts</app> panel of <app>GNOME Settings</app>. If you do not"
 " have any accounts added to <app>Online Accounts</app>, you will be prompted"
-" to add an account the first time you run Geary."
+" to add an account the first time you run Gale."
 msgstr ""
-"Geary automàticament utilitzarà qualsevol compte de correu electrònic que "
+"Gale automàticament utilitzarà qualsevol compte de correu electrònic que "
 "hàgeu afegit des del panell <app>Comptes en línia</app> de la "
 "<app>Paràmetres del GNOME</app>. Si no teniu comptes a <app>Comptes en "
 "línia</app>, se us demanarà que afegiu un compte la primera vegada que "
-"executeu Geary."
+"executeu Gale."
 
 #. (itstool) path: section/p
 #: C/accounts.page:37
@@ -86,7 +86,7 @@ msgid ""
 "providers supported by <app>Online Accounts</app>, <app>GNOME Settings</app>"
 " will be opened and you will be asked for your account information there. "
 "For other email providers, you will be asked for your account information by"
-" Geary. Once entered, click <gui>Create</gui> and the account information "
+" Gale. Once entered, click <gui>Create</gui> and the account information "
 "will be checked and then added."
 msgstr ""
 "Per a afegir comptes addicionals, obriu l'editor de comptes i, a continuació, "
@@ -94,7 +94,7 @@ msgstr ""
 "part inferior de la finestra. En el cas dels proveïdors suportats pels "
 "<app>Comptes en línia</app>, s'obrirà la <app>Paràmetres del GNOME</app> i "
 "se us demanarà la informació de configuració. En el cas d'altres proveïdors "
-", Geary us demanarà informació del compte. Un cop introduïda, feu clic a "
+", Gale us demanarà informació del compte. Un cop introduïda, feu clic a "
 "<gui>Crea</gui> i un cop comprovada la informació del compte, s'afegirà."
 
 #. (itstool) path: section/title
@@ -106,12 +106,12 @@ msgstr "Actualitzar els comptes existents"
 #: C/accounts.page:50
 msgid ""
 "To update existing accounts, open the accounts editor and choose the account"
-" you wish to update. Geary will display settings for the account. From "
+" you wish to update. Gale will display settings for the account. From "
 "there, you can add and remove additional sender email addresses, edit your "
 "email signature, and various other settings."
 msgstr ""
 "Per a actualitzar els comptes existents, obriu l'editor de comptes i trieu el "
-"compte que voleu actualitzar. Geary mostrarà la configuració del compte, des"
+"compte que voleu actualitzar. Gale mostrarà la configuració del compte, des"
 " d'on podreu afegir i eliminar adreces de correu electrònic del remitent, "
 "editar la vostra signatura de correu electrònic i diversos altres "
 "paràmetres."
@@ -120,11 +120,11 @@ msgstr ""
 #: C/accounts.page:56
 msgid ""
 "The <gui>Download mail</gui> setting allows you to configure how much mail "
-"Geary will download and store locally. Geary can only use locally available "
+"Gale will download and store locally. Gale can only use locally available "
 "mail when displaying and searching for conversations."
 msgstr ""
 "Les opcions de <gui>Baixa els missatges</gui> us permet configurar quant "
-"correu es descarregarà i emmagatzemarà localment. Geary només pot utilitzar "
+"correu es descarregarà i emmagatzemarà localment. Gale només pot utilitzar "
 "el correu electrònic local quan es mostren i cerquen converses."
 
 #. (itstool) path: section/p
@@ -133,7 +133,7 @@ msgid ""
 "To edit the server settings for the account, scroll to the bottom of the "
 "window and click <gui>Server Settings</gui>. The server settings will be "
 "displayed and you can click to edit them. Once done, click <gui>Apply</gui> "
-"and Geary will check the settings, then update the account. Note that "
+"and Gale will check the settings, then update the account. Note that "
 "accounts added via the <app>Online Accounts</app> panel of <app>GNOME "
 "Settings</app> cannot have their server name, security, login, or password "
 "settings changed."
@@ -141,7 +141,7 @@ msgstr ""
 "Per a editar la configuració del servidor del compte, desplaceu-vos fins a la "
 "part inferior de la finestra i feu clic a <gui>Configuració del "
 "servidor</gui>. Es mostrarà la configuració del servidor i podreu editar-"
-"les. Un cop modificades, feu clic a <gui>Aplica</gui> i Geary validarà la "
+"les. Un cop modificades, feu clic a <gui>Aplica</gui> i Gale validarà la "
 "configuració, i aleshores s'actualitzarà el compte. Noteu que els comptes "
 "afegits via el panell <app>Comptes en línia</app> de la <app> Configuració "
 "de GNOME</app> no poden tenir canviat el nom, la seguretat, el registre o la"
@@ -163,13 +163,13 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/accounts.page:75
 msgid ""
-"The <gui>Save sent email on server</gui> checkbox controls whether Geary "
+"The <gui>Save sent email on server</gui> checkbox controls whether Gale "
 "will save copies of email that have been sent to the <gui>Sent</gui> folder."
 " If de-selected, you will no be able to see any email messages you have "
 "sent, unless your server automatically saves them for you."
 msgstr ""
 " La casella de selecció <gui>Desa els missatges enviats al servidor"
-"</gui> controla si Geary desarà les còpies de correu electrònic "
+"</gui> controla si Gale desarà les còpies de correu electrònic "
 "enviades a la carpeta <gui>Enviats</gui>. Si es desactiva, no podreu veure "
 "cap dels missatges de correu electrònic que hàgiu enviat, tret que el "
 "servidor els desi automàticament."
@@ -194,16 +194,16 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/accounts.page:90
 msgid ""
-"To remove an account added via Geary, open the accounts editor and choose "
-"the account you wish to remove. Geary will display settings for the account."
+"To remove an account added via Gale, open the accounts editor and choose "
+"the account you wish to remove. Gale will display settings for the account."
 " Scroll to the bottom of the window and click <gui>Remove Account</gui>. You"
 " will be prompted to confirm removing the account. Once confirmed, if you "
 "change your mind you can still undo removing the account by clicking "
 "<gui>Undo</gui> in the popup notification, or by typing "
 "<keyseq><key>Ctrl</key><key>U</key></keyseq>."
 msgstr ""
-"Per a eliminar un compte afegit a través de Geary, obriu l'editor de comptes i"
-" trieu el compte que voleu suprimir. Geary us mostrarà la configuració del "
+"Per a eliminar un compte afegit a través de Gale, obriu l'editor de comptes i"
+" trieu el compte que voleu suprimir. Gale us mostrarà la configuració del "
 "compte. Desplaceu-vos fins a la part inferior de la finestra i feu clic a "
 "<gui>Suprimeix el compte</gui>. Se us demanarà que confirmeu que elimineu el "
 "compte. Un cop confirmat, si canvieu d'opinió, encara podeu recuperar el "
@@ -218,13 +218,13 @@ msgstr "Arxivar, esborrar i eliminar missatges"
 #. (itstool) path: page/p
 #: C/archive.page:10
 msgid ""
-"Geary lets you archive messages if your server supports it. Clicking the "
+"Gale lets you archive messages if your server supports it. Clicking the "
 "<gui style=\"button\">Archive</gui> toolbar button moves the conversation "
 "from the current folder to the <gui>Archive</gui> folder for most email "
 "services, or to <gui>All Mail</gui> for GMail. Archiving helps keep your "
 "email organised by moving old and replied-to email out of the way."
 msgstr ""
-"Geary us permet arxivar missatges si el vostre servidor ho permet. Fent clic"
+"Gale us permet arxivar missatges si el vostre servidor ho permet. Fent clic"
 " al botó de la barra d'eines <gui style=\"button\">Arxiva</gui> es mouen les "
 "converses des de la carpeta actual a la carpeta <gui>Arxivats</gui> en la "
 "majoria de serveis de correu, o a <gui>Tot el correu electrònic</gui> a "
@@ -295,12 +295,12 @@ msgstr "Heu trobat un error?"
 #. (itstool) path: page/p
 #: C/bugs.page:12
 msgid ""
-"If you suspect you've found a bug in Geary, please <link "
-"href=\"https://wiki.gnome.org/Apps/Geary/Contact\">get in touch</link> about"
+"If you suspect you've found a bug in Gale, please <link "
+"href=\"https://github.com/dragosboca/gale/issues\">get in touch</link> about"
 " it so it can be fixed."
 msgstr ""
-"Si sospiteu haver trobat un error a Geary, si us plau <link "
-"href=\"https://wiki.gnome.org/Apps/Geary/Contact\">poseu-vos en "
+"Si sospiteu haver trobat un error a Gale, si us plau <link "
+"href=\"https://github.com/dragosboca/gale/issues\">poseu-vos en "
 "contacte</link> de forma que es pugui resoldre."
 
 #. (itstool) path: page/p
@@ -314,8 +314,8 @@ msgstr ""
 
 #. (itstool) path: item/p
 #: C/bugs.page:20
-msgid "Geary version and installation method (Package? Flathub? Source code?)"
-msgstr "Versió de Geary i mètode d'instal·lació (Paquet? Flathub? Codi font?)"
+msgid "Gale version and installation method (Package? Flathub? Source code?)"
+msgstr "Versió de Gale i mètode d'instal·lació (Paquet? Flathub? Codi font?)"
 
 #. (itstool) path: item/p
 #: C/bugs.page:22
@@ -360,70 +360,70 @@ msgstr "Gràcies per la vostra ajuda!"
 
 #. (itstool) path: page/title
 #: C/contributing.page:10
-msgid "Contribute to Geary"
-msgstr "Contribuir a Geary"
+msgid "Contribute to Gale"
+msgstr "Contribuir a Gale"
 
 #. (itstool) path: page/p
 #: C/contributing.page:12
 msgid ""
-"Want to help improve Geary? There are a number of ways you can contribute:"
+"Want to help improve Gale? There are a number of ways you can contribute:"
 msgstr ""
-"Vol ajudar a millorar Geary? Hi ha diferents maneres de contribuir-hi:"
+"Vol ajudar a millorar Gale? Hi ha diferents maneres de contribuir-hi:"
 
 #. (itstool) path: item/p
 #: C/contributing.page:16
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">Bug "
+"<link href=\"https://github.com/dragosboca/gale/issues\">Bug "
 "reporting</link>—report new bugs or request new features"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">Informa d'un "
+"<link href=\"https://github.com/dragosboca/gale/issues\">Informa d'un "
 "error</link>—informa de nous errors o sol·licita noves funcionalitats"
 
 #. (itstool) path: item/p
 #: C/contributing.page:19
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Design\">User Experience "
-"Design</link>—research and develop Geary’s user experience"
+"<link href=\"https://github.com/dragosboca/gale/Design\">User Experience "
+"Design</link>—research and develop Gale’s user experience"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Design\">Disseny de "
+"<link href=\"https://github.com/dragosboca/gale/Design\">Disseny de "
 "l'experiència d'usuari</link>— recerca i desenvolupa l'experiència d'usuari "
-"de Geary"
+"de Gale"
 
 #. (itstool) path: item/p
 #: C/contributing.page:20
 msgid ""
 "<link "
-"href=\"https://wiki.gnome.org/Apps/Geary/Development\">Development</link>—fix"
+"href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Development</link>—fix"
 " bugs and add new features"
 msgstr ""
 "<link "
-"href=\"https://wiki.gnome.org/Apps/Geary/Development\">Desenvolupament</link>—fixar"
+"href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Desenvolupament</link>—fixar"
 " errors i afegir noves funcionalitats"
 
 #. (itstool) path: item/p
 #: C/contributing.page:21
 msgid ""
 "<link "
-"href=\"https://wiki.gnome.org/Apps/Geary/Translating\">Translating</link>—translate"
-" Geary’s user interface and user manual into new languages"
+"href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Translating</link>—translate"
+" Gale’s user interface and user manual into new languages"
 msgstr ""
 "<link "
-"href=\"https://wiki.gnome.org/Apps/Geary/Translating\">Traducció</link>—traducció"
-" de la interfície i manual d'usuari de Geary a nous llenguatges"
+"href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Traducció</link>—traducció"
+" de la interfície i manual d'usuari de Gale a nous llenguatges"
 
 #. (itstool) path: item/p
 #: C/contributing.page:22
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Contact\">Join the "
+"<link href=\"https://github.com/dragosboca/gale/issues\">Join the "
 "discussion</link>—on the mailing list or IRC channel"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Contact\">Unir-se a la "
+"<link href=\"https://github.com/dragosboca/gale/issues\">Unir-se a la "
 "discussió</link>— a llistes de correu electrònic o canals d'IRC"
 
 #. (itstool) path: page/p
 #: C/contributing.page:25
-msgid "Thanks for your help making Geary better!"
-msgstr "Gràcies per a ajudar-nos a fer Geary millor!"
+msgid "Thanks for your help making Gale better!"
+msgstr "Gràcies per a ajudar-nos a fer Gale millor!"
 
 #. (itstool) path: title/media
 #. This is a reference to an external file such as an image or video. When
@@ -433,18 +433,18 @@ msgstr "Gràcies per a ajudar-nos a fer Geary millor!"
 #: C/index.page:6
 msgctxt "_"
 msgid ""
-"external ref='figures/geary.svg' md5='1c66fe237d546362fda9f209840da4a8'"
+"external ref='figures/gale.svg' md5='1c66fe237d546362fda9f209840da4a8'"
 msgstr ""
-"external ref='figures/geary.svg' md5='1c66fe237d546362fda9f209840da4a8'"
+"external ref='figures/gale.svg' md5='1c66fe237d546362fda9f209840da4a8'"
 
 #. (itstool) path: page/title
 #: C/index.page:5
 msgid ""
-"<media type=\"image\" src=\"figures/geary.svg\" width=\"64\" height=\"64\"/>"
-" <span>Geary</span>"
+"<media type=\"image\" src=\"figures/gale.svg\" width=\"64\" height=\"64\"/>"
+" <span>Gale</span>"
 msgstr ""
-"<media type=\"image\" src=\"figures/geary.svg\" width=\"64\" height=\"64\"/>"
-" <span>Geary</span>"
+"<media type=\"image\" src=\"figures/gale.svg\" width=\"64\" height=\"64\"/>"
+" <span>Gale</span>"
 
 #. (itstool) path: section/title
 #: C/index.page:11
@@ -453,8 +453,8 @@ msgstr "Introducció"
 
 #. (itstool) path: section/title
 #: C/index.page:15
-msgid "Using Geary"
-msgstr "Utilitzar Geary"
+msgid "Using Gale"
+msgstr "Utilitzar Gale"
 
 #. (itstool) path: section/title
 #: C/index.page:19
@@ -474,12 +474,12 @@ msgstr "Etiquetar una conversa"
 #. (itstool) path: section/p
 #: C/label.page:13
 msgid ""
-"Geary lets you apply one or more <em>labels</em> to each conversation. Geary"
+"Gale lets you apply one or more <em>labels</em> to each conversation. Gale"
 " labels correspond to labels in Gmail, or ordinary folders in other mail "
 "services."
 msgstr ""
-"Geary us permet aplicar una o més <em>etiquetes</em> a cada conversa. Les "
-"etiquetes de Geary es corresponen amb les etiquetes a Gmail, o a carpetes en"
+"Gale us permet aplicar una o més <em>etiquetes</em> a cada conversa. Les "
+"etiquetes de Gale es corresponen amb les etiquetes a Gmail, o a carpetes en"
 " altres serveis de correu."
 
 #. (itstool) path: section/p
@@ -549,28 +549,28 @@ msgstr "Limitacions"
 #. (itstool) path: page/p
 #: C/limits.page:11
 msgid ""
-"Geary is still in early development. Geary supports IMAP and has been tested"
+"Gale is still in early development. Gale supports IMAP and has been tested"
 " with Gmail, Yahoo, and the free Dovecot mail server. Experimental support "
-"for Outlook.com is provided. Geary may not yet work well with some IMAP "
-"servers. At this time Geary is still missing numerous features including "
+"for Outlook.com is provided. Gale may not yet work well with some IMAP "
+"servers. At this time Gale is still missing numerous features including "
 "offline mode."
 msgstr ""
-"Geary està en desenvolupament. És compatible amb IMAP i s'ha provat amb "
+"Gale està en desenvolupament. És compatible amb IMAP i s'ha provat amb "
 "Gmail, Yahoo i el servidor de correu gratuït de Dovecot. També es "
 "proporciona suport experimental per a Outlook.com. Encara pot no funcionar "
-"bé amb alguns servidors IMAP. En aquests moments a Geary encara li falten "
+"bé amb alguns servidors IMAP. En aquests moments a Gale encara li falten "
 "nombroses funcionalitats, inclòs el mode fora de línia."
 
 #. (itstool) path: page/p
 #: C/limits.page:17
 msgid ""
-"To learn more about the features we're working on and the future of Geary, "
-"please visit Geary's <link href=\"https://wiki.gnome.org/Apps/Geary\">wiki "
+"To learn more about the features we're working on and the future of Gale, "
+"please visit Gale's <link href=\"https://github.com/dragosboca/gale\">wiki "
 "page</link>."
 msgstr ""
 "Per a obtenir més informació sobre les funcions en què treballem i en el futur"
-" de Geary, si us plau visiteu la <link "
-"href=\"https://wiki.gnome.org/Apps/Geary\">pàgina wiki</link> de Geary."
+" de Gale, si us plau visiteu la <link "
+"href=\"https://github.com/dragosboca/gale\">pàgina wiki</link> de Gale."
 
 #. (itstool) path: page/title
 #. (itstool) path: section/title
@@ -581,11 +581,11 @@ msgstr "Visió general"
 #. (itstool) path: page/p
 #: C/overview.page:11
 msgid ""
-"Geary is an email application built around conversations, for the GNOME 3 "
+"Gale is an email application built around conversations, for the GNOME 3 "
 "desktop. It allows you to read, find and send email with a straightforward, "
 "modern interface."
 msgstr ""
-"Geary és una aplicació de correu electrònic creada al voltant de converses,"
+"Gale és una aplicació de correu electrònic creada al voltant de converses,"
 " per a l'escriptori del GNOME 3. Permet llegir, trobar i enviar correu "
 "electrònic amb una interfície moderna i senzilla."
 
@@ -601,10 +601,10 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/overview.page:18
 msgid ""
-"The main Geary window is divided into several areas: The folder list, the "
+"The main Gale window is divided into several areas: The folder list, the "
 "conversation list, and the conversation viewer."
 msgstr ""
-"La finestra principal de Geary es divideix en diverses àrees: la llista de "
+"La finestra principal de Gale es divideix en diverses àrees: la llista de "
 "carpetes, la llista de converses i el visualitzador de converses."
 
 #. (itstool) path: section/title
@@ -616,11 +616,11 @@ msgstr "Llista de carpetes"
 #: C/overview.page:24
 msgid ""
 "The <em>folder list</em> displays all <em>folders</em> and <em>labels</em> "
-"for your email accounts. Geary uses the term <em>label</em> for any folder "
+"for your email accounts. Gale uses the term <em>label</em> for any folder "
 "that you have created to organize your email messages."
 msgstr ""
 "La <em>llista de carpetes</em> mostra totes les <em>carpetes</em> i "
-"<em>etiquetes</em> dels vostres comptes de correu electrònic. Geary utilitza"
+"<em>etiquetes</em> dels vostres comptes de correu electrònic. Gale utilitza"
 " el terme <em>etiqueta</em> per qualsevol carpeta que hàgiu creat per a "
 "organitzar els vostres missatges de correu."
 
@@ -651,38 +651,38 @@ msgstr ""
 #: C/overview.page:40
 msgid ""
 "Each sender’s name appears bold if there are unread messages from that "
-"sender. If a conversation has more than one message, Geary displays a count "
+"sender. If a conversation has more than one message, Gale displays a count "
 "of messages in the conversation."
 msgstr ""
 "El nom de cada remitent apareix en negreta si hi ha missatges sense llegir "
-"d'aquest. Si una conversa té més d'un missatge, Geary mostra el nombre de "
+"d'aquest. Si una conversa té més d'un missatge, Gale mostra el nombre de "
 "missatges a la conversa."
 
 #. (itstool) path: section/p
 #: C/overview.page:44
 msgid ""
-"Geary does not automatically download all messages in all of your mail "
-"folders. When you first visit your Inbox or any other folder, Geary "
+"Gale does not automatically download all messages in all of your mail "
+"folders. When you first visit your Inbox or any other folder, Gale "
 "downloads the most recent messages in that folder. To see more messages, "
-"simply scroll down the conversation list and Geary will fetch more messages "
+"simply scroll down the conversation list and Gale will fetch more messages "
 "automatically."
 msgstr ""
-"Geary no descarrega automàticament tots els missatges a totes les carpetes "
+"Gale no descarrega automàticament tots els missatges a totes les carpetes "
 "de correu. Quan visiteu la vostra safata d'entrada o qualsevol altra "
-"carpeta, Geary descarrega els missatges més recents de la carpeta. Per a veure"
+"carpeta, Gale descarrega els missatges més recents de la carpeta. Per a veure"
 " més missatges, simplement desplaceu-vos cap avall per la llista de "
-"converses i Geary buscarà més missatges automàticament."
+"converses i Gale buscarà més missatges automàticament."
 
 #. (itstool) path: section/p
 #: C/overview.page:50
 msgid ""
-"Some commands in Geary can act on a group of conversations. To select "
+"Some commands in Gale can act on a group of conversations. To select "
 "multiple conversations, hold down the <key>Ctrl</key> key and click each "
 "conversation in turn in the conversation list. Alternatively, click the "
 "first conversation in a range, then hold down <key>Shift</key> and click the"
 " last conversation."
 msgstr ""
-"Algunes ordres de Geary poden actuar sobre un grup de converses. Per a "
+"Algunes ordres de Gale poden actuar sobre un grup de converses. Per a "
 "seleccionar diverses converses, mantingueu premuda la tecla <key>Ctrl</key> "
 "i feu clic a cada conversa de la llista de converses que vulgueu "
 "seleccionar. Alternativament, podeu fer clic al primer element de la "
@@ -706,11 +706,11 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/overview.page:63
 msgid ""
-"When you view a conversation, Geary collapses messages that you’ve already "
+"When you view a conversation, Gale collapses messages that you’ve already "
 "read. Click collapsed messages to expand them. Click an expanded message’s "
 "header to collapse it."
 msgstr ""
-"Quan visualitzeu una conversa, Geary col·lapsa els missatges llegits. Feu "
+"Quan visualitzeu una conversa, Gale col·lapsa els missatges llegits. Feu "
 "clic als missatges col·lapsats per a expandir-los. Feu clic a l'encapçalament "
 "d'un missatge expandit per a col·lapsar-lo."
 
@@ -744,12 +744,12 @@ msgstr ""
 msgid ""
 "Click the star button present on each message to mark or un-mark a message "
 "as being starred. Staring a message will mark the whole conversation as "
-"starred, and Geary will display the first starred message in a conversation "
+"starred, and Gale will display the first starred message in a conversation "
 "when returning to it."
 msgstr ""
 "Feu clic a l'estrella present a cada missatge per a marcar o desmarcar el "
 "missatge com a destacat. Destacar un missatge destacarà tota la conversa i "
-"Geary mostrarà el primer missatge destacat de la conversa en tornar."
+"Gale mostrarà el primer missatge destacat de la conversa en tornar."
 
 #. (itstool) path: section/p
 #: C/overview.page:84
@@ -783,12 +783,12 @@ msgstr "Preferències"
 #. (itstool) path: page/p
 #: C/preferences.page:12
 msgid ""
-"Geary allows you to customise how it works via its <gui "
+"Gale allows you to customise how it works via its <gui "
 "style=\"group\">Preferences</gui> window. To open the window, select <gui "
 "style=\"menuitem\">Preferences</gui> from the application menu on the main "
 "window's toolbar. You can change the following options:"
 msgstr ""
-"Geary us permet personalitzar el seu funcionament utilitzant la finestra "
+"Gale us permet personalitzar el seu funcionament utilitzant la finestra "
 "<gui style=\"group\">Preferències</gui>. Per a obrir la finestra, seleccioneu "
 "<gui style=\"menuitem\">Preferències</gui> al menú de l'aplicació a la barra"
 " d'eines de la finestra principal. Podeu canviar les opcions següents:"
@@ -801,13 +801,13 @@ msgstr "<gui>Automàticament seleccionar el següent missatge</gui>"
 #. (itstool) path: item/p
 #: C/preferences.page:20
 msgid ""
-"When this option is enabled, Geary automatically selects the latest message "
+"When this option is enabled, Gale automatically selects the latest message "
 "in a folder when you enter the folder. In addition, after archiving a "
-"message, Geary automatically selects an adjacent message."
+"message, Gale automatically selects an adjacent message."
 msgstr ""
-"Quan aquesta opció està activada, Geary selecciona automàticament l'últim "
+"Quan aquesta opció està activada, Gale selecciona automàticament l'últim "
 "missatge de la carpeta quan hi entreu. A més, després d'arxivar un missatge,"
-" Geary selecciona automàticament un missatge adjacent."
+" Gale selecciona automàticament un missatge adjacent."
 
 #. (itstool) path: item/title
 #: C/preferences.page:26
@@ -863,11 +863,11 @@ msgstr "<gui>Trobar nou correu quan es tanqui</gui>"
 #. (itstool) path: item/p
 #: C/preferences.page:45
 msgid ""
-"Geary will watch your accounts for new mail even when the main window is not"
+"Gale will watch your accounts for new mail even when the main window is not"
 " open. To do this, it will silently start when you log in to your computer, "
 "and it will continue to run after you close all windows."
 msgstr ""
-"Geary vigilarà els vostres comptes per a trobar un correu nou, fins i tot quan"
+"Gale vigilarà els vostres comptes per a trobar un correu nou, fins i tot quan"
 " la finestra principal no estigui oberta. Per a fer-ho, s'iniciarà "
 "silenciosament quan inicieu la sessió al vostre ordinador i seguirà "
 "funcionant després de tancar totes les finestres."
@@ -880,13 +880,13 @@ msgstr "Cercar"
 #. (itstool) path: page/p
 #: C/search.page:12
 msgid ""
-"Geary supports a per-account full text search. To start a search, select a "
+"Gale supports a per-account full text search. To start a search, select a "
 "folder associated with the account you'd like to search against. Then click "
 "the search box in the toolbar (or press "
 "<keyseq><key>Ctrl</key><key>S</key></keyseq>) and start typing. Results will"
 " appear after a brief delay."
 msgstr ""
-"Geary admet una cerca de text completa per compte. Per a iniciar una cerca, "
+"Gale admet una cerca de text completa per compte. Per a iniciar una cerca, "
 "seleccioneu una carpeta associada al compte què voleu cercar. A continuació,"
 " feu clic al quadre de cerca a la barra d'eines (o premeu "
 "<keyseq><key>Ctrl</key><key>S</key></keyseq>) i comenceu a teclejar. Els "
@@ -904,12 +904,12 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/search.page:19
 msgid ""
-"Keywords that match your search are highlighted in the message view. Geary "
+"Keywords that match your search are highlighted in the message view. Gale "
 "will match different forms of the same word, for example searching for "
 "\"walk\" will also match \"walking\" and \"walked.\""
 msgstr ""
 "Les paraules clau que coincideixen amb la vostra cerca es destaquen a la "
-"vista de missatges. Geary cerca diferents formes d'una mateixa paraula, per "
+"vista de missatges. Gale cerca diferents formes d'una mateixa paraula, per "
 "exemple la cerca \"caminar\" també coincidirà amb \"caminant\" i "
 "\"caminat\"."
 
@@ -920,9 +920,9 @@ msgstr "Operadors de cerca"
 
 #. (itstool) path: section/p
 #: C/search.page:24
-msgid "Geary supports the following operators to limit the scope of searches:"
+msgid "Gale supports the following operators to limit the scope of searches:"
 msgstr ""
-"Geary admet els operadors següents per a limitar l'abast de les cerques:"
+"Gale admet els operadors següents per a limitar l'abast de les cerques:"
 
 #. (itstool) path: td/p
 #: C/search.page:27
@@ -1058,12 +1058,12 @@ msgstr "Dreceres de teclat"
 #. (itstool) path: section/p
 #: C/shortcuts.page:14
 msgid ""
-"Geary has keyboard shortcuts for most common operations. Use the built-in "
+"Gale has keyboard shortcuts for most common operations. Use the built-in "
 "help to discover the full list. To open the shortcuts help, select <gui "
 "style=\"menuitem\">Keyboard Shortcuts</gui> from the application menu on the"
 " main window's toolbar, or using the keyboard shortcuts listed below."
 msgstr ""
-"Geary té dreceres de teclat per a les operacions més habituals. Utilitzeu "
+"Gale té dreceres de teclat per a les operacions més habituals. Utilitzeu "
 "l'ajuda integrada per a conèixer la llista completa. Per a obrir l'ajuda de les "
 "dreceres, seleccioneu <gui style=\"menuitem\">Dreceres de teclat</gui> al "
 "menú de l'aplicació de la barra d'eines de la finestra principal, o bé "
@@ -1073,10 +1073,10 @@ msgstr ""
 #: C/shortcuts.page:20
 msgid ""
 "The following keyboard shortcuts can be used to access on-line help from "
-"Geary:"
+"Gale:"
 msgstr ""
 "Les següents dreceres de teclat es poden utilitzar per a accedir a l'ajuda en "
-"línia de Geary:"
+"línia de Gale:"
 
 #. (itstool) path: td/p
 #: C/shortcuts.page:24
@@ -1164,11 +1164,11 @@ msgstr "Marcar missatges com a llegits o no llegits"
 #. (itstool) path: section/p
 #: C/star.page:19
 msgid ""
-"Geary marks messages as read automatically as you read them. To manually "
+"Gale marks messages as read automatically as you read them. To manually "
 "toggle a conversation as read or unread, click the circle icon in the "
 "conversation list."
 msgstr ""
-"Geary marca els missatges de forma automàtica mentre els llegiu. Per a "
+"Gale marca els missatges de forma automàtica mentre els llegiu. Per a "
 "commutar manualment una conversa entre llegida i no llegida, feu clic a la "
 "icona amb un cercle a la llista de converses."
 
@@ -1230,13 +1230,13 @@ msgstr "Desfer l'enviament"
 #. (itstool) path: note/p
 #: C/write.page:24
 msgid ""
-"When sending an email, Geary will wait 5 seconds before delivering the "
+"When sending an email, Gale will wait 5 seconds before delivering the "
 "message. During this time, you will be able to click <gui "
 "style=\"button\">Undo</gui> on the pop-up notification that appears or type "
 "<keyseq><key>Ctrl</key><key>Z</key></keyseq> to re-open the email, and make "
 "more changes to it."
 msgstr ""
-"Quan s'envia un correu electrònic, Geary espera 5 segons abans d'enviar-lo. "
+"Quan s'envia un correu electrònic, Gale espera 5 segons abans d'enviar-lo. "
 "Durant aquest temps, podreu fer clic a <gui style=\"button\">Desfés</gui> a "
 "la finestra emergent que apareix, o teclegeu "
 "<keyseq><key>Ctrl</key><key>Z</key></keyseq> per a reobrir el correu i fer-hi "
@@ -1246,7 +1246,7 @@ msgstr ""
 #: C/write.page:32
 msgid ""
 "When entering an email address in the <gui style=\"input\">To</gui> and <gui"
-" style=\"input\">Cc</gui> fields, Geary will provide suggestions from your "
+" style=\"input\">Cc</gui> fields, Gale will provide suggestions from your "
 "desktop address book and from previously sent and received email messages. "
 "To choose one of these suggestions, simply click on it. In addition, <gui "
 "style=\"input\">Bcc</gui> and <gui style=\"input\">Reply-to</gui> fields can"
@@ -1254,7 +1254,7 @@ msgid ""
 "the formatting toolbar menu."
 msgstr ""
 "Quan s'introdueix una adreça de correu electrònic als camps <gui "
-"style=\"input\">Per a</gui> i <gui style=\"input\">Cc</gui>, Geary "
+"style=\"input\">Per a</gui> i <gui style=\"input\">Cc</gui>, Gale "
 "proporciona suggeriments de la vostra llibreta d'adreces i dels missatges de"
 " correu electrònic enviats i rebuts anteriorment. Per a seleccionar un "
 "d'aquests suggeriments, només cal que hi feu clic. A més, els camps <gui "
@@ -1313,11 +1313,11 @@ msgstr "Formata el text, les imatges i els adjunts"
 #. (itstool) path: section/p
 #: C/write.page:63
 msgid ""
-"Geary's email composer lets you use text styles such as <em>bold</em> and "
+"Gale's email composer lets you use text styles such as <em>bold</em> and "
 "<em>italic</em>, indent text to quote it and links to web pages. Simply "
 "select the text and click the appropriate button on the formatting toolbar."
 msgstr ""
-"L'editor de correu electrònic de Geary's us permet utilitzar estils com "
+"L'editor de correu electrònic de Gale's us permet utilitzar estils com "
 "<em>negreta</em> i <em>itàlic</em>, indentar el text per a citar-lo i enllaçar"
 " a pàgines web. Simplement seleccioneu el text i feu clic al botó adequat a "
 "la barra d'eines de format."
@@ -1399,12 +1399,12 @@ msgstr "Comprovar l'ortografia"
 #. (itstool) path: section/p
 #: C/write.page:100
 msgid ""
-"Geary supports spell-checking your composed email in one or more languages, "
+"Gale supports spell-checking your composed email in one or more languages, "
 "as you type. To enable spell-checking, first ensure your computer has spell-"
 "check dictionaries installed for the desired languages. Consult your "
 "computer's help to determine how to install dictionaries if not present."
 msgstr ""
-"Geary admet la revisió ortogràfica del vostre correu electrònic en un o "
+"Gale admet la revisió ortogràfica del vostre correu electrònic en un o "
 "diversos idiomes, mentre escriviu. Per a habilitar la correcció ortogràfica, "
 "primer assegureu-vos que l'ordinador tingui instal·lats els diccionaris de "
 "correcció ortogràfica dels idiomes desitjats. Consulteu l'ajuda de "
@@ -1437,10 +1437,10 @@ msgstr "Desar esborranys i recuperar missatges descartats"
 #. (itstool) path: section/p
 #: C/write.page:119
 msgid ""
-"For mail servers that support drafts, Geary will automatically save the "
+"For mail servers that support drafts, Gale will automatically save the "
 "message as you type on the server after a short delay."
 msgstr ""
-"Per als servidors de correu que admeten esborranys, Geary desarà "
+"Per als servidors de correu que admeten esborranys, Gale desarà "
 "automàticament el missatge mentre escriviu al servidor després d'un cert "
 "temps."
 
@@ -1457,8 +1457,8 @@ msgstr ""
 
 #. (itstool) path: section/p
 #: C/write.page:127
-msgid "Geary will delete the draft when you send the message."
-msgstr "Geary esborrarà l'esborrany quan envieu el missatge."
+msgid "Gale will delete the draft when you send the message."
+msgstr "Gale esborrarà l'esborrany quan envieu el missatge."
 
 #. (itstool) path: note/p
 #: C/write.page:130
@@ -1485,18 +1485,18 @@ msgstr "Missatges en text pla"
 #. (itstool) path: section/p
 #: C/write.page:143
 msgid ""
-"Geary can also send plain text messages. In the drop-down menu, check or "
+"Gale can also send plain text messages. In the drop-down menu, check or "
 "uncheck <gui style=\"menu\">Rich Text</gui> to toggle between plain text and"
 " rich text mode. Plain text mode is useful when sending email to mailing "
 "lists that prohibit rich text (HTML) messages, or when sending email to "
-"people that do no use modern clients like Geary."
+"people that do no use modern clients like Gale."
 msgstr ""
-"Geary també pot enviar missatges de text pla. Al menú desplegable, marqueu o"
+"Gale també pot enviar missatges de text pla. Al menú desplegable, marqueu o"
 " desmarqueu <gui style=\"menu\">Text enriquit</gui> per a canviar entre el "
 "text de text pla i el mode de text enriquit. El mode text pla és útil per a "
 "enviar missatges de correu electrònic a llistes de distribució que "
 "prohibeixen els missatges de text enriquit (HTML) o per a enviar a correu "
-"electrònic a persones que no utilitzen clients moderns com Geary."
+"electrònic a persones que no utilitzen clients moderns com Gale."
 
 #. (itstool) path: section/p
 #: C/write.page:150

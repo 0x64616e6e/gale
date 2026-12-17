@@ -12,10 +12,10 @@
  * the account's credentials mediator), cached, and refreshed when the
  * server rejects them. Tokens are never logged.
  */
-/** Logs each request when GEARY_GMAIL_API_TRACE=1 is set. */
-private bool GEARY_GMAIL_API_TRACE = false;
+/** Logs each request when GALE_GMAIL_API_TRACE=1 is set. */
+private bool GALE_GMAIL_API_TRACE = false;
 
-internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
+internal class Gale.GmailApi.RestClient : BaseObject, Logging.Source {
 
     private const string DEFAULT_BASE = "https://gmail.googleapis.com/";
     private const string API_PATH = "gmail/v1/users/me/";
@@ -86,14 +86,14 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
         this.account = account;
         this.session = new Soup.Session();
         this.session.timeout = TIMEOUT_SEC;
-        this.session.user_agent = "Geary/" + Config.VERSION;
+        this.session.user_agent = "Gale/" + Config.VERSION;
         this.token_source = new MediatorTokenSource(account);
         string? test_url = get_test_url();
         if (test_url != null) {
             this.base_url = test_url;
         }
-        GEARY_GMAIL_API_TRACE =
-            GLib.Environment.get_variable("GEARY_GMAIL_API_TRACE") == "1";
+        GALE_GMAIL_API_TRACE =
+            GLib.Environment.get_variable("GALE_GMAIL_API_TRACE") == "1";
     }
 
     /** Returns the address of the API, to check if it is reachable. */
@@ -117,9 +117,9 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
         );
     }
 
-    /** Returns `GEARY_GMAIL_API_BASE_URL` if it is usable. */
+    /** Returns `GALE_GMAIL_API_BASE_URL` if it is usable. */
     private static string? get_test_url() {
-        string? url = GLib.Environment.get_variable("GEARY_GMAIL_API_BASE_URL");
+        string? url = GLib.Environment.get_variable("GALE_GMAIL_API_BASE_URL");
         return (url != null && is_loopback_url(url)) ? url : null;
     }
 
@@ -234,7 +234,7 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
                     msg, GLib.Priority.DEFAULT, cancellable
                 );
                 uint status = msg.status_code;
-                if (GEARY_GMAIL_API_TRACE) {
+                if (GALE_GMAIL_API_TRACE) {
                     debug("%s %s: HTTP %u, %zu bytes",
                           method, url, status, response.get_size());
                 }
@@ -349,7 +349,7 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
 
     private async void acquire(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        if (GEARY_GMAIL_API_TRACE && this.in_flight >= MAX_CONCURRENT) {
+        if (GALE_GMAIL_API_TRACE && this.in_flight >= MAX_CONCURRENT) {
             debug("Request queued, %d in flight, %d waiting",
                   this.in_flight, this.waiting.size);
         }

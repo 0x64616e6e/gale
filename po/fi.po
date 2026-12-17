@@ -1,5 +1,5 @@
-# po/geary.pot
-# PO message string template file for Geary email client
+# po/gale.pot
+# PO message string template file for Gale email client
 # Copyright 2016 Software Freedom Conservancy Inc.
 # This file is distributed under the GNU LGPL, version 2.1.
 #
@@ -8,7 +8,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: geary-0.4.1\n"
+"Project-Id-Version: gale-0.4.1\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/geary/issues/\n"
 "POT-Creation-Date: 2025-12-12 00:02+0000\n"
 "PO-Revision-Date: 2026-03-08 18:40+0200\n"
@@ -21,125 +21,125 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.8\n"
 
-#: desktop/geary-attach.contract.desktop.in:2
+#: desktop/gale-attach.contract.desktop.in:2
 msgid "Send by email"
 msgstr "Lähetä sähköpostitse"
 
-#: desktop/geary-attach.contract.desktop.in:5
-msgid "Send files using Geary"
-msgstr "Lähetä tiedostoja Gearylla"
+#: desktop/gale-attach.contract.desktop.in:5
+msgid "Send files using Gale"
+msgstr "Lähetä tiedostoja Galella"
 
 #. Translators: The application name
-#: desktop/geary-autostart.desktop.in.in:2
-#: desktop/org.gnome.Geary.desktop.in.in:2
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:11
+#: desktop/gale-autostart.desktop.in.in:2
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:2
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:11
 #: src/client/accounts/accounts-editor-servers-pane.vala:551
 #: src/client/application/application-main-window.vala:710
-msgid "Geary"
-msgstr "Geary"
+msgid "Gale"
+msgstr "Gale"
 
-#: desktop/geary-autostart.desktop.in.in:3
-#: desktop/org.gnome.Geary.desktop.in.in:3
+#: desktop/gale-autostart.desktop.in.in:3
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:3
 msgid "Email"
 msgstr "Sähköposti"
 
 #. Translators: The application's summary / tagline
-#: desktop/geary-autostart.desktop.in.in:4
-#: desktop/org.gnome.Geary.desktop.in.in:4
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:15
+#: desktop/gale-autostart.desktop.in.in:4
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:4
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:15
 #: src/client/application/application-client.vala:18
 msgid "Send and receive email"
 msgstr "Lähetä ja vastaanota sähköpostia"
 
 #. Translators: These are desktop search terms. Do not translate semicolons, end line with a semicolon.
-#: desktop/geary-autostart.desktop.in.in:6
+#: desktop/gale-autostart.desktop.in.in:6
 msgid "Email;E-mail;Mail;"
 msgstr "Email;E-mail;Mail;Sähköposti;Maili;posti;"
 
 #. Translators: These are desktop search terms. Do not translate semicolons, end line with a semicolon.
-#: desktop/org.gnome.Geary.desktop.in.in:6
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:6
 msgid "Mail;E-mail;email;IMAP;GMail;Yahoo;Hotmail;Outlook;"
 msgstr "Mail;E-mail;email;IMAP;GMail;Yahoo;Hotmail;Outlook;sähköposti;"
 
-#: desktop/org.gnome.Geary.desktop.in.in:23
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:23
 msgid "Compose Message"
 msgstr "Lähetä viesti"
 
-#: desktop/org.gnome.Geary.desktop.in.in:27
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:27
 msgid "New Window"
 msgstr "Uusi ikkuna"
 
-#: desktop/org.gnome.Geary.gschema.xml:8
+#: desktop/io.github.dragosboca.Gale.gschema.xml:8
 msgid "Maximize window"
 msgstr "Suurenna ikkuna"
 
-#: desktop/org.gnome.Geary.gschema.xml:9
+#: desktop/io.github.dragosboca.Gale.gschema.xml:9
 msgid "True if the application window is maximized, false otherwise."
 msgstr "Tosi jos sovelluksen ikkuna on suurennettu, muuten epätosi."
 
-#: desktop/org.gnome.Geary.gschema.xml:14
+#: desktop/io.github.dragosboca.Gale.gschema.xml:14
 msgid "Width of window"
 msgstr "Ikkunan leveys"
 
-#: desktop/org.gnome.Geary.gschema.xml:15
+#: desktop/io.github.dragosboca.Gale.gschema.xml:15
 msgid "The last recorded width of the application window."
 msgstr "Viimeisin sovelluksen ikkunan tallennettu leveys."
 
-#: desktop/org.gnome.Geary.gschema.xml:20
+#: desktop/io.github.dragosboca.Gale.gschema.xml:20
 msgid "Height of window"
 msgstr "Ikkunan korkeus"
 
-#: desktop/org.gnome.Geary.gschema.xml:21
+#: desktop/io.github.dragosboca.Gale.gschema.xml:21
 msgid "The last recorded height of the application window."
 msgstr "Viimeisin sovelluksen ikkunan tallennettu korkeus."
 
-#: desktop/org.gnome.Geary.gschema.xml:26
+#: desktop/io.github.dragosboca.Gale.gschema.xml:26
 msgid "Show/hide formatting toolbar"
 msgstr "Näytä/piilota muotoilupalkki"
 
-#: desktop/org.gnome.Geary.gschema.xml:27
+#: desktop/io.github.dragosboca.Gale.gschema.xml:27
 msgid "True if the formatting toolbar in the composer is shown."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:32
+#: desktop/io.github.dragosboca.Gale.gschema.xml:32
 msgid "Autoselect next message"
 msgstr "Valitse automaattisesti seuraava viesti"
 
-#: desktop/org.gnome.Geary.gschema.xml:33
+#: desktop/io.github.dragosboca.Gale.gschema.xml:33
 msgid "True if we should autoselect the next available conversation."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:38
+#: desktop/io.github.dragosboca.Gale.gschema.xml:38
 msgid "Display message previews"
 msgstr "Näytä viestien esikatselut"
 
-#: desktop/org.gnome.Geary.gschema.xml:39
+#: desktop/io.github.dragosboca.Gale.gschema.xml:39
 msgid "True if we should display a short preview of each message."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:44
+#: desktop/io.github.dragosboca.Gale.gschema.xml:44
 msgid "Override colors in HTML emails"
 msgstr "Korvaa värit HTML-sähköpostiviesteissä"
 
-#: desktop/org.gnome.Geary.gschema.xml:45
+#: desktop/io.github.dragosboca.Gale.gschema.xml:45
 msgid ""
 "Overrides the original colors in HTML messages to integrate better with the "
 "app theme."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:50
+#: desktop/io.github.dragosboca.Gale.gschema.xml:50
 msgid "Move messages by default"
 msgstr "Siirrä viestit oletuksena"
 
-#: desktop/org.gnome.Geary.gschema.xml:51
+#: desktop/io.github.dragosboca.Gale.gschema.xml:51
 msgid "When tagging a message, move it to destination folder."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:56
+#: desktop/io.github.dragosboca.Gale.gschema.xml:56
 msgid "Use single key shortcuts"
 msgstr "Käytä yhden näppäimen pikanäppäimiä"
 
-#: desktop/org.gnome.Geary.gschema.xml:57
+#: desktop/io.github.dragosboca.Gale.gschema.xml:57
 msgid ""
 "Enables shortcuts for email actions that do not require pressing <Ctrl> to "
 "emulate those used by Gmail."
@@ -147,91 +147,91 @@ msgstr ""
 "Ottaa käyttöön sähköpostitoiminnoille pikanäppäimet, jotka eivät vaadi "
 "painikkeen <Ctrl> painamista. Tavoittelee Gmailin toiminnallisuutta."
 
-#: desktop/org.gnome.Geary.gschema.xml:64
+#: desktop/io.github.dragosboca.Gale.gschema.xml:64
 msgid "Languages that shall be used in the spell checker"
 msgstr "Oikoluvussa käytettävät kielet"
 
-#: desktop/org.gnome.Geary.gschema.xml:65
+#: desktop/io.github.dragosboca.Gale.gschema.xml:65
 msgid ""
 "A list of POSIX locales, with the empty list disabling spell checking and "
 "the null list using desktop languages by default."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:72
+#: desktop/io.github.dragosboca.Gale.gschema.xml:72
 msgid "Languages that are displayed in the spell checker popover"
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:73
+#: desktop/io.github.dragosboca.Gale.gschema.xml:73
 msgid ""
 "List of languages that are always displayed in the popover of the spell "
 "checker."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:78
+#: desktop/io.github.dragosboca.Gale.gschema.xml:78
 msgid "Run application in background on logon and when closed"
 msgstr "Suorita sovellus taustalla kirjautumisen yhteydessä tai suljettaessa"
 
-#: desktop/org.gnome.Geary.gschema.xml:79
+#: desktop/io.github.dragosboca.Gale.gschema.xml:79
 msgid "True to run application in background."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:84
+#: desktop/io.github.dragosboca.Gale.gschema.xml:84
 msgid "Ask when opening an attachment"
 msgstr "Kysy liitettä avattaessa"
 
-#: desktop/org.gnome.Geary.gschema.xml:85
+#: desktop/io.github.dragosboca.Gale.gschema.xml:85
 msgid "True to ask when opening an attachment."
 msgstr "Tosi jos liitteen avaamisesta kysytään."
 
-#: desktop/org.gnome.Geary.gschema.xml:90
+#: desktop/io.github.dragosboca.Gale.gschema.xml:90
 msgid "Whether to compose emails in HTML"
 msgstr "Muodostetaanko lähetettävät viestit HTML-muodossa"
 
-#: desktop/org.gnome.Geary.gschema.xml:91
+#: desktop/io.github.dragosboca.Gale.gschema.xml:91
 msgid "True to compose emails in HTML; false for plain text."
 msgstr ""
 "Tosi jos viestit muodostetaan HTML:nä, epätosi jos viestit muodostetaan "
 "raakatekstinä."
 
-#: desktop/org.gnome.Geary.gschema.xml:96
+#: desktop/io.github.dragosboca.Gale.gschema.xml:96
 msgid "Advisory strategy for full-text searching"
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:97
+#: desktop/io.github.dragosboca.Gale.gschema.xml:97
 msgid ""
 "Acceptable values are “exact”, “conservative”, “aggressive”, and “horizon”."
 msgstr ""
 "Hyväksyttävät arvot ovat “exact”, “conservative”, “aggressive” ja “horizon”."
 
-#: desktop/org.gnome.Geary.gschema.xml:102
+#: desktop/io.github.dragosboca.Gale.gschema.xml:102
 msgid "Zoom of conversation viewer"
 msgstr "Keskustelunäkymän suurennus"
 
-#: desktop/org.gnome.Geary.gschema.xml:103
+#: desktop/io.github.dragosboca.Gale.gschema.xml:103
 msgid "The zoom to apply on the conservation view."
 msgstr "Keskustelunäkymään toteutettava zoomaustaso."
 
-#: desktop/org.gnome.Geary.gschema.xml:108
+#: desktop/io.github.dragosboca.Gale.gschema.xml:108
 msgid "Size of detached composer window"
 msgstr "Irrotetun lähetysikkunan koko"
 
-#: desktop/org.gnome.Geary.gschema.xml:109
+#: desktop/io.github.dragosboca.Gale.gschema.xml:109
 msgid "The last recorded size of the detached composer window."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:114
+#: desktop/io.github.dragosboca.Gale.gschema.xml:114
 msgid "Allow images for these domains"
 msgstr "Salli kuvat näistä verkkotunnuksista"
 
-#: desktop/org.gnome.Geary.gschema.xml:115
+#: desktop/io.github.dragosboca.Gale.gschema.xml:115
 msgid "Images from these domains will be trusted"
 msgstr "Kuvat, jotka ovat näistä verkkotunnuksista, ovat luotettuja"
 
-#: desktop/org.gnome.Geary.gschema.xml:120
+#: desktop/io.github.dragosboca.Gale.gschema.xml:120
 msgid "Undo sending email delay"
 msgstr "Sähköpostin lähettämisen kumoamisen viive"
 
-#: desktop/org.gnome.Geary.gschema.xml:121
+#: desktop/io.github.dragosboca.Gale.gschema.xml:121
 msgid ""
 "The number of seconds to wait before sending an email. Set to zero or less "
 "to disable."
@@ -239,49 +239,49 @@ msgstr ""
 "Aika sekunneissa, mikä odotetaan ennen viestin lähettämistä. Aseta nollaksi "
 "tai pienemmäksi luvuksi poistaaksesi käytöstä."
 
-#: desktop/org.gnome.Geary.gschema.xml:127
+#: desktop/io.github.dragosboca.Gale.gschema.xml:127
 msgid "Brief notification display time"
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:128
+#: desktop/io.github.dragosboca.Gale.gschema.xml:128
 msgid ""
 "The length of time in seconds for which brief notifications should be "
 "displayed."
 msgstr ""
 
-#: desktop/org.gnome.Geary.gschema.xml:134
+#: desktop/io.github.dragosboca.Gale.gschema.xml:134
 msgid "List of optional plugins"
 msgstr "Luettelo valinnaisista liitännäisistä"
 
-#: desktop/org.gnome.Geary.gschema.xml:135
+#: desktop/io.github.dragosboca.Gale.gschema.xml:135
 msgid "Plugins listed here will be loaded on startup."
 msgstr "Tässä listatut liitännäiset ladataan sovelluksen käynnistyessä."
 
-#: desktop/org.gnome.Geary.gschema.xml:140
+#: desktop/io.github.dragosboca.Gale.gschema.xml:140
 msgid "Whether we migrated the old settings"
 msgstr "Tehtiinkö vanhojen asetusten migraatio"
 
-#: desktop/org.gnome.Geary.gschema.xml:141
+#: desktop/io.github.dragosboca.Gale.gschema.xml:141
 msgid ""
 "False to check for the old “org.yorba.geary”-schema and copy its values."
 msgstr ""
 
 #. Translators: The development team's name
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:13
-msgid "Geary Development Team"
-msgstr "Geary-kehitystiimi"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:13
+msgid "Gale Development Team"
+msgstr "Gale-kehitystiimi"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:17
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:17
 msgid ""
-"Geary is an email application built around conversations, for the GNOME "
+"Gale is an email application built around conversations, for the GNOME "
 "desktop. It allows you to read, find and send email with a straightforward, "
 "modern interface."
 msgstr ""
-"Geary on keskustelujen ympärille rakennettu sähköpostisovellus Gnome-"
+"Gale on keskustelujen ympärille rakennettu sähköpostisovellus Gnome-"
 "työpöydälle. Sen avulla voit lukea, etsiä ja lähettää sähköpostia modernin "
 "käyttöliittymän kautta."
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:22
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:22
 msgid ""
 "Conversations allow you to read a complete discussion without having to find "
 "and click from message to message."
@@ -289,45 +289,45 @@ msgstr ""
 "Keskusteluiden avulla voit lukea koko viestiketjun ilman, että joudut "
 "napsauttamaan viestistä toiseen itse."
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:26
-msgid "Geary’s features include:"
-msgstr "Gearyn ominaisuuksiin kuuluu muun muassa:"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:26
+msgid "Gale’s features include:"
+msgstr "Galen ominaisuuksiin kuuluu muun muassa:"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:28
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:28
 msgid "Quick email account setup"
 msgstr "Nopea sähköpostitilin asetusten teko"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:29
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:29
 msgid "Shows related messages together in conversations"
 msgstr "Näyttää toisiinsa liittyvät viestit yhdessä keskustelumuodossa"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:30
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:30
 msgid "Fast, full text and keyword search"
 msgstr "Nopea haku koko tekstin ja avainsanojen tuella"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:31
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:31
 msgid "Full-featured HTML and plain text message composer"
 msgstr "Monipuolinen HTML- ja raakatekstilähetys"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:32
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:32
 msgid "Desktop notification of new mail"
 msgstr "Työpöytäilmoitukset uusista viesteistä"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:33
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:33
 msgid "Compatible with GMail, Yahoo! Mail, Outlook.com and other IMAP servers"
 msgstr ""
 "Yhteensopiva GMailin, Yahoo! Mailin, Outlook.comin ja muiden IMAP-"
 "palvelinten kanssa"
 
 #. Translators: A screenshot description.
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:50
-msgid "Geary displaying a conversation"
-msgstr "Geary ja viestiketju"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:50
+msgid "Gale displaying a conversation"
+msgstr "Gale ja viestiketju"
 
 #. Translators: A screenshot description.
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:55
-msgid "Geary showing the rich text composer"
-msgstr "Geary ja viestin kirjoitusikkuna"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:55
+msgid "Gale showing the rich text composer"
+msgstr "Gale ja viestin kirjoitusikkuna"
 
 #. Translators: In-app notification label, when
 #. the app had a problem pinning an otherwise
@@ -485,10 +485,10 @@ msgstr "Poista tili: %s"
 
 #: src/client/accounts/accounts-editor-edit-pane.vala:221
 msgid ""
-"This will remove it from Geary and delete locally cached email data from "
+"This will remove it from Gale and delete locally cached email data from "
 "your computer. Nothing will be deleted from your service provider."
 msgstr ""
-"Tilin poistaminen poistaa tilin Gearysta ja poistaa kaikki paikallisesti "
+"Tilin poistaminen poistaa tilin Galesta ja poistaa kaikki paikallisesti "
 "tietokoneelle tallennetut tiedot. Mitään tietoja ei poisteta "
 "palveluntarjoajan palvelimelta."
 
@@ -750,7 +750,7 @@ msgstr "Tiliä ei päivitetty: %s"
 
 #. Translators: This label describes the program that
 #. created the account, e.g. an SSO service like GOA, or
-#. locally by Geary.
+#. locally by Gale.
 #: src/client/accounts/accounts-editor-servers-pane.vala:536
 msgid "Account source"
 msgstr "Tilin lähde"
@@ -820,7 +820,7 @@ msgstr "Tekijänoikeus 2016 © Software Freedom Conservancy Inc."
 
 #: src/client/application/application-client.vala:20
 msgid "Copyright © 2016-2021 Geary Development Team."
-msgstr "Tekijänoikeus 2016-2021 Geary-kehitystiimi."
+msgstr "Tekijänoikeus 2016-2021 Gale-kehitystiimi."
 
 #. / Command line option
 #: src/client/application/application-client.vala:77
@@ -893,12 +893,12 @@ msgstr "Näytä sovelluksen versio"
 
 #. / Application runtime information label
 #: src/client/application/application-client.vala:243
-msgid "Geary version"
-msgstr "Geary-versio"
+msgid "Gale version"
+msgstr "Gale-versio"
 
 #. / Application runtime information label
 #: src/client/application/application-client.vala:245
-msgid "Geary revision"
+msgid "Gale revision"
 msgstr ""
 
 #. / Application runtime information label
@@ -946,8 +946,8 @@ msgid "Installation prefix"
 msgstr ""
 
 #: src/client/application/application-client.vala:544
-msgid "Visit the Geary web site"
-msgstr "Vieraile Gearyn verkkosivustolla"
+msgid "Visit the Gale web site"
+msgstr "Vieraile Galen verkkosivustolla"
 
 #: src/client/application/application-client.vala:545
 #, c-format
@@ -1083,7 +1083,7 @@ msgid ""
 "\n"
 "%s\n"
 "\n"
-"Geary can rebuild the database and re-synchronize with the server or exit.\n"
+"Gale can rebuild the database and re-synchronize with the server or exit.\n"
 "\n"
 "Rebuilding the database will destroy all local email and its attachments. "
 "<b>The mail on the your server will not be affected.</b>"
@@ -1094,7 +1094,7 @@ msgstr ""
 "\n"
 "%s\n"
 "\n"
-"Geary voi rakentaa tietokannan uudelleen ja synkronoida sen uudelleen "
+"Gale voi rakentaa tietokannan uudelleen ja synkronoida sen uudelleen "
 "palvelimen kanssa tai sulkeutua.\n"
 "\n"
 "Tietokannan rakentaminen uudelleen poistaa kaikki paikalliset viestit ja "
@@ -1231,8 +1231,8 @@ msgid "Empty all email from your %s folder?"
 msgstr "Poistetaanko kaikki viesit \"%s\"-kansiosta?"
 
 #: src/client/application/application-main-window.vala:1422
-msgid "This removes the email from Geary and your email server."
-msgstr "Tämä poistaa viestit Gearysta ja sähköpostipalvelimelta."
+msgid "This removes the email from Gale and your email server."
+msgstr "Tämä poistaa viestit Galesta ja sähköpostipalvelimelta."
 
 #: src/client/application/application-main-window.vala:1423
 msgid "This cannot be undone."
@@ -1268,8 +1268,8 @@ msgid "%s (%d)"
 msgstr "%s (%d)"
 
 #: src/client/application/application-startup-manager.vala:78
-msgid "Geary wants to run in background"
-msgstr "Geary haluaa olla käynnissä taustalla"
+msgid "Gale wants to run in background"
+msgstr "Gale haluaa olla käynnissä taustalla"
 
 #. Translators: The first argument will be a
 #. description of the document type, the second will
@@ -1414,8 +1414,8 @@ msgstr "_Tarkkaile uusia viestejä suljettuna"
 
 #. / Translators: Preferences tooltip
 #: src/client/components/components-preferences-window.vala:162
-msgid "Geary will keep running after all windows are closed"
-msgstr "Geary jatkaa käynnissä olemista kun kaikki ikkunat on suljettu"
+msgid "Gale will keep running after all windows are closed"
+msgstr "Gale jatkaa käynnissä olemista kun kaikki ikkunat on suljettu"
 
 #. / Translators: Preferences label
 #: src/client/components/components-preferences-window.vala:172
@@ -1461,16 +1461,16 @@ msgstr "Tiliongelma"
 #. problem. String substitution is the account name.
 #: src/client/components/components-problem-report-info-bar.vala:40
 #, c-format
-msgid "Geary has encountered a problem with %s."
-msgstr "Geary kohtasi ongelman tilin %s kanssa."
+msgid "Gale has encountered a problem with %s."
+msgstr "Gale kohtasi ongelman tilin %s kanssa."
 
 #. Translators: Info bar sub-title for a generic
 #. account problem. String substitution is the
 #. account name.
 #: src/client/components/components-problem-report-info-bar.vala:53
 #, c-format
-msgid "Geary encountered a problem checking mail for %s."
-msgstr "Geary kohtasi ongelman tarkistaessa tilin %s viestejä."
+msgid "Gale encountered a problem checking mail for %s."
+msgstr "Gale kohtasi ongelman tarkistaessa tilin %s viestejä."
 
 #. Translators: Tooltip label for Retry button
 #: src/client/components/components-problem-report-info-bar.vala:57
@@ -1482,8 +1482,8 @@ msgstr "Yritä yhdistää uudelleen"
 #. account name
 #: src/client/components/components-problem-report-info-bar.vala:65
 #, c-format
-msgid "Geary encountered a problem sending email for %s."
-msgstr "Geary kohtasi ongelman lähettäessä sähköpostia vastaanottajalle %s."
+msgid "Gale encountered a problem sending email for %s."
+msgstr "Gale kohtasi ongelman lähettäessä sähköpostia vastaanottajalle %s."
 
 #. Translators: Tooltip label for Retry button
 #: src/client/components/components-problem-report-info-bar.vala:69
@@ -1493,8 +1493,8 @@ msgstr "Yritä lähettää uudelleen jonossa olevat viestit"
 #. Translators: Info bar title for a generic application
 #. problem.
 #: src/client/components/components-problem-report-info-bar.vala:76
-msgid "Geary has encountered a problem"
-msgstr "Geary kohtasi ongelman"
+msgid "Gale has encountered a problem"
+msgstr "Gale kohtasi ongelman"
 
 #. Translators: Info bar sub-title for a generic
 #. application problem.
@@ -2030,22 +2030,22 @@ msgstr ""
 
 #: src/client/dialogs/certificate-warning-dialog.vala:56
 msgid ""
-"Selecting “Don’t Trust This Server” will cause Geary not to access this "
+"Selecting “Don’t Trust This Server” will cause Gale not to access this "
 "server."
 msgstr ""
-"Valitsemalla “Älä luota tähän palvelimeen” Geary ei ota yhteyttä kyseiseen "
+"Valitsemalla “Älä luota tähän palvelimeen” Gale ei ota yhteyttä kyseiseen "
 "palvelimeen."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:58
-msgid "Geary will not add or update this email account."
-msgstr "Geary ei lisää tai päivitä tätä sähköpostitiliä."
+msgid "Gale will not add or update this email account."
+msgstr "Gale ei lisää tai päivitä tätä sähköpostitiliä."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:63
 msgid ""
-"Selecting “Don’t Trust This Server” will cause Geary to stop accessing this "
+"Selecting “Don’t Trust This Server” will cause Gale to stop accessing this "
 "account."
 msgstr ""
-"Valitsemalla “Älä luota tähän palvelimeen” Geary ei enää käytä kyseessä "
+"Valitsemalla “Älä luota tähän palvelimeen” Gale ei enää käytä kyseessä "
 "olevaa tiliä."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:69
@@ -2096,8 +2096,8 @@ msgstr "Yksityiskohdat"
 #. strings, and Glade doesn't support the "larger" size attribute. See this bug report for
 #. details: https://bugzilla.gnome.org/show_bug.cgi?id=679006
 #: src/client/dialogs/password-dialog.vala:16
-msgid "Geary requires your email password to continue"
-msgstr "Geary vaatii sähköpostisalasanasi jatkamista varten"
+msgid "Gale requires your email password to continue"
+msgstr "Gale vaatii sähköpostisalasanasi jatkamista varten"
 
 #: src/client/folder-list/folder-list-account-branch.vala:53
 msgid "Folders"
@@ -2508,7 +2508,7 @@ msgstr "---------- Edelleenlähetetty viesti ----------"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:605
 msgctxt "Search operator"
 msgid "attachment"
@@ -2521,7 +2521,7 @@ msgstr "liite"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:618
 msgctxt "Search operator"
 msgid "bcc"
@@ -2534,7 +2534,7 @@ msgstr "piilokopio"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:630
 msgctxt "Search operator"
 msgid "body"
@@ -2547,7 +2547,7 @@ msgstr "sisältö"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:642
 msgctxt "Search operator"
 msgid "cc"
@@ -2560,7 +2560,7 @@ msgstr "kopio"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:654
 msgctxt "Search operator"
 msgid "from"
@@ -2573,7 +2573,7 @@ msgstr "lähettäjä"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:668
 msgctxt "Search operator"
 msgid "subject"
@@ -2586,7 +2586,7 @@ msgstr "aihe"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:680
 msgctxt "Search operator"
 msgid "to"
@@ -2599,7 +2599,7 @@ msgstr "vastaanottaja"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:691
 msgctxt "Search operator value - mail addressed to the user"
 msgid "me"
@@ -2612,7 +2612,7 @@ msgstr "minulle"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:704
 msgctxt "Search operator value - mail sent by the user"
 msgid "me"
@@ -2627,7 +2627,7 @@ msgstr "minulta"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:719
 msgctxt "Search operator"
 msgid "is"
@@ -2640,7 +2640,7 @@ msgstr "on"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:729
 msgctxt "'is:' search operator value"
 msgid "unread"
@@ -2653,7 +2653,7 @@ msgstr "lukematon"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:739
 msgctxt "'is:' search operator value"
 msgid "read"
@@ -2666,7 +2666,7 @@ msgstr "luettu"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:749
 msgctxt "'is:' search operator value"
 msgid "starred"
@@ -2849,8 +2849,8 @@ msgid "Settings"
 msgstr "Asetukset"
 
 #: ui/accounts_editor_edit_pane.ui:228
-msgid "Remove this account from Geary"
-msgstr "Poista tämä tili Gearysta"
+msgid "Remove this account from Gale"
+msgstr "Poista tämä tili Galesta"
 
 #. This is a button in the account settings to show server settings.
 #: ui/accounts_editor_edit_pane.ui:247 ui/accounts_editor_servers_pane.ui:7
@@ -2866,8 +2866,8 @@ msgid "To get started, add an email provider above."
 msgstr "Aloita valitsemalla sähköpostipalvelusi tarjoaja."
 
 #: ui/accounts_editor_list_pane.ui:88
-msgid "Welcome to Geary"
-msgstr "Tervetuloa, käytössäsi on Geary"
+msgid "Welcome to Gale"
+msgstr "Tervetuloa, käytössäsi on Gale"
 
 #: ui/accounts_editor_servers_pane.ui:42
 msgid "Apply"
@@ -3214,8 +3214,8 @@ msgid "_Keyboard Shortcuts"
 msgstr "_Pikanäppäimet"
 
 #: ui/components-menu-application.ui:25
-msgid "_About Geary"
-msgstr "_Tietoja - Geary"
+msgid "_About Gale"
+msgstr "_Tietoja - Gale"
 
 #: ui/components-menu-conversation.ui:25
 msgid "Toggle as _Junk"
@@ -4043,8 +4043,8 @@ msgstr "_Tunnistaudu"
 #~ msgid "mail-send"
 #~ msgstr "mail-send"
 
-#~ msgid "org.gnome.Geary"
-#~ msgstr "org.gnome.Geary"
+#~ msgid "io.github.dragosboca.Gale"
+#~ msgstr "io.github.dragosboca.Gale"
 
 #~ msgid "Save drafts on server"
 #~ msgstr "Tallenna luonnokset palvelimelle"
@@ -4108,11 +4108,11 @@ msgstr "_Tunnistaudu"
 #~ msgstr "Ongelma oltaessa yhteydessä lähtevän postin palvelimeen"
 
 #~ msgid ""
-#~ "Geary did not understand a message from %s or vice versa, please file a "
+#~ "Gale did not understand a message from %s or vice versa, please file a "
 #~ "bug report"
 #~ msgstr ""
-#~ "Geary ei ymmärtänyt palvelimen %s viestiä tai palvelin ei ymmärtänyt "
-#~ "Gearyn viestiä.. Ilmoita tästä ongelmasta."
+#~ "Gale ei ymmärtänyt palvelimen %s viestiä tai palvelin ei ymmärtänyt "
+#~ "Galen viestiä.. Ilmoita tästä ongelmasta."
 
 #~ msgid ""
 #~ "Could not communicate with %s for %s, check the server name and try again "
@@ -4220,11 +4220,11 @@ msgstr "_Tunnistaudu"
 #~ msgstr "Yritä uudelleen"
 
 #~ msgid ""
-#~ "Geary encountered a problem connecting to an account.\n"
+#~ "Gale encountered a problem connecting to an account.\n"
 #~ "Please check your Internet connection, the server configuration and try "
 #~ "again."
 #~ msgstr ""
-#~ "Geary kohtasi ongelman yhdistäessä tiliin.\n"
+#~ "Gale kohtasi ongelman yhdistäessä tiliin.\n"
 #~ "Tarkista internetyhteytesi tila ja palvelimen asetukset, yritä sen "
 #~ "jälkeen uudelleen."
 
@@ -4320,8 +4320,8 @@ msgstr "_Tunnistaudu"
 #~ msgid "        • Invalid account nickname.\n"
 #~ msgstr "        • Virheellinen tilin nimi.\n"
 
-#~ msgid "        • Email address already added to Geary.\n"
-#~ msgstr "        • Sähköpostiosoite on jo lisätty Gearyyn.\n"
+#~ msgid "        • Email address already added to Gale.\n"
+#~ msgstr "        • Sähköpostiosoite on jo lisätty Galeyn.\n"
 
 #~ msgid "        • IMAP connection error.\n"
 #~ msgstr "        • IMAP-yhteysvirhe.\n"
@@ -4361,17 +4361,17 @@ msgstr "_Tunnistaudu"
 #~ msgstr "_Jatka"
 
 #~ msgid ""
-#~ "Geary encountered an error sending an email.  If the problem persists, "
+#~ "Gale encountered an error sending an email.  If the problem persists, "
 #~ "please manually delete the email from your Outbox folder."
 #~ msgstr ""
-#~ "Geary kohtasi virheen viestiä lähettäessä. Jos ongelma toistuu, poista "
+#~ "Gale kohtasi virheen viestiä lähettäessä. Jos ongelma toistuu, poista "
 #~ "käsin kyseinen viesti Lähtevät-kansiosta."
 
 #~ msgid ""
-#~ "Geary encountered an error saving a sent message to Sent Mail.  The "
+#~ "Gale encountered an error saving a sent message to Sent Mail.  The "
 #~ "message will stay in your Outbox folder until you delete it."
 #~ msgstr ""
-#~ "Geary kohtasi virheen lähetettyä viestiä tallennettaessa Lähetetyt-"
+#~ "Gale kohtasi virheen lähetettyä viestiä tallennettaessa Lähetetyt-"
 #~ "kansioon.  Tämä viesti säilyy Lähtevät-kansiossa niin kauan, kunnes "
 #~ "poistat sen."
 
@@ -4397,30 +4397,30 @@ msgstr "_Tunnistaudu"
 
 #~ msgid ""
 #~ "The version number of the local mail database is formatted for a newer "
-#~ "version of Geary. Unfortunately, the database cannot be “rolled back” to "
-#~ "work with this version of Geary.\n"
+#~ "version of Gale. Unfortunately, the database cannot be “rolled back” to "
+#~ "work with this version of Gale.\n"
 #~ "\n"
-#~ "Please install the latest version of Geary and try again."
+#~ "Please install the latest version of Gale and try again."
 #~ msgstr ""
-#~ "Paikallinen viestitietokanta on muotoiltu uudemmalle Geary-versiolle. "
+#~ "Paikallinen viestitietokanta on muotoiltu uudemmalle Gale-versiolle. "
 #~ "Valitettavasti tietokantaa ei voi “palauttaa menneisyyteen”, jotta se "
-#~ "toimisi tämän Geary-version kanssa.\n"
+#~ "toimisi tämän Gale-version kanssa.\n"
 #~ "\n"
-#~ "Asenna uusin version Gearysta ja yritä uudelleen."
+#~ "Asenna uusin version Galesta ja yritä uudelleen."
 
 #~ msgid ""
 #~ "There was an error opening the local account. This is probably due to "
 #~ "connectivity issues.\n"
 #~ "\n"
-#~ "Please check your network connection and restart Geary."
+#~ "Please check your network connection and restart Gale."
 #~ msgstr ""
 #~ "Paikallista tiliä avattaessa tapahtui virhe. Se johtuu luultavasti verkko-"
 #~ "ongelmista.\n"
 #~ "\n"
-#~ "Tarkista yhteyden tila ja käynnistä Geary uudelleen."
+#~ "Tarkista yhteyden tila ja käynnistä Gale uudelleen."
 
-#~ msgid "Geary will exit if you have no other open email accounts."
-#~ msgstr "Geary sulkeutuu, jos avoinna ei ole muita sähköpostitilejä."
+#~ msgid "Gale will exit if you have no other open email accounts."
+#~ msgstr "Gale sulkeutuu, jos avoinna ei ole muita sähköpostitilejä."
 
 #~ msgid "IMAP"
 #~ msgstr "IMAP"
@@ -4443,8 +4443,8 @@ msgstr "_Tunnistaudu"
 #~ "Viestin lähetysikkuna tälle tilille on jo avoinna. Lähetä tai hylkää "
 #~ "viesti, ja yritä sitten uudelleen."
 
-#~ msgid "Please wait while Geary validates your account."
-#~ msgstr "Odota hetki, Geary tarkistaa tiliäsi."
+#~ msgid "Please wait while Gale validates your account."
+#~ msgstr "Odota hetki, Gale tarkistaa tiliäsi."
 
 #~ msgid ""
 #~ "Some email services require additional addresses be configured on the "
@@ -4546,14 +4546,14 @@ msgstr "_Tunnistaudu"
 #~ msgid "Nickname:"
 #~ msgstr "Kutsumanimi:"
 
-#~ msgid "Geary Email"
-#~ msgstr "Geary-sähköposti"
+#~ msgid "Gale Email"
+#~ msgstr "Gale-sähköposti"
 
 #~ msgid "Mail Client"
 #~ msgstr "Sähköpostisovellus"
 
-#~ msgid "Geary Mail"
-#~ msgstr "Geary-sähköposti"
+#~ msgid "Gale Mail"
+#~ msgstr "Gale-sähköposti"
 
 #~ msgid "_Mark as…"
 #~ msgstr "_Merkitse…"
@@ -4580,17 +4580,17 @@ msgstr "_Tunnistaudu"
 #~ msgstr "Lähetä edelleen (Ctrl+L, F)"
 
 #~ msgid ""
-#~ "Geary encountered an error while connecting to the server.  Please try "
+#~ "Gale encountered an error while connecting to the server.  Please try "
 #~ "again in a few moments."
 #~ msgstr ""
-#~ "Geary kohtasi virheen palvelimeen yhdistäessä. Yritä uudelleen hetken "
+#~ "Gale kohtasi virheen palvelimeen yhdistäessä. Yritä uudelleen hetken "
 #~ "kuluttua."
 
 #~ msgid "Try Again"
 #~ msgstr "Yritä uudelleen"
 
-#~ msgid "Geary will run in the background and notify of new mail"
-#~ msgstr "Geary toimii taustalla ja ilmoittaa uusista viesteistä"
+#~ msgid "Gale will run in the background and notify of new mail"
+#~ msgstr "Gale toimii taustalla ja ilmoittaa uusista viesteistä"
 
 #~ msgid "%i match"
 #~ msgid_plural "%i matches"

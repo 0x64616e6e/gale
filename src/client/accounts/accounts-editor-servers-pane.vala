@@ -9,7 +9,7 @@
 /**
  * An account editor pane for editing server details for an account.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_servers_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_servers_pane.ui")]
 internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane {
 
 
@@ -17,7 +17,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     internal override weak Accounts.Editor editor { get; set; }
 
     /** {@inheritDoc} */
-    internal Geary.AccountInformation account { get ; protected set; }
+    internal Gale.AccountInformation account { get ; protected set; }
 
     /** {@inheritDoc} */
     internal Application.CommandStack commands {
@@ -41,7 +41,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     public bool save_drafts { get; set; }
     public bool save_sent { get; set; }
 
-    private Geary.Engine engine;
+    private Gale.Engine engine;
 
     // Only generic, local accounts have editable services
     private bool is_editable;
@@ -68,7 +68,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     }
 
 
-    public EditorServersPane(Editor editor, Geary.AccountInformation account) {
+    public EditorServersPane(Editor editor, Gale.AccountInformation account) {
         this.editor = editor;
         this.account = account;
         this.engine = editor.application.engine;
@@ -134,15 +134,15 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
 
     private void fill_in_service_provider() {
         switch (this.account.service_provider) {
-        case Geary.ServiceProvider.GMAIL:
+        case Gale.ServiceProvider.GMAIL:
             this.service_provider_row.subtitle = _("Gmail");
             break;
 
-        case Geary.ServiceProvider.OUTLOOK:
+        case Gale.ServiceProvider.OUTLOOK:
             this.service_provider_row.subtitle = _("Outlook.com");
             break;
 
-        case Geary.ServiceProvider.OTHER:
+        case Gale.ServiceProvider.OTHER:
             this.service_provider_row.subtitle = this.account.service_label;
             break;
         }
@@ -230,8 +230,8 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     private async bool validate(GLib.Cancellable cancellable) {
         // Use a copy here so we can handle any prompting needed
         // (auth, certs) directly, rather than through the main window
-        Geary.AccountInformation local_account =
-            new Geary.AccountInformation.copy(this.account);
+        Gale.AccountInformation local_account =
+            new Gale.AccountInformation.copy(this.account);
         local_account.untrusted_host.connect(on_untrusted_host);
 
         string? message = null;
@@ -246,7 +246,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
                 cancellable
             );
             imap_valid = true;
-        } catch (Geary.ImapError.UNAUTHENTICATED err) {
+        } catch (Gale.ImapError.UNAUTHENTICATED err) {
             debug("Error authenticating IMAP service: %s", err.message);
             this.receiving_service_widget.show_password = true;
             to_focus = this.receiving_service_widget;
@@ -260,7 +260,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
             // Nothing to do here, someone just cancelled
             debug("IMAP validation was cancelled: %s", err.message);
         } catch (GLib.Error err) {
-            Geary.ErrorContext context = new Geary.ErrorContext(err);
+            Gale.ErrorContext context = new Gale.ErrorContext(err);
             debug("Error validating IMAP service: %s",
                   context.format_full_error());
             to_focus = this.receiving_service_widget;
@@ -280,7 +280,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
                     cancellable
                 );
                 smtp_valid = true;
-            } catch (Geary.SmtpError.AUTHENTICATION_FAILED err) {
+            } catch (Gale.SmtpError.AUTHENTICATION_FAILED err) {
                 debug("Error authenticating SMTP service: %s", err.message);
                 // There was an SMTP auth error, but IMAP already
                 // succeeded, so the user probably needs to
@@ -297,7 +297,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
                 // Nothing to do here, someone just cancelled
                 debug("SMTP validation was cancelled: %s", err.message);
             } catch (GLib.Error err) {
-                Geary.ErrorContext context = new Geary.ErrorContext(err);
+                Gale.ErrorContext context = new Gale.ErrorContext(err);
                 debug("Error validating SMTP service: %s",
                       context.format_full_error());
                 to_focus = this.sending_service_widget;
@@ -332,8 +332,8 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         return is_valid;
     }
 
-    private async bool update_service(Geary.ServiceInformation existing,
-                                      Geary.ServiceInformation copy) {
+    private async bool update_service(Gale.ServiceInformation existing,
+                                      Gale.ServiceInformation copy) {
         bool has_changed = !existing.equal_to(copy);
         if (has_changed) {
             try {
@@ -383,9 +383,9 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         update_apply_button();
     }
 
-    private void on_untrusted_host(Geary.AccountInformation account,
-                                   Geary.ServiceInformation service,
-                                   Geary.Endpoint endpoint,
+    private void on_untrusted_host(Gale.AccountInformation account,
+                                   Gale.ServiceInformation service,
+                                   Gale.Endpoint endpoint,
                                    GLib.TlsConnection cx) {
         this.editor.prompt_pin_certificate.begin(
             account, service, endpoint, this.op_cancellable,

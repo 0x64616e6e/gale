@@ -27,7 +27,7 @@
                 <property name="ellipsize">middle</property>
                 <style>
                   <class name="osd"/>
-                  <class name="geary-link-overlay"/>
+                  <class name="gale-link-overlay"/>
                 </style>
               </object>
             </child>

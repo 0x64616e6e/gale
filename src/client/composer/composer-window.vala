@@ -52,8 +52,8 @@ public class Composer.Window : Adw.ApplicationWindow, Container {
         group.add_window(this);
 
         // XXX Bug 764622
-        set_property("name", "GearyComposerWindow");
-        add_css_class("geary-composer-box");
+        set_property("name", "GaleComposerWindow");
+        add_css_class("gale-composer-box");
 
         this.toolbar_view = new Adw.ToolbarView();
         this.toolbar_view.content = this.composer;

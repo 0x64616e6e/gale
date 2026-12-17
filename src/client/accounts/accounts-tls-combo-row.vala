@@ -12,12 +12,12 @@ internal class Accounts.TlsComboRow : Adw.ComboRow {
 
 
     // In the order shown to the user: most secure first
-    private const Geary.TlsNegotiationMethod[] METHODS = {
+    private const Gale.TlsNegotiationMethod[] METHODS = {
         TRANSPORT, START_TLS, NONE
     };
 
 
-    public Geary.TlsNegotiationMethod method {
+    public Gale.TlsNegotiationMethod method {
         get { return METHODS[this.selected]; }
         set {
             for (uint i = 0; i < METHODS.length; i++) {
@@ -36,7 +36,7 @@ internal class Accounts.TlsComboRow : Adw.ComboRow {
         this.title = _("Connection Security");
 
         var labels = new Gtk.StringList(null);
-        foreach (Geary.TlsNegotiationMethod method in METHODS) {
+        foreach (Gale.TlsNegotiationMethod method in METHODS) {
             labels.append(method.to_string());
         }
         this.model = labels;

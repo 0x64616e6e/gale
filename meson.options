@@ -45,7 +45,7 @@ option(
   'ref_tracking',
   type: 'feature',
   value: 'disabled',
-  description: 'Enable Geary.BaseObject reference tracking'
+  description: 'Enable Gale.BaseObject reference tracking'
 )
 
 #
@@ -69,6 +69,18 @@ option(
   type: 'feature',
   value: 'auto',
   description: 'Show meeting invitations with calendars from evolution-data-server.'
+)
+option(
+  'google_oauth_client_id',
+  type: 'string',
+  value: '',
+  description: 'Client ID of the Google "Desktop app" OAuth client the Gmail API backend signs in with. Empty to only use a client from $XDG_CONFIG_HOME/gale/google-oauth-client.json.'
+)
+option(
+  'google_oauth_client_secret',
+  type: 'string',
+  value: '',
+  description: 'Client secret of the Google OAuth client given by google_oauth_client_id.'
 )
 option(
   'tnef',

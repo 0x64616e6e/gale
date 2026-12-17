@@ -3,7 +3,7 @@
   <template class="ComponentsInspectorLogView" parent="GtkBox">
     <property name="orientation">vertical</property>
     <style>
-      <class name="geary-inspector-log-viewer"/>
+      <class name="gale-inspector-log-viewer"/>
     </style>
 
     <child>

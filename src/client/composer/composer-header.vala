@@ -10,7 +10,7 @@
  * Depending on the composer's presentation mode, this is either used
  * as a window's header bar or displayed inside the composer itself.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/composer-header.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/composer-header.ui")]
 public class Composer.Header : Adw.Bin {
 
 

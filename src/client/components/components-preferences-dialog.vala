@@ -6,7 +6,7 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-[GtkTemplate (ui = "/org/gnome/Geary/components-preferences-dialog.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-preferences-dialog.ui")]
 public class Components.PreferencesDialog : Adw.PreferencesDialog {
 
     [GtkChild] private unowned Adw.SwitchRow autoselect_row;

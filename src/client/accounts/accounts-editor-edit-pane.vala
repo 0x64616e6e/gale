@@ -8,12 +8,12 @@
 /**
  * An account editor pane for editing a specific account's preferences.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_edit_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_edit_pane.ui")]
 internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
 
 
     /** {@inheritDoc} */
-    internal Geary.AccountInformation account { get ; protected set; }
+    internal Gale.AccountInformation account { get ; protected set; }
 
     /** {@inheritDoc} */
     internal Application.CommandStack commands {
@@ -88,7 +88,7 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
     }
 
 
-    public EditorEditPane(Editor editor, Geary.AccountInformation account) {
+    public EditorEditPane(Editor editor, Gale.AccountInformation account) {
         this.editor = editor;
         this.account = account;
 
@@ -97,7 +97,7 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
         name_focus.leave.connect(commit_display_name);
         this.display_name_row.add_controller(name_focus);
 
-        foreach (Geary.RFC822.MailboxAddress sender in
+        foreach (Gale.RFC822.MailboxAddress sender in
                  account.sender_mailboxes) {
             this.senders_list.append(new_mailbox_row(sender));
         }
@@ -116,7 +116,7 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
         this.signature_preview.add_controller(signature_focus);
         this.signature_group.add(this.signature_preview);
         this.signature_preview.load_html(
-            Geary.HTML.smart_escape(account.signature)
+            Gale.HTML.smart_escape(account.signature)
         );
 
         if (!(account.prefetch_period_days in this.prefetch_periods)) {
@@ -157,14 +157,14 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
     internal string? get_default_name() {
         string? name = this.account.primary_mailbox.name;
 
-        if (Geary.String.is_empty_or_whitespace(name)) {
+        if (Gale.String.is_empty_or_whitespace(name)) {
             name = this.editor.accounts.get_account_name();
         }
 
         return name;
     }
 
-    internal MailboxRow new_mailbox_row(Geary.RFC822.MailboxAddress sender) {
+    internal MailboxRow new_mailbox_row(Gale.RFC822.MailboxAddress sender) {
         MailboxRow row = new MailboxRow(this.account, sender);
         row.activated.connect(on_sender_row_activated);
         row.move_to.connect(on_sender_row_moved);
@@ -380,7 +380,7 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
             _("Remove Account?"),
             // Translators: Dialog text for confirming removing an
             // account. The string substitution is an email address.
-            _("This will remove %s from Geary and delete locally cached email data from your computer. Nothing will be deleted from your service provider.").printf(
+            _("This will remove %s from Gale and delete locally cached email data from your computer. Nothing will be deleted from your service provider.").printf(
                 this.account.primary_mailbox.address
             )
         );
@@ -418,9 +418,9 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
 private class Accounts.MailboxRow : EditorRow {
 
 
-    public Geary.AccountInformation account { get; construct set; }
+    public Gale.AccountInformation account { get; construct set; }
 
-    public Geary.RFC822.MailboxAddress mailbox { get; construct set; }
+    public Gale.RFC822.MailboxAddress mailbox { get; construct set; }
 
 
     construct {
@@ -430,8 +430,8 @@ private class Accounts.MailboxRow : EditorRow {
         update();
     }
 
-    public MailboxRow(Geary.AccountInformation account,
-                      Geary.RFC822.MailboxAddress mailbox) {
+    public MailboxRow(Gale.AccountInformation account,
+                      Gale.RFC822.MailboxAddress mailbox) {
         Object(account: account, mailbox: mailbox);
     }
 
@@ -439,7 +439,7 @@ private class Accounts.MailboxRow : EditorRow {
         this.title = GLib.Markup.escape_text(this.mailbox.address.strip());
 
         string? name = this.mailbox.name;
-        if (Geary.String.is_empty_or_whitespace(name)) {
+        if (Gale.String.is_empty_or_whitespace(name)) {
             // Translators: Label used to indicate the user has
             // provided no display name for one of their sender
             // email addresses in their account settings.
@@ -491,14 +491,14 @@ internal class Accounts.UpdateMailboxCommand : Application.Command {
 
 
     private MailboxRow row;
-    private Geary.RFC822.MailboxAddress new_mailbox;
+    private Gale.RFC822.MailboxAddress new_mailbox;
 
-    private Geary.RFC822.MailboxAddress old_mailbox;
+    private Gale.RFC822.MailboxAddress old_mailbox;
     private int mailbox_index;
 
 
     public UpdateMailboxCommand(MailboxRow row,
-                                Geary.RFC822.MailboxAddress new_mailbox) {
+                                Gale.RFC822.MailboxAddress new_mailbox) {
         this.row = row;
         this.new_mailbox = new_mailbox;
 
@@ -536,13 +536,13 @@ internal class Accounts.ReorderMailboxCommand : Application.Command {
     private int source_index;
     private int target_index;
 
-    private Geary.AccountInformation account;
+    private Gale.AccountInformation account;
     private Gtk.ListBox list;
 
 
     public ReorderMailboxCommand(MailboxRow source,
                                  int target_index,
-                                 Geary.AccountInformation account,
+                                 Gale.AccountInformation account,
                                  Gtk.ListBox list) {
         this.source = source;
         this.source_index = source.get_index();
@@ -580,7 +580,7 @@ internal class Accounts.RemoveMailboxCommand : Application.Command {
 
     private MailboxRow row;
 
-    private Geary.RFC822.MailboxAddress mailbox;
+    private Gale.RFC822.MailboxAddress mailbox;
     private int mailbox_index;
     private Gtk.ListBox list;
 
@@ -618,7 +618,7 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
 
     private Components.WebView signature_view;
-    private Geary.AccountInformation account;
+    private Gale.AccountInformation account;
 
     private string old_value;
     private bool old_enabled;
@@ -628,17 +628,17 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
 
     public SignatureChangedCommand(Components.WebView signature_view,
-                                   Geary.AccountInformation account,
+                                   Gale.AccountInformation account,
                                    string new_value) {
         this.signature_view = signature_view;
         this.account = account;
 
-        this.old_value = Geary.HTML.smart_escape(account.signature);
+        this.old_value = Gale.HTML.smart_escape(account.signature);
         this.old_enabled = account.use_signature;
 
         this.new_value = new_value;
-        this.new_enabled = !Geary.String.is_empty_or_whitespace(
-            Geary.HTML.html_to_text(new_value)
+        this.new_enabled = !Gale.String.is_empty_or_whitespace(
+            Gale.HTML.html_to_text(new_value)
         );
 
         // Translators: Label used as the undo tooltip after removing

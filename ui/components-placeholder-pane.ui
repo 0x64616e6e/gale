@@ -33,7 +33,7 @@
     </child>
     <style>
       <class name="dimmed"/>
-      <class name="geary-placeholder-pane"/>
+      <class name="gale-placeholder-pane"/>
     </style>
   </template>
 </interface>

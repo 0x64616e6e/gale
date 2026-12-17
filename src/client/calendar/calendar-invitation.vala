@@ -21,7 +21,7 @@ internal errordomain Calendar.InvitationError {
  * the conversation viewer shows, and builds the objects needed to
  * respond to it.
  */
-internal class Calendar.Invitation : Geary.BaseObject {
+internal class Calendar.Invitation : Gale.BaseObject {
 
 
     /** Content types that an invitation may be sent as. */
@@ -31,7 +31,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
     };
 
     private const string MAILTO = "mailto:";
-    private const string PRODID = "-//GNOME//Geary//EN";
+    private const string PRODID = "-//GNOME//Gale//EN";
 
     /** Conference link properties set by common calendar servers. */
     private const string[] CONFERENCE_PROPERTIES = {
@@ -110,10 +110,10 @@ internal class Calendar.Invitation : Geary.BaseObject {
 
 
     /** An attendee of the event. */
-    public class Attendee : Geary.BaseObject {
+    public class Attendee : Gale.BaseObject {
 
         /** The attendee's address and name. */
-        public Geary.RFC822.MailboxAddress mailbox { get; private set; }
+        public Gale.RFC822.MailboxAddress mailbox { get; private set; }
 
         /** The attendee's participation status. */
         public Response response { get; private set; }
@@ -121,7 +121,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
         /** Whether the attendee's participation is optional. */
         public bool is_optional { get; private set; }
 
-        internal Attendee(Geary.RFC822.MailboxAddress mailbox,
+        internal Attendee(Gale.RFC822.MailboxAddress mailbox,
                           Response response,
                           bool is_optional) {
             this.mailbox = mailbox;
@@ -139,10 +139,10 @@ internal class Calendar.Invitation : Geary.BaseObject {
      * `.ics` file, since only the former is required to say what the
      * iTIP method is.
      */
-    public static Geary.Attachment? find_attachment(
-        Gee.Collection<Geary.Attachment> attachments
+    public static Gale.Attachment? find_attachment(
+        Gee.Collection<Gale.Attachment> attachments
     ) {
-        Geary.Attachment? found = null;
+        Gale.Attachment? found = null;
         foreach (var attachment in attachments) {
             if (attachment.file == null) {
                 continue;
@@ -216,7 +216,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
     public bool is_cancelled { get; private set; }
 
     /** The event's organizer, if known. */
-    public Geary.RFC822.MailboxAddress? organizer {
+    public Gale.RFC822.MailboxAddress? organizer {
         get; private set; default = null;
     }
 
@@ -264,7 +264,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
         }
 
         unowned string? uid = event.get_uid();
-        if (Geary.String.is_empty(uid)) {
+        if (Gale.String.is_empty(uid)) {
             throw new InvitationError.INVALID("Event has no UID");
         }
         this.uid = uid;
@@ -296,7 +296,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
      * Returns null if none of the mailboxes was invited.
      */
     public Attendee? find_attendee(
-        Gee.Collection<Geary.RFC822.MailboxAddress> mailboxes
+        Gee.Collection<Gale.RFC822.MailboxAddress> mailboxes
     ) {
         foreach (var attendee in this.attendees) {
             if (find_mailbox(mailboxes, attendee.mailbox) != null) {
@@ -308,7 +308,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
 
     /** Whether one of the given mailboxes organizes the event. */
     public bool is_organized_by(
-        Gee.Collection<Geary.RFC822.MailboxAddress> mailboxes
+        Gee.Collection<Gale.RFC822.MailboxAddress> mailboxes
     ) {
         return (
             this.organizer != null &&
@@ -522,9 +522,9 @@ internal class Calendar.Invitation : Geary.BaseObject {
         return null;
     }
 
-    private static Geary.RFC822.MailboxAddress?
-        find_mailbox(Gee.Collection<Geary.RFC822.MailboxAddress> mailboxes,
-                     Geary.RFC822.MailboxAddress target) {
+    private static Gale.RFC822.MailboxAddress?
+        find_mailbox(Gee.Collection<Gale.RFC822.MailboxAddress> mailboxes,
+                     Gale.RFC822.MailboxAddress target) {
         foreach (var mailbox in mailboxes) {
             if (mailbox.equal_normalized(target.address)) {
                 return mailbox;
@@ -533,7 +533,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
         return null;
     }
 
-    private static Geary.RFC822.MailboxAddress? to_mailbox(ICal.Property property,
+    private static Gale.RFC822.MailboxAddress? to_mailbox(ICal.Property property,
                                                            string? value) {
         string? address = strip_mailto(value);
         if (address == null) {
@@ -544,7 +544,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
         if (cn != null) {
             name = non_empty(cn.get_cn());
         }
-        return new Geary.RFC822.MailboxAddress(name, address);
+        return new Gale.RFC822.MailboxAddress(name, address);
     }
 
     private static string? strip_mailto(string? value) {
@@ -622,7 +622,7 @@ internal class Calendar.Invitation : Geary.BaseObject {
     }
 
     private static string? non_empty(string? value) {
-        return Geary.String.is_empty_or_whitespace(value) ? null : value.strip();
+        return Gale.String.is_empty_or_whitespace(value) ? null : value.strip();
     }
 
 }

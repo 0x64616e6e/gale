@@ -8,14 +8,14 @@
 
   <title>Limitations</title>
 
-  <p>Geary is still in early development. Geary supports IMAP and has
+  <p>Gale is still in early development. Gale supports IMAP and has
   been tested with Gmail, Yahoo, and the free Dovecot mail server.
-  Experimental support for Outlook.com is provided.  Geary may not yet
-  work well with some IMAP servers.  At this time Geary is still
+  Experimental support for Outlook.com is provided.  Gale may not yet
+  work well with some IMAP servers.  At this time Gale is still
   missing numerous features including offline mode.</p>
 
   <p>To learn more about the features we're working on and the future
-  of Geary, please visit Geary's <link
-  href="https://gitlab.gnome.org/GNOME/geary/-/wikis">wiki page</link>.</p>
+  of Gale, please visit Gale's <link
+  href="https://github.com/dragosboca/gale">wiki page</link>.</p>
 
 </page>

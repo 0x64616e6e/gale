@@ -45,7 +45,7 @@ namespace Live {
         yield;
     }
 
-    private async void close(Geary.Folder folder) {
+    private async void close(Gale.Folder folder) {
         try {
             yield folder.close_async(null);
         } catch (GLib.Error err) {
@@ -65,17 +65,17 @@ namespace Live {
         }
     }
 
-    private class Mediator : GLib.Object, Geary.CredentialsMediator {
+    private class Mediator : GLib.Object, Gale.CredentialsMediator {
 
-        public async bool load_token(Geary.AccountInformation account,
-                                     Geary.ServiceInformation service,
+        public async bool load_token(Gale.AccountInformation account,
+                                     Gale.ServiceInformation service,
                                      GLib.Cancellable? cancellable)
             throws GLib.Error {
             return false;
         }
 
-        public async bool prompt_token(Geary.AccountInformation account,
-                                       Geary.ServiceInformation service,
+        public async bool prompt_token(Gale.AccountInformation account,
+                                       Gale.ServiceInformation service,
                                        GLib.Cancellable? cancellable)
             throws GLib.Error {
             return false;
@@ -90,7 +90,7 @@ namespace Live {
      * sign the app out.
      */
     private class ReadOnlyTokenStore :
-        GLib.Object, Geary.GmailApi.RefreshTokenStore {
+        GLib.Object, Gale.GmailApi.RefreshTokenStore {
 
         private Secret.Schema schema;
         private string client_id;
@@ -127,38 +127,38 @@ namespace Live {
     private class Box : GLib.Object {
 
         public string name;
-        public Geary.AccountInformation info;
-        public Geary.GmailApi.Account account;
+        public Gale.AccountInformation info;
+        public Gale.GmailApi.Account account;
         private GLib.File dir;
 
         public Box(string name, string id, string address, GLib.File dir) {
             this.name = name;
             this.dir = dir;
-            this.info = new Geary.AccountInformation(
-                id, Geary.ServiceProvider.GMAIL, new Mediator(),
-                new Geary.RFC822.MailboxAddress(null, address)
+            this.info = new Gale.AccountInformation(
+                id, Gale.ServiceProvider.GMAIL, new Mediator(),
+                new Gale.RFC822.MailboxAddress(null, address)
             );
             this.info.incoming.credentials =
-                new Geary.Credentials(OAUTH2, address);
+                new Gale.Credentials(OAUTH2, address);
             this.info.outgoing.credentials =
-                new Geary.Credentials(OAUTH2, address);
+                new Gale.Credentials(OAUTH2, address);
             this.info.prefetch_period_days = 1;
             this.account = create();
         }
 
-        private Geary.GmailApi.Account create() {
-            var local = new Geary.ImapDB.Account(
+        private Gale.GmailApi.Account create() {
+            var local = new Gale.ImapDB.Account(
                 this.info, this.dir,
                 GLib.File.new_for_path(Config.SOURCE_ROOT_DIR).get_child("sql")
             );
-            var account = new Geary.GmailApi.Account(
-                this.info, local, Geary.GmailApi.RestClient.new_endpoint()
+            var account = new Gale.GmailApi.Account(
+                this.info, local, Gale.GmailApi.RestClient.new_endpoint()
             );
             string schema = GLib.Environment.get_variable("GALE_LIVE_SCHEMA")
-                ?? "org.gnome.Geary.GmailApi.RefreshToken";
+                ?? "io.github.dragosboca.Gale.GmailApi.RefreshToken";
             try {
-                var client = Geary.GmailApi.OAuthClient.load_default();
-                var oauth = new Geary.GmailApi.OAuthTokenSource(
+                var client = Gale.GmailApi.OAuthClient.load_default();
+                var oauth = new Gale.GmailApi.OAuthTokenSource(
                     client,
                     new ReadOnlyTokenStore(schema, client.client_id),
                     this.info.id,
@@ -187,14 +187,14 @@ namespace Live {
             yield this.account.synchronizer.sync_now(null);
         }
 
-        public Geary.Folder? inbox {
+        public Gale.Folder? inbox {
             owned get {
                 return this.account.get_special_folder(INBOX);
             }
         }
 
         /** Finds a message of this run in a folder by its subject. */
-        public async Geary.Email? find(Geary.Folder folder, string subject)
+        public async Gale.Email? find(Gale.Folder folder, string subject)
             throws GLib.Error {
             if (!subject.contains(run_token)) {
                 return null;
@@ -220,7 +220,7 @@ namespace Live {
             return null;
         }
 
-        public async Geary.Email? wait_for(Geary.Folder folder, string subject)
+        public async Gale.Email? wait_for(Gale.Folder folder, string subject)
             throws GLib.Error {
             int64 end = GLib.get_monotonic_time() +
                 TIMEOUT_SEC * GLib.TimeSpan.SECOND;
@@ -236,10 +236,10 @@ namespace Live {
         }
 
         /** Returns Gmail's label ids for one of this run's messages. */
-        public async Gee.Set<string> remote_labels(Geary.Email email)
+        public async Gee.Set<string> remote_labels(Gale.Email email)
             throws GLib.Error {
             var labels = new Gee.HashSet<string>();
-            var db_id = (Geary.ImapDB.EmailIdentifier) email.id;
+            var db_id = (Gale.ImapDB.EmailIdentifier) email.id;
             var ids = new Gee.ArrayList<int64?>();
             ids.add(db_id.message_id);
             var entries = yield this.account.store.get_by_message_ids(ids, null);
@@ -248,7 +248,7 @@ namespace Live {
                     "GET", "messages/" + GLib.Uri.escape_string(entry.gmail_id),
                     { "format", "minimal" }, null, null
                 );
-                var message = new Geary.GmailApi.Message.from_json(
+                var message = new Gale.GmailApi.Message.from_json(
                     node.get_object()
                 );
                 labels.add_all(message.label_ids);
@@ -301,23 +301,23 @@ namespace Live {
 
     }
 
-    private async Geary.Email? send(Box from, Box to, string subject,
-                                    string html, Geary.Email? reply_to)
+    private async Gale.Email? send(Box from, Box to, string subject,
+                                    string html, Gale.Email? reply_to)
         throws GLib.Error {
-        var composed = new Geary.ComposedEmail(
+        var composed = new Gale.ComposedEmail(
             new GLib.DateTime.now_local(),
-            new Geary.RFC822.MailboxAddresses.single(from.info.primary_mailbox)
+            new Gale.RFC822.MailboxAddresses.single(from.info.primary_mailbox)
         ).set_to(
-            new Geary.RFC822.MailboxAddresses.single(to.info.primary_mailbox)
+            new Gale.RFC822.MailboxAddresses.single(to.info.primary_mailbox)
         ).set_subject(subject);
         if (reply_to != null && reply_to.message_id != null) {
-            var ids = new Geary.RFC822.MessageIDList.single(reply_to.message_id);
+            var ids = new Gale.RFC822.MessageIDList.single(reply_to.message_id);
             composed.set_in_reply_to(ids);
             composed.set_references(ids);
         }
         composed.body_text = "Automated test message, safe to delete.\n";
         composed.body_html = html;
-        yield ((Geary.Smtp.ClientService) from.account.outgoing)
+        yield ((Gale.Smtp.ClientService) from.account.outgoing)
             .send_email(composed, null);
         return yield to.wait_for(to.inbox, subject);
     }
@@ -337,14 +337,14 @@ namespace Live {
                 "%s: has a send-as address".printf(box.name)
             );
             // Compare category unread counts with Gmail's own labels
-            foreach (var category in Geary.InboxCategory.all()) {
+            foreach (var category in Gale.InboxCategory.all()) {
                 var folder = box.account.get_category_folder(category);
                 if (folder == null) {
                     check(false, "%s: category folder".printf(box.name));
                     continue;
                 }
                 note("%-28s %d unread, %d stored".printf(
-                    category.to_string().replace("GEARY_INBOX_CATEGORY_", ""),
+                    category.to_string().replace("GALE_INBOX_CATEGORY_", ""),
                     folder.properties.email_unread, folder.properties.email_total
                 ));
             }
@@ -386,7 +386,7 @@ namespace Live {
             bool rejected = false;
             try {
                 yield b.account.create_label(label_name, null, null);
-            } catch (Geary.EngineError.ALREADY_EXISTS err) {
+            } catch (Gale.EngineError.ALREADY_EXISTS err) {
                 rejected = true;
             }
             check(rejected, "a duplicate label is reported as such");
@@ -409,7 +409,7 @@ namespace Live {
                 note(received.body.buffer.to_string());
             }
             check(received.email_flags.is_unread(), "it is unread");
-            var ids = Geary.Collection.single(received.id);
+            var ids = Gale.Collection.single(received.id);
             var categories = yield b.account.get_email_categories(ids, null);
             var category = categories.get(received.id);
             note("Gmail put it in " + category.to_string());
@@ -432,7 +432,7 @@ namespace Live {
 
             // Changing labels, and undoing that
 
-            var labels = Geary.Collection.single(b.account.get_label(label.id));
+            var labels = Gale.Collection.single(b.account.get_label(label.id));
             var undo = yield b.account.change_email_labels(ids, labels, null, null);
             check(
                 label.id in (yield b.remote_labels(received)),
@@ -448,16 +448,16 @@ namespace Live {
             var inbox = b.inbox;
             yield inbox.open_async(NONE, null);
             try {
-                var unread = new Geary.EmailFlags();
-                unread.add(Geary.EmailFlags.UNREAD);
-                yield ((Geary.FolderSupport.Mark) inbox).mark_email_async(
+                var unread = new Gale.EmailFlags();
+                unread.add(Gale.EmailFlags.UNREAD);
+                yield ((Gale.FolderSupport.Mark) inbox).mark_email_async(
                     ids, null, unread, null
                 );
                 check(
                     !("UNREAD" in (yield b.remote_labels(received))),
                     "marking it read reaches Gmail"
                 );
-                var archive = yield ((Geary.FolderSupport.Archive) inbox)
+                var archive = yield ((Gale.FolderSupport.Archive) inbox)
                     .archive_email_async(ids, null);
                 check(
                     !("INBOX" in (yield b.remote_labels(received))),
@@ -506,15 +506,15 @@ namespace Live {
         }
     }
 
-    private async string gmail_id(Box box, Geary.Email email)
+    private async string gmail_id(Box box, Gale.Email email)
         throws GLib.Error {
         var ids = new Gee.ArrayList<int64?>();
-        ids.add(((Geary.ImapDB.EmailIdentifier) email.id).message_id);
+        ids.add(((Gale.ImapDB.EmailIdentifier) email.id).message_id);
         var entries = yield box.account.store.get_by_message_ids(ids, null);
         foreach (var entry in entries.values) {
             return entry.gmail_id;
         }
-        throw new Geary.EngineError.NOT_FOUND("No Gmail id");
+        throw new Gale.EngineError.NOT_FOUND("No Gmail id");
     }
 
     private async void run_and_clean_up(Box a, Box b) {
@@ -542,12 +542,12 @@ namespace Live {
             stderr.printf("Usage: %s DIR ID-A ADDRESS-A ID-B ADDRESS-B\n", args[0]);
             return 2;
         }
-        Geary.RFC822.init();
-        Geary.HTML.init();
-        Geary.Logging.init();
-        GLib.Log.set_writer_func(Geary.Logging.default_log_writer);
+        Gale.RFC822.init();
+        Gale.HTML.init();
+        Gale.Logging.init();
+        GLib.Log.set_writer_func(Gale.Logging.default_log_writer);
         if (GLib.Environment.get_variable("GALE_LIVE_DEBUG") == "1") {
-            Geary.Logging.log_to(GLib.stderr);
+            Gale.Logging.log_to(GLib.stderr);
         }
         run_token = "gt%08x%08x".printf(
             GLib.Random.next_int(), GLib.Random.next_int()

@@ -12,17 +12,17 @@
  * {@link Synchronizer} keeps up to date. Operations are expressed as
  * label changes and applied by the synchroniser.
  */
-internal class Geary.GmailApi.Folder : Geary.Folder,
+internal class Gale.GmailApi.Folder : Gale.Folder,
     FolderSupport.Copy, FolderSupport.Mark, FolderSupport.Move,
     FolderSupport.Remove {
 
 
     /** {@inheritDoc} */
-    public override Geary.Account account { get { return this._account; } }
+    public override Gale.Account account { get { return this._account; } }
     private weak GmailApi.Account _account;
 
     /** {@inheritDoc} */
-    public override Geary.FolderProperties properties {
+    public override Gale.FolderProperties properties {
         get { return this._properties; }
     }
     private GmailApi.FolderProperties _properties;
@@ -33,10 +33,10 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     }
 
     /** {@inheritDoc} */
-    public override Geary.Folder.SpecialUse used_as {
+    public override Gale.Folder.SpecialUse used_as {
         get { return this._used_as; }
     }
-    private Geary.Folder.SpecialUse _used_as;
+    private Gale.Folder.SpecialUse _used_as;
 
     /** {@inheritDoc} */
     public override ProgressMonitor opening_monitor {
@@ -77,7 +77,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     public Folder(GmailApi.Account account,
                   ImapDB.Folder local_folder,
                   string? label_id,
-                  Geary.Folder.SpecialUse use) {
+                  Gale.Folder.SpecialUse use) {
         this._account = account;
         this.local_folder = local_folder;
         this.label_id = label_id;
@@ -105,15 +105,15 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     }
 
     /** {@inheritDoc} */
-    public override Geary.Folder.OpenState get_open_state() {
+    public override Gale.Folder.OpenState get_open_state() {
         if (this.open_count == 0) {
             return CLOSED;
         }
-        return this._account.is_online ? Geary.Folder.OpenState.REMOTE : Geary.Folder.OpenState.LOCAL;
+        return this._account.is_online ? Gale.Folder.OpenState.REMOTE : Gale.Folder.OpenState.LOCAL;
     }
 
     /** {@inheritDoc} */
-    public override async bool open_async(Geary.Folder.OpenFlags open_flags,
+    public override async bool open_async(Gale.Folder.OpenFlags open_flags,
                                           GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         if (this.open_count++ > 0) {
@@ -123,9 +123,9 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         this.older = new OlderMail(this, null);
         yield update_counts(cancellable);
         int total = this._properties.email_total;
-        notify_opened(Geary.Folder.OpenState.LOCAL, total);
+        notify_opened(Gale.Folder.OpenState.LOCAL, total);
         if (this._account.is_online) {
-            notify_opened(Geary.Folder.OpenState.REMOTE, total);
+            notify_opened(Gale.Folder.OpenState.REMOTE, total);
         }
         return true;
     }
@@ -136,8 +136,8 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         if (this.open_count == 0 || --this.open_count > 0) {
             return false;
         }
-        notify_closed(Geary.Folder.CloseReason.LOCAL_CLOSE);
-        notify_closed(Geary.Folder.CloseReason.FOLDER_CLOSED);
+        notify_closed(Gale.Folder.CloseReason.LOCAL_CLOSE);
+        notify_closed(Gale.Folder.CloseReason.FOLDER_CLOSED);
         this.closed_semaphore.blind_notify();
         return true;
     }
@@ -156,19 +156,19 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     }
 
     /** {@inheritDoc} */
-    public override async Gee.Collection<Geary.EmailIdentifier> contains_identifiers(
-        Gee.Collection<Geary.EmailIdentifier> ids,
+    public override async Gee.Collection<Gale.EmailIdentifier> contains_identifiers(
+        Gee.Collection<Gale.EmailIdentifier> ids,
         GLib.Cancellable? cancellable = null
     ) throws GLib.Error {
         return yield this.local_folder.contains_identifiers(ids, cancellable);
     }
 
     /** {@inheritDoc} */
-    public override async Gee.List<Geary.Email>?
-        list_email_by_id_async(Geary.EmailIdentifier? initial_id,
+    public override async Gee.List<Gale.Email>?
+        list_email_by_id_async(Gale.EmailIdentifier? initial_id,
                                int count,
-                               Geary.Email.Field required_fields,
-                               Geary.Folder.ListFlags flags,
+                               Gale.Email.Field required_fields,
+                               Gale.Folder.ListFlags flags,
                                GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("list_email_by_id_async");
@@ -180,7 +180,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
             local_id = check_id(initial_id);
         }
         var local_flags = ImapDB.Folder.ListFlags.from_folder_flags(flags);
-        Gee.List<Geary.Email>? list = yield this.local_folder.list_email_by_id_async(
+        Gee.List<Gale.Email>? list = yield this.local_folder.list_email_by_id_async(
             local_id, count, required_fields, local_flags, cancellable
         );
 
@@ -204,10 +204,10 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     }
 
     /** {@inheritDoc} */
-    public override async Gee.List<Geary.Email>?
-        list_email_by_sparse_id_async(Gee.Collection<Geary.EmailIdentifier> ids,
-                                      Geary.Email.Field required_fields,
-                                      Geary.Folder.ListFlags flags,
+    public override async Gee.List<Gale.Email>?
+        list_email_by_sparse_id_async(Gee.Collection<Gale.EmailIdentifier> ids,
+                                      Gale.Email.Field required_fields,
+                                      Gale.Folder.ListFlags flags,
                                       GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("list_email_by_sparse_id_async");
@@ -223,9 +223,9 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     }
 
     /** {@inheritDoc} */
-    public override async Geary.Email fetch_email_async(Geary.EmailIdentifier id,
-                                                        Geary.Email.Field required_fields,
-                                                        Geary.Folder.ListFlags flags,
+    public override async Gale.Email fetch_email_async(Gale.EmailIdentifier id,
+                                                        Gale.Email.Field required_fields,
+                                                        Gale.Folder.ListFlags flags,
                                                         GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("fetch_email_async");
@@ -258,9 +258,9 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     //
 
     /** {@inheritDoc} */
-    public async void mark_email_async(Gee.Collection<Geary.EmailIdentifier> to_mark,
-                                       Geary.EmailFlags? flags_to_add,
-                                       Geary.EmailFlags? flags_to_remove,
+    public async void mark_email_async(Gee.Collection<Gale.EmailIdentifier> to_mark,
+                                       Gale.EmailFlags? flags_to_add,
+                                       Gale.EmailFlags? flags_to_remove,
                                        GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("mark_email_async");
@@ -278,8 +278,8 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     //
 
     /** {@inheritDoc} */
-    public async void copy_email_async(Gee.Collection<Geary.EmailIdentifier> to_copy,
-                                       Geary.FolderPath destination,
+    public async void copy_email_async(Gee.Collection<Gale.EmailIdentifier> to_copy,
+                                       Gale.FolderPath destination,
                                        GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("copy_email_async");
@@ -303,8 +303,8 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     //
 
     /** {@inheritDoc} */
-    public async Geary.Revokable? move_email_async(Gee.Collection<Geary.EmailIdentifier> to_move,
-                                                   Geary.FolderPath destination,
+    public async Gale.Revokable? move_email_async(Gee.Collection<Gale.EmailIdentifier> to_move,
+                                                   Gale.FolderPath destination,
                                                    GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("move_email_async");
@@ -361,7 +361,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     //
 
     /** {@inheritDoc} */
-    public virtual async void remove_email_async(Gee.Collection<Geary.EmailIdentifier> email_ids,
+    public virtual async void remove_email_async(Gee.Collection<Gale.EmailIdentifier> email_ids,
                                                  GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open("remove_email_async");
@@ -428,7 +428,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
             notify_email_locally_appended(locally_appended);
         }
         notify_email_count_changed(
-            this._properties.email_total, Geary.Folder.CountChangeReason.APPENDED
+            this._properties.email_total, Gale.Folder.CountChangeReason.APPENDED
         );
     }
 
@@ -436,14 +436,14 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         notify_email_inserted(inserted);
         notify_email_locally_inserted(inserted);
         notify_email_count_changed(
-            this._properties.email_total, Geary.Folder.CountChangeReason.INSERTED
+            this._properties.email_total, Gale.Folder.CountChangeReason.INSERTED
         );
     }
 
     internal void notify_remote_removed(Gee.Collection<EmailIdentifier> removed) {
         notify_email_removed(removed);
         notify_email_count_changed(
-            this._properties.email_total, Geary.Folder.CountChangeReason.REMOVED
+            this._properties.email_total, Gale.Folder.CountChangeReason.REMOVED
         );
     }
 
@@ -453,7 +453,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
 
     internal void notify_online_changed() {
         if (this.open_count > 0 && this._account.is_online) {
-            notify_opened(Geary.Folder.OpenState.REMOTE, this._properties.email_total);
+            notify_opened(Gale.Folder.OpenState.REMOTE, this._properties.email_total);
         }
     }
 
@@ -461,7 +461,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         this._properties.set_has_children(has_children);
     }
 
-    protected async Geary.Revokable? apply_revokable(Gee.Collection<Geary.EmailIdentifier> ids,
+    protected async Gale.Revokable? apply_revokable(Gee.Collection<Gale.EmailIdentifier> ids,
                                                      LabelChange change,
                                                      GLib.Cancellable? cancellable)
         throws GLib.Error {
@@ -470,7 +470,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         return new LabelRevokable(this._account.synchronizer, checked, change);
     }
 
-    protected Folder get_api_folder(Geary.FolderPath path) throws GLib.Error {
+    protected Folder get_api_folder(Gale.FolderPath path) throws GLib.Error {
         Folder? folder = this._account.get_folder(path) as Folder;
         if (folder == null || folder.label_id == null) {
             throw new EngineError.NOT_FOUND(
@@ -488,7 +488,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         }
     }
 
-    private ImapDB.EmailIdentifier check_id(Geary.EmailIdentifier id)
+    private ImapDB.EmailIdentifier check_id(Gale.EmailIdentifier id)
         throws EngineError {
         var imapdb = id as ImapDB.EmailIdentifier;
         if (imapdb == null) {
@@ -500,7 +500,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
     }
 
     private Gee.Collection<ImapDB.EmailIdentifier> check_ids(
-        Gee.Collection<Geary.EmailIdentifier> ids
+        Gee.Collection<Gale.EmailIdentifier> ids
     ) throws EngineError {
         var checked = new Gee.ArrayList<ImapDB.EmailIdentifier>();
         foreach (var id in ids) {
@@ -513,7 +513,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         refresh_unread();
     }
 
-    private void on_email_complete(Gee.Collection<Geary.EmailIdentifier> ids) {
+    private void on_email_complete(Gee.Collection<Gale.EmailIdentifier> ids) {
         notify_email_locally_complete(ids);
     }
 
@@ -523,17 +523,17 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
 /**
  * A folder that supports archiving, by removing its label.
  */
-internal class Geary.GmailApi.LabelFolder : Folder, FolderSupport.Archive {
+internal class Gale.GmailApi.LabelFolder : Folder, FolderSupport.Archive {
 
     public LabelFolder(GmailApi.Account account,
                        ImapDB.Folder local_folder,
                        string label_id,
-                       Geary.Folder.SpecialUse use) {
+                       Gale.Folder.SpecialUse use) {
         base(account, local_folder, label_id, use);
     }
 
     /** {@inheritDoc} */
-    public async Geary.Revokable? archive_email_async(Gee.Collection<Geary.EmailIdentifier> email_ids,
+    public async Gale.Revokable? archive_email_async(Gee.Collection<Gale.EmailIdentifier> email_ids,
                                                       GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         var change = new LabelChange.add_remove(null, this.label_id);
@@ -546,15 +546,15 @@ internal class Geary.GmailApi.LabelFolder : Folder, FolderSupport.Archive {
 /**
  * The Drafts folder, which supports saving drafts on the server.
  */
-internal class Geary.GmailApi.DraftsFolder : Folder, FolderSupport.Create {
+internal class Gale.GmailApi.DraftsFolder : Folder, FolderSupport.Create {
 
     public DraftsFolder(GmailApi.Account account, ImapDB.Folder local_folder) {
         base(account, local_folder, Label.DRAFT, DRAFTS);
     }
 
     /** {@inheritDoc} */
-    public async Geary.EmailIdentifier? create_email_async(RFC822.Message rfc822,
-                                                           Geary.EmailFlags? flags,
+    public async Gale.EmailIdentifier? create_email_async(RFC822.Message rfc822,
+                                                           Gale.EmailFlags? flags,
                                                            GLib.DateTime? date_received,
                                                            GLib.Cancellable? cancellable = null)
         throws GLib.Error {
@@ -564,10 +564,10 @@ internal class Geary.GmailApi.DraftsFolder : Folder, FolderSupport.Create {
     }
 
     /** {@inheritDoc} */
-    public override async void remove_email_async(Gee.Collection<Geary.EmailIdentifier> email_ids,
+    public override async void remove_email_async(Gee.Collection<Gale.EmailIdentifier> email_ids,
                                                   GLib.Cancellable? cancellable = null)
         throws GLib.Error {
-        var checked = new Gee.ArrayList<Geary.EmailIdentifier>();
+        var checked = new Gee.ArrayList<Gale.EmailIdentifier>();
         checked.add_all(email_ids);
         yield ((GmailApi.Account) this.account).synchronizer.delete_drafts(
             checked, cancellable
@@ -580,12 +580,12 @@ internal class Geary.GmailApi.DraftsFolder : Folder, FolderSupport.Create {
 /**
  * The Spam and Trash folders, which support being emptied.
  */
-internal class Geary.GmailApi.SpamTrashFolder : Folder, FolderSupport.Empty {
+internal class Gale.GmailApi.SpamTrashFolder : Folder, FolderSupport.Empty {
 
     public SpamTrashFolder(GmailApi.Account account,
                            ImapDB.Folder local_folder,
                            string label_id,
-                           Geary.Folder.SpecialUse use) {
+                           Gale.Folder.SpecialUse use) {
         base(account, local_folder, label_id, use);
     }
 
@@ -595,7 +595,7 @@ internal class Geary.GmailApi.SpamTrashFolder : Folder, FolderSupport.Empty {
         Gee.Map<int64?,Imap.UID> all = yield this.local_folder.list_message_ids_async(
             cancellable
         );
-        var ids = new Gee.ArrayList<Geary.EmailIdentifier>();
+        var ids = new Gee.ArrayList<Gale.EmailIdentifier>();
         foreach (var entry in all.entries) {
             ids.add(new ImapDB.EmailIdentifier(entry.key, entry.value));
         }
@@ -612,7 +612,7 @@ internal class Geary.GmailApi.SpamTrashFolder : Folder, FolderSupport.Empty {
 /**
  * Undoes a label change.
  */
-internal class Geary.GmailApi.LabelRevokable : Geary.Revokable {
+internal class Gale.GmailApi.LabelRevokable : Gale.Revokable {
 
     /** Time after which the change is committed if not done already. */
     internal const int COMMIT_TIMEOUT_SEC = 60;
@@ -665,7 +665,7 @@ internal class Geary.GmailApi.LabelRevokable : Geary.Revokable {
  * Unlike {@link LabelRevokable}, this restores the labels that each
  * message had, rather than applying the opposite of the change to all.
  */
-internal class Geary.GmailApi.RestoreLabelsRevokable : Geary.Revokable {
+internal class Gale.GmailApi.RestoreLabelsRevokable : Gale.Revokable {
 
     private weak Synchronizer? synchronizer;
     private Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels;

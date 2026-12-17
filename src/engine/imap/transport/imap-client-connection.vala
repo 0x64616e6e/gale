@@ -6,7 +6,7 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-public class Geary.Imap.ClientConnection : BaseObject, Logging.Source {
+public class Gale.Imap.ClientConnection : BaseObject, Logging.Source {
 
 
     /**
@@ -65,7 +65,7 @@ public class Geary.Imap.ClientConnection : BaseObject, Logging.Source {
     }
     private GLib.WeakRef _logging_parent = GLib.WeakRef(null);
 
-    private Geary.Endpoint endpoint;
+    private Gale.Endpoint endpoint;
     private int cx_id;
     private Quirks quirks;
     private IOStream? cx = null;
@@ -79,8 +79,8 @@ public class Geary.Imap.ClientConnection : BaseObject, Logging.Source {
 
     private size_t bytes_accumulator = 0;
 
-    private Geary.Nonblocking.Queue<Command> pending_queue =
-        new Geary.Nonblocking.Queue<Command>.fifo();
+    private Gale.Nonblocking.Queue<Command> pending_queue =
+        new Gale.Nonblocking.Queue<Command>.fifo();
     private Gee.Queue<Command> sent_queue = new Gee.LinkedList<Command>();
     private Command? current_command = null;
     private uint command_timeout;
@@ -117,7 +117,7 @@ public class Geary.Imap.ClientConnection : BaseObject, Logging.Source {
 
 
     public ClientConnection(
-        Geary.Endpoint endpoint,
+        Gale.Endpoint endpoint,
         Quirks quirks,
         uint command_timeout = Command.DEFAULT_RESPONSE_TIMEOUT_SEC,
         uint idle_timeout_sec = DEFAULT_IDLE_TIMEOUT_SEC) {

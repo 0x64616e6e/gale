@@ -25,7 +25,7 @@
  * is buffered, there's no need to buffer the InputStream passed to Deserializer's constructor.
  */
 
-public class Geary.Imap.Deserializer : BaseObject, Logging.Source {
+public class Gale.Imap.Deserializer : BaseObject, Logging.Source {
 
 
     private const size_t MAX_BLOCK_READ_SIZE = 4096;
@@ -76,8 +76,8 @@ public class Geary.Imap.Deserializer : BaseObject, Logging.Source {
         return ((Event) event).to_string();
     }
 
-    private static Geary.State.MachineDescriptor machine_desc = new Geary.State.MachineDescriptor(
-        "Geary.Imap.Deserializer", State.TAG, State.COUNT, Event.COUNT,
+    private static Gale.State.MachineDescriptor machine_desc = new Gale.State.MachineDescriptor(
+        "Gale.Imap.Deserializer", State.TAG, State.COUNT, Event.COUNT,
         state_to_string, event_to_string);
 
     /** {@inheritDoc} */
@@ -96,7 +96,7 @@ public class Geary.Imap.Deserializer : BaseObject, Logging.Source {
 
     private string identifier;
     private DataInputStream input;
-    private Geary.State.Machine fsm;
+    private Gale.State.Machine fsm;
 
     private ListParameter context;
     private Gee.LinkedList<ListParameter> context_stack =
@@ -106,7 +106,7 @@ public class Geary.Imap.Deserializer : BaseObject, Logging.Source {
     private Nonblocking.Semaphore closed_semaphore = new Nonblocking.Semaphore();
     private StringBuilder? current_string = null;
     private size_t literal_length_remaining = 0;
-    private Geary.Memory.GrowableBuffer? block_buffer = null;
+    private Gale.Memory.GrowableBuffer? block_buffer = null;
     private unowned uint8[]? current_buffer = null;
     private int ins_priority = Priority.DEFAULT;
 
@@ -176,69 +176,69 @@ public class Geary.Imap.Deserializer : BaseObject, Logging.Source {
 
         this.quirks = quirks;
 
-        Geary.State.Mapping[] mappings = {
-            new Geary.State.Mapping(State.TAG, Event.CHAR, on_tag_char),
-            new Geary.State.Mapping(State.TAG, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.TAG, Event.ERROR, on_error),
+        Gale.State.Mapping[] mappings = {
+            new Gale.State.Mapping(State.TAG, Event.CHAR, on_tag_char),
+            new Gale.State.Mapping(State.TAG, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.TAG, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.START_PARAM, Event.CHAR, on_first_param_char),
-            new Geary.State.Mapping(State.START_PARAM, Event.EOL, on_eol),
-            new Geary.State.Mapping(State.START_PARAM, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.START_PARAM, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.START_PARAM, Event.CHAR, on_first_param_char),
+            new Gale.State.Mapping(State.START_PARAM, Event.EOL, on_eol),
+            new Gale.State.Mapping(State.START_PARAM, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.START_PARAM, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.ATOM, Event.CHAR, on_atom_char),
-            new Geary.State.Mapping(State.ATOM, Event.EOL, on_param_eol),
-            new Geary.State.Mapping(State.ATOM, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.ATOM, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.ATOM, Event.CHAR, on_atom_char),
+            new Gale.State.Mapping(State.ATOM, Event.EOL, on_param_eol),
+            new Gale.State.Mapping(State.ATOM, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.ATOM, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.FLAG, Event.CHAR, on_flag_char),
-            new Geary.State.Mapping(State.FLAG, Event.EOL, on_param_eol),
-            new Geary.State.Mapping(State.FLAG, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.FLAG, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.FLAG, Event.CHAR, on_flag_char),
+            new Gale.State.Mapping(State.FLAG, Event.EOL, on_param_eol),
+            new Gale.State.Mapping(State.FLAG, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.FLAG, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.QUOTED, Event.CHAR, on_quoted_char),
-            new Geary.State.Mapping(State.QUOTED, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.QUOTED, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.QUOTED, Event.CHAR, on_quoted_char),
+            new Gale.State.Mapping(State.QUOTED, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.QUOTED, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.QUOTED_ESCAPE, Event.CHAR, on_quoted_escape_char),
-            new Geary.State.Mapping(State.QUOTED_ESCAPE, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.QUOTED_ESCAPE, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.QUOTED_ESCAPE, Event.CHAR, on_quoted_escape_char),
+            new Gale.State.Mapping(State.QUOTED_ESCAPE, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.QUOTED_ESCAPE, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.PARTIAL_BODY_ATOM, Event.CHAR, on_partial_body_atom_char),
-            new Geary.State.Mapping(State.PARTIAL_BODY_ATOM, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.PARTIAL_BODY_ATOM, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.PARTIAL_BODY_ATOM, Event.CHAR, on_partial_body_atom_char),
+            new Gale.State.Mapping(State.PARTIAL_BODY_ATOM, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.PARTIAL_BODY_ATOM, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.PARTIAL_BODY_ATOM_TERMINATING, Event.CHAR,
+            new Gale.State.Mapping(State.PARTIAL_BODY_ATOM_TERMINATING, Event.CHAR,
                 on_partial_body_atom_terminating_char),
-            new Geary.State.Mapping(State.PARTIAL_BODY_ATOM_TERMINATING, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.PARTIAL_BODY_ATOM_TERMINATING, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.PARTIAL_BODY_ATOM_TERMINATING, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.PARTIAL_BODY_ATOM_TERMINATING, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.LITERAL, Event.CHAR, on_literal_char),
-            new Geary.State.Mapping(State.LITERAL, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.LITERAL, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.LITERAL, Event.CHAR, on_literal_char),
+            new Gale.State.Mapping(State.LITERAL, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.LITERAL, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.LITERAL_DATA_BEGIN, Event.EOL, on_literal_data_begin_eol),
-            new Geary.State.Mapping(State.LITERAL_DATA_BEGIN, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.LITERAL_DATA_BEGIN, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.LITERAL_DATA_BEGIN, Event.EOL, on_literal_data_begin_eol),
+            new Gale.State.Mapping(State.LITERAL_DATA_BEGIN, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.LITERAL_DATA_BEGIN, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.LITERAL_DATA, Event.DATA, on_literal_data),
-            new Geary.State.Mapping(State.LITERAL_DATA, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.LITERAL_DATA, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.LITERAL_DATA, Event.DATA, on_literal_data),
+            new Gale.State.Mapping(State.LITERAL_DATA, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.LITERAL_DATA, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.RESPONSE_TEXT, Event.CHAR, on_response_text_char),
-            new Geary.State.Mapping(State.RESPONSE_TEXT, Event.EOL, on_param_eol),
-            new Geary.State.Mapping(State.RESPONSE_TEXT, Event.EOS, on_eos),
-            new Geary.State.Mapping(State.RESPONSE_TEXT, Event.ERROR, on_error),
+            new Gale.State.Mapping(State.RESPONSE_TEXT, Event.CHAR, on_response_text_char),
+            new Gale.State.Mapping(State.RESPONSE_TEXT, Event.EOL, on_param_eol),
+            new Gale.State.Mapping(State.RESPONSE_TEXT, Event.EOS, on_eos),
+            new Gale.State.Mapping(State.RESPONSE_TEXT, Event.ERROR, on_error),
 
-            new Geary.State.Mapping(State.FAILED, Event.EOL, on_failed_eol),
-            new Geary.State.Mapping(State.FAILED, Event.EOS, Geary.State.nop),
-            new Geary.State.Mapping(State.FAILED, Event.ERROR, Geary.State.nop),
+            new Gale.State.Mapping(State.FAILED, Event.EOL, on_failed_eol),
+            new Gale.State.Mapping(State.FAILED, Event.EOS, Gale.State.nop),
+            new Gale.State.Mapping(State.FAILED, Event.ERROR, Gale.State.nop),
 
-            new Geary.State.Mapping(State.CLOSED, Event.EOS, Geary.State.nop),
-            new Geary.State.Mapping(State.CLOSED, Event.ERROR, Geary.State.nop)
+            new Gale.State.Mapping(State.CLOSED, Event.EOS, Gale.State.nop),
+            new Gale.State.Mapping(State.CLOSED, Event.ERROR, Gale.State.nop)
         };
 
-        this.fsm = new Geary.State.Machine(machine_desc, mappings, on_bad_transition);
+        this.fsm = new Gale.State.Machine(machine_desc, mappings, on_bad_transition);
 
         reset_params();
     }
@@ -318,7 +318,7 @@ public class Geary.Imap.Deserializer : BaseObject, Logging.Source {
                 assert(literal_length_remaining >= 0);
 
                 if (block_buffer == null)
-                    block_buffer = new Geary.Memory.GrowableBuffer();
+                    block_buffer = new Gale.Memory.GrowableBuffer();
 
                 current_buffer = block_buffer.allocate(
                     size_t.min(MAX_BLOCK_READ_SIZE, literal_length_remaining));

@@ -5,28 +5,28 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-public class Mock.Folder : Geary.Folder,
+public class Mock.Folder : Gale.Folder,
     ValaUnit.TestAssertions,
     ValaUnit.MockObject {
 
 
-    public override Geary.Account account {
+    public override Gale.Account account {
         get { return this._account; }
     }
 
-    public override Geary.FolderProperties properties {
+    public override Gale.FolderProperties properties {
         get { return this._properties; }
     }
 
-    public override Geary.FolderPath path {
+    public override Gale.FolderPath path {
         get { return this._path; }
     }
 
-    public override Geary.Folder.SpecialUse used_as {
+    public override Gale.Folder.SpecialUse used_as {
         get { return this._used_as; }
     }
 
-    public override Geary.ProgressMonitor opening_monitor {
+    public override Gale.ProgressMonitor opening_monitor {
         get { return this._opening_monitor; }
     }
 
@@ -35,18 +35,18 @@ public class Mock.Folder : Geary.Folder,
     }
 
 
-    private Geary.Account _account;
-    private Geary.FolderProperties _properties;
-    private Geary.FolderPath _path;
-    private Geary.Folder.SpecialUse _used_as;
-    private Geary.ProgressMonitor _opening_monitor;
+    private Gale.Account _account;
+    private Gale.FolderProperties _properties;
+    private Gale.FolderPath _path;
+    private Gale.Folder.SpecialUse _used_as;
+    private Gale.ProgressMonitor _opening_monitor;
 
 
-    public Folder(Geary.Account? account,
-                  Geary.FolderProperties? properties,
-                  Geary.FolderPath? path,
-                  Geary.Folder.SpecialUse used_as,
-                  Geary.ProgressMonitor? monitor) {
+    public Folder(Gale.Account? account,
+                  Gale.FolderProperties? properties,
+                  Gale.FolderPath? path,
+                  Gale.Folder.SpecialUse used_as,
+                  Gale.ProgressMonitor? monitor) {
         this._account = account;
         this._properties = properties ?? new FolderPoperties();
         this._path = path;
@@ -54,11 +54,11 @@ public class Mock.Folder : Geary.Folder,
         this._opening_monitor = monitor;
     }
 
-    public override Geary.Folder.OpenState get_open_state() {
-        return Geary.Folder.OpenState.CLOSED;
+    public override Gale.Folder.OpenState get_open_state() {
+        return Gale.Folder.OpenState.CLOSED;
     }
 
-    public override async bool open_async(Geary.Folder.OpenFlags open_flags,
+    public override async bool open_async(Gale.Folder.OpenFlags open_flags,
                                           GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         return yield boolean_call_async(
@@ -77,7 +77,7 @@ public class Mock.Folder : Geary.Folder,
 
     public override async void wait_for_close_async(GLib.Cancellable? cancellable = null)
     throws GLib.Error {
-        throw new Geary.EngineError.UNSUPPORTED("Mock method");
+        throw new Gale.EngineError.UNSUPPORTED("Mock method");
     }
 
     public override async void synchronise_remote(GLib.Cancellable? cancellable)
@@ -85,56 +85,56 @@ public class Mock.Folder : Geary.Folder,
         void_call("synchronise_remote", { cancellable });
     }
 
-    public override async Gee.Collection<Geary.EmailIdentifier> contains_identifiers(
-        Gee.Collection<Geary.EmailIdentifier> ids,
+    public override async Gee.Collection<Gale.EmailIdentifier> contains_identifiers(
+        Gee.Collection<Gale.EmailIdentifier> ids,
         GLib.Cancellable? cancellable = null)
     throws GLib.Error {
-        return yield object_call_async<Gee.Collection<Geary.EmailIdentifier>>(
+        return yield object_call_async<Gee.Collection<Gale.EmailIdentifier>>(
             "contains_identifiers",
             {ids, cancellable},
-            new Gee.LinkedList<Geary.EmailIdentifier>()
+            new Gee.LinkedList<Gale.EmailIdentifier>()
         );
     }
 
-    public override async Gee.List<Geary.Email>?
-        list_email_by_id_async(Geary.EmailIdentifier? initial_id,
+    public override async Gee.List<Gale.Email>?
+        list_email_by_id_async(Gale.EmailIdentifier? initial_id,
                                int count,
-                               Geary.Email.Field required_fields,
-                               Geary.Folder.ListFlags flags,
+                               Gale.Email.Field required_fields,
+                               Gale.Folder.ListFlags flags,
                                GLib.Cancellable? cancellable = null)
         throws GLib.Error {
-        return yield object_call_async<Gee.List<Geary.Email>?>(
+        return yield object_call_async<Gee.List<Gale.Email>?>(
             "list_email_by_id_async",
             {initial_id, int_arg(count), box_arg(required_fields), box_arg(flags), cancellable},
             null
         );
     }
 
-    public override async Gee.List<Geary.Email>?
-        list_email_by_sparse_id_async(Gee.Collection<Geary.EmailIdentifier> ids,
-                                      Geary.Email.Field required_fields,
-                                      Geary.Folder.ListFlags flags,
+    public override async Gee.List<Gale.Email>?
+        list_email_by_sparse_id_async(Gee.Collection<Gale.EmailIdentifier> ids,
+                                      Gale.Email.Field required_fields,
+                                      Gale.Folder.ListFlags flags,
                                       GLib.Cancellable? cancellable = null)
         throws GLib.Error {
-        return yield object_call_async<Gee.List<Geary.Email>?>(
+        return yield object_call_async<Gee.List<Gale.Email>?>(
             "list_email_by_sparse_id_async",
             {ids, box_arg(required_fields), box_arg(flags), cancellable},
             null
         );
     }
 
-    public override async Geary.Email
-        fetch_email_async(Geary.EmailIdentifier email_id,
-                          Geary.Email.Field required_fields,
-                          Geary.Folder.ListFlags flags,
+    public override async Gale.Email
+        fetch_email_async(Gale.EmailIdentifier email_id,
+                          Gale.Email.Field required_fields,
+                          Gale.Folder.ListFlags flags,
                           GLib.Cancellable? cancellable = null)
     throws GLib.Error {
-        throw new Geary.EngineError.UNSUPPORTED("Mock method");
+        throw new Gale.EngineError.UNSUPPORTED("Mock method");
     }
 
     public override void set_used_as_custom(bool enabled)
-        throws Geary.EngineError.UNSUPPORTED {
-        throw new Geary.EngineError.UNSUPPORTED("Mock method");
+        throws Gale.EngineError.UNSUPPORTED {
+        throw new Gale.EngineError.UNSUPPORTED("Mock method");
     }
 
 }

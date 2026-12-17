@@ -8,7 +8,7 @@
 /**
  * A view that displays system and library information.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-inspector-system-view.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-inspector-system-view.ui")]
 public class Components.InspectorSystemView : Gtk.Box {
 
 

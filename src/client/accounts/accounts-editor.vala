@@ -14,7 +14,7 @@
  * editor displaying panes as needed, and provides some common command
  * management, account management and other common code for the panes.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor.ui")]
 public class Accounts.Editor : Adw.Dialog {
 
 
@@ -174,7 +174,7 @@ public class Accounts.Editor : Adw.Dialog {
     }
 
     /** Shows the list of accounts again after adding one. */
-    internal void account_added(Geary.AccountInformation account) {
+    internal void account_added(Gale.AccountInformation account) {
         if (this.accounts.size == 1) {
             // Just getting started, so show the mail straight away
             close();
@@ -195,7 +195,7 @@ public class Accounts.Editor : Adw.Dialog {
      *
      * Lets the user know if that was not possible.
      */
-    internal async void show_goa_account(Geary.AccountInformation account,
+    internal async void show_goa_account(Gale.AccountInformation account,
                                          GLib.Cancellable? cancellable) {
         try {
             yield this.accounts.show_goa_account(account, cancellable);
@@ -229,9 +229,9 @@ public class Accounts.Editor : Adw.Dialog {
      * Application.CertificateManager.prompt_pin_certificate} that
      * uses the account editor as the dialog parent.
      */
-    internal async void prompt_pin_certificate(Geary.AccountInformation account,
-                                               Geary.ServiceInformation service,
-                                               Geary.Endpoint endpoint,
+    internal async void prompt_pin_certificate(Gale.AccountInformation account,
+                                               Gale.ServiceInformation service,
+                                               Gale.Endpoint endpoint,
                                                GLib.Cancellable? cancellable)
         throws Application.CertificateManagerError {
         try {
@@ -258,7 +258,7 @@ public class Accounts.Editor : Adw.Dialog {
     }
 
     /** Removes an account from the editor. */
-    internal void remove_account(Geary.AccountInformation account) {
+    internal void remove_account(Gale.AccountInformation account) {
         pop_to_list();
         this.editor_list_pane.remove_account(account);
     }
@@ -359,7 +359,7 @@ internal interface Accounts.AccountPane : EditorPane {
 
 
     /** Account being displayed by this pane. */
-    internal abstract Geary.AccountInformation account { get; protected set; }
+    internal abstract Gale.AccountInformation account { get; protected set; }
 
 
     /**

@@ -1,12 +1,12 @@
-# Polish translation for geary help.
+# Polish translation for gale help.
 # Copyright © 2016-2020 the geary authors.
-# This file is distributed under the same license as the geary help.
+# This file is distributed under the same license as the gale help.
 # Piotr Drąg <piotrdrag@gmail.com>, 2016-2020.
 # Aviary.pl <community-poland@mozilla.org>, 2016-2020.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: geary-help\n"
+"Project-Id-Version: gale-help\n"
 "POT-Creation-Date: 2023-02-28 17:44+0000\n"
 "PO-Revision-Date: 2020-06-28 12:50+0200\n"
 "Last-Translator: Piotr Drąg <piotrdrag@gmail.com>\n"
@@ -39,7 +39,7 @@ msgstr "Edytor kont"
 #: C/accounts.page:15
 msgid ""
 "Your email accounts can be added, updated, and removed using the "
-"<em>accounts editor</em>. To open it, click Geary’s application menu button "
+"<em>accounts editor</em>. To open it, click Gale’s application menu button "
 "in the main window above the folder list, then click <gui>Accounts</gui> in "
 "the pop-up menu."
 msgstr ""
@@ -70,14 +70,14 @@ msgstr "Dodawanie kont"
 #. (itstool) path: section/p
 #: C/accounts.page:31
 msgid ""
-"Geary will automatically use any email accounts you have added via the "
+"Gale will automatically use any email accounts you have added via the "
 "<app>Online Accounts</app> panel of <app>GNOME Settings</app>. If you do not "
 "have any accounts added to <app>Online Accounts</app>, you will be prompted "
-"to add an account the first time you run Geary."
+"to add an account the first time you run Gale."
 msgstr ""
-"Geary automatycznie użyje kont poczty dodanych za pomocą panelu <app>Konta "
+"Gale automatycznie użyje kont poczty dodanych za pomocą panelu <app>Konta "
 "online</app> <app>Ustawień GNOME</app>. Jeśli w <app>Kontach online</app> "
-"nie dodano żadnych kont, to podczas pierwszego uruchomienia Geary zapyta "
+"nie dodano żadnych kont, to podczas pierwszego uruchomienia Gale zapyta "
 "o dodanie konta."
 
 #. (itstool) path: section/p
@@ -88,14 +88,14 @@ msgid ""
 "providers supported by <app>Online Accounts</app>, <app>GNOME Settings</app> "
 "will be opened and you will be asked for your account information there. For "
 "other email providers, you will be asked for your account information by "
-"Geary. Once entered, click <gui>Create</gui> and the account information "
+"Gale. Once entered, click <gui>Create</gui> and the account information "
 "will be checked and then added."
 msgstr ""
 "Aby dodać dodatkowe konta, otwórz edytor kont, a następnie wybierz "
 "właściwego dostawcę konta z listy na dole okna. W przypadku dostawców "
 "obsługiwanych przez <app>Konta online</app> zostaną otwarte <app>Ustawienia "
 "GNOME</app>, gdzie można wpisać informacje o koncie. W przypadku innych "
-"dostawców poczty można wpisać informacje o koncie w programie Geary. Po "
+"dostawców poczty można wpisać informacje o koncie w programie Gale. Po "
 "wpisaniu kliknij przycisk <gui>Utwórz</gui>, a informacje o koncie zostaną "
 "sprawdzone i dodane."
 
@@ -108,7 +108,7 @@ msgstr "Aktualizowanie istniejących kont"
 #: C/accounts.page:50
 msgid ""
 "To update existing accounts, open the accounts editor and choose the account "
-"you wish to update. Geary will display settings for the account. From there, "
+"you wish to update. Gale will display settings for the account. From there, "
 "you can add and remove additional sender email addresses, edit your email "
 "signature, and various other settings."
 msgstr ""
@@ -121,7 +121,7 @@ msgstr ""
 #: C/accounts.page:56
 msgid ""
 "The <gui>Download mail</gui> setting allows you to configure how much mail "
-"Geary will download and store locally. Geary can only use locally available "
+"Gale will download and store locally. Gale can only use locally available "
 "mail when displaying and searching for conversations."
 msgstr ""
 "Ustawienie <gui>Pobieranie wiadomości</gui> umożliwia skonfigurowanie, ile "
@@ -134,7 +134,7 @@ msgid ""
 "To edit the server settings for the account, scroll to the bottom of the "
 "window and click <gui>Server Settings</gui>. The server settings will be "
 "displayed and you can click to edit them. Once done, click <gui>Apply</gui> "
-"and Geary will check the settings, then update the account. Note that "
+"and Gale will check the settings, then update the account. Note that "
 "accounts added via the <app>Online Accounts</app> panel of <app>GNOME "
 "Settings</app> cannot have their server name, security, login, or password "
 "settings changed."
@@ -163,7 +163,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/accounts.page:75
 msgid ""
-"The <gui>Save sent email on server</gui> checkbox controls whether Geary "
+"The <gui>Save sent email on server</gui> checkbox controls whether Gale "
 "will save copies of email that have been sent to the <gui>Sent</gui> folder. "
 "If de-selected, you will no be able to see any email messages you have sent, "
 "unless your server automatically saves them for you."
@@ -193,15 +193,15 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/accounts.page:90
 msgid ""
-"To remove an account added via Geary, open the accounts editor and choose "
-"the account you wish to remove. Geary will display settings for the account. "
+"To remove an account added via Gale, open the accounts editor and choose "
+"the account you wish to remove. Gale will display settings for the account. "
 "Scroll to the bottom of the window and click <gui>Remove Account</gui>. You "
 "will be prompted to confirm removing the account. Once confirmed, if you "
 "change your mind you can still undo removing the account by clicking "
 "<gui>Undo</gui> in the popup notification, or by typing <keyseq><key>Ctrl</"
 "key><key>U</key></keyseq>."
 msgstr ""
-"Aby usunąć konto dodane za pomocą programu Geary, otwórz edytor kont "
+"Aby usunąć konto dodane za pomocą programu Gale, otwórz edytor kont "
 "i kliknij konto do usunięcia. Zostaną wyświetlone jego ustawienia. Przewiń "
 "na dół okna i kliknij przycisk <gui>Usuń konto</gui>. Użytkownik zostanie "
 "poproszony o potwierdzenie usunięcia konta. Po potwierdzeniu nadal można "
@@ -217,7 +217,7 @@ msgstr "Przenoszenie do archiwum lub kosza i usuwanie wiadomości"
 #. (itstool) path: page/p
 #: C/archive.page:10
 msgid ""
-"Geary lets you archive messages if your server supports it. Clicking the "
+"Gale lets you archive messages if your server supports it. Clicking the "
 "<gui style=\"button\">Archive</gui> toolbar button moves the conversation "
 "from the current folder to the <gui>Archive</gui> folder for most email "
 "services, or to <gui>All Mail</gui> for GMail. Archiving helps keep your "
@@ -287,7 +287,7 @@ msgstr ""
 
 #. (itstool) path: page/title
 #: C/bugs.page:10
-msgid "Need help with Geary?"
+msgid "Need help with Gale?"
 msgstr "Potrzebujesz pomocy?"
 
 #. (itstool) path: section/title
@@ -298,13 +298,13 @@ msgstr "Wsparcie"
 #. (itstool) path: section/p
 #: C/bugs.page:15
 msgid ""
-"If you are having trouble using Geary, please <link href=\"https://wiki."
-"gnome.org/Apps/Geary/Contact\">get in touch</link> with the Geary community "
+"If you are having trouble using Gale, please <link href=\"https://wiki."
+"gnome.org/Apps/Gale/Contact\">get in touch</link> with the Gale community "
 "about the problem."
 msgstr ""
-"Jeśli używanie programu Geary sprawia problemy, to prosimy <link "
-"href=\"https://wiki.gnome.org/Apps/Geary/Contact\">skontaktować się</link> "
-"ze społecznością Geary w tej sprawie."
+"Jeśli używanie programu Gale sprawia problemy, to prosimy <link "
+"href=\"https://github.com/dragosboca/gale/issues\">skontaktować się</link> "
+"ze społecznością Gale w tej sprawie."
 
 #. (itstool) path: section/title
 #: C/bugs.page:21
@@ -314,12 +314,12 @@ msgstr "Zgłaszanie błędów"
 #. (itstool) path: section/p
 #: C/bugs.page:23
 msgid ""
-"If you suspect you have found a bug in Geary, please follow the <link "
-"href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">bug reporting "
+"If you suspect you have found a bug in Gale, please follow the <link "
+"href=\"https://github.com/dragosboca/gale/issues\">bug reporting "
 "guidelines</link> so the problem can be diagnosed and fixed."
 msgstr ""
-"Jeśli w programie Geary wystąpił błąd, to prosimy postępować zgodnie z <link "
-"href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">wytycznymi "
+"Jeśli w programie Gale wystąpił błąd, to prosimy postępować zgodnie z <link "
+"href=\"https://github.com/dragosboca/gale/issues\">wytycznymi "
 "zgłaszania błędów</link>, abyśmy mogli go zdiagnozować i naprawić."
 
 #. (itstool) path: section/p
@@ -333,9 +333,9 @@ msgstr ""
 
 #. (itstool) path: item/p
 #: C/bugs.page:32
-msgid "Geary version and installation method (Package? Flathub? Source code?)"
+msgid "Gale version and installation method (Package? Flathub? Source code?)"
 msgstr ""
-"Wersja programu Geary i metoda instalacji (pakiet? Flathub? kod źródłowy?)"
+"Wersja programu Gale i metoda instalacji (pakiet? Flathub? kod źródłowy?)"
 
 #. (itstool) path: item/p
 #: C/bugs.page:34
@@ -373,86 +373,86 @@ msgstr "Co powinno było się stać?"
 #. (itstool) path: section/p
 #: C/bugs.page:44
 msgid ""
-"Log files can be accessed via the Geary Inspector, press <keyseq><key>Alt</"
+"Log files can be accessed via the Gale Inspector, press <keyseq><key>Alt</"
 "key><key>I</key></keyseq> to open it, select and save any relevant log "
 "files, and attach them to the bug report."
 msgstr ""
-"Pliki dziennika można zobaczyć za pomocą Inspektora programu Geary. Naciśnij "
+"Pliki dziennika można zobaczyć za pomocą Inspektora programu Gale. Naciśnij "
 "klawisze <keyseq><key>Alt</key><key>I</key></keyseq>, aby go otworzyć, "
 "zaznacz i zapisz odpowiednie pliki, a następnie dołącz je do zgłoszenia "
 "błędu."
 
 #. (itstool) path: page/title
 #: C/contributing.page:10
-msgid "Contribute to Geary"
-msgstr "Pomoc w tworzeniu programu Geary"
+msgid "Contribute to Gale"
+msgstr "Pomoc w tworzeniu programu Gale"
 
 #. (itstool) path: page/p
 #: C/contributing.page:12
 msgid ""
-"Want to help improve Geary? There are a number of ways you can contribute:"
-msgstr "Chcesz pomóc ulepszyć program Geary? Jest na to wiele sposobów:"
+"Want to help improve Gale? There are a number of ways you can contribute:"
+msgstr "Chcesz pomóc ulepszyć program Gale? Jest na to wiele sposobów:"
 
 #. (itstool) path: item/p
 #: C/contributing.page:16
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">Bug "
+"<link href=\"https://github.com/dragosboca/gale/issues\">Bug "
 "reporting</link>—report new bugs or request new features"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">Zgłaszanie "
+"<link href=\"https://github.com/dragosboca/gale/issues\">Zgłaszanie "
 "błędów</link> — zgłaszanie błędów i próśb o nowe funkcje"
 
 #. (itstool) path: item/p
 #: C/contributing.page:19
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Translating\">Translating</"
-"link>—translate Geary’s user interface and user manual into new languages"
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Translating</"
+"link>—translate Gale’s user interface and user manual into new languages"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Translating\">Tłumaczenie</"
-"link> — tłumaczenie interfejsu i podręcznika programu Geary na nowe języki"
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Tłumaczenie</"
+"link> — tłumaczenie interfejsu i podręcznika programu Gale na nowe języki"
 
 #. (itstool) path: item/p
 #: C/contributing.page:20
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Development\">Development</"
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Development</"
 "link>—fix bugs and add new features"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Development\">Programowanie</"
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Programowanie</"
 "link> — naprawianie błędów i dodawanie nowych funkcji"
 
 #. (itstool) path: page/p
 #: C/contributing.page:23
 msgid ""
-"See <link href=\"https://wiki.gnome.org/Apps/Geary/Contribute\">the wiki</"
+"See <link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">the wiki</"
 "link> for more information and options for contributing financially to "
-"Geary's development."
+"Gale's development."
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Contribute\">Strona wiki</"
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Strona wiki</"
 "link> zawiera więcej informacji oraz sposoby finansowego wsparcia rozwoju "
-"programu Geary."
+"programu Gale."
 
 #. (itstool) path: info/title
 #: C/index.page:7
 msgctxt "link:trail"
-msgid "Geary"
-msgstr "Geary"
+msgid "Gale"
+msgstr "Gale"
 
 #. (itstool) path: info/title
 #: C/index.page:8
 msgctxt "text"
-msgid "Geary"
-msgstr "Geary"
+msgid "Gale"
+msgstr "Gale"
 
 #. (itstool) path: info/title
 #: C/index.page:9
 msgctxt "link"
-msgid "Geary"
-msgstr "Geary"
+msgid "Gale"
+msgstr "Gale"
 
 #. (itstool) path: page/title
 #: C/index.page:12
-msgid "<_:media-1/> <span>Geary</span>"
-msgstr "<_:media-1/> <span>Geary</span>"
+msgid "<_:media-1/> <span>Gale</span>"
+msgstr "<_:media-1/> <span>Gale</span>"
 
 #. (itstool) path: section/title
 #: C/index.page:18
@@ -461,8 +461,8 @@ msgstr "Wprowadzenie"
 
 #. (itstool) path: section/title
 #: C/index.page:22
-msgid "Using Geary"
-msgstr "Używanie programu Geary"
+msgid "Using Gale"
+msgstr "Używanie programu Gale"
 
 #. (itstool) path: section/title
 #: C/index.page:26
@@ -482,12 +482,12 @@ msgstr "Nadawanie etykiet wątkom"
 #. (itstool) path: section/p
 #: C/label.page:13
 msgid ""
-"Geary lets you apply one or more <em>labels</em> to each conversation. Geary "
+"Gale lets you apply one or more <em>labels</em> to each conversation. Gale "
 "labels correspond to labels in Gmail, or ordinary folders in other mail "
 "services."
 msgstr ""
 "Do każdego wątku można zastosować jedną lub więcej <em>etykiet</em>. "
-"Etykiety programu Geary odpowiadają etykietom w serwisie Gmail lub zwykłym "
+"Etykiety programu Gale odpowiadają etykietom w serwisie Gmail lub zwykłym "
 "katalogom w innych serwisach pocztowych."
 
 #. (itstool) path: section/p
@@ -555,27 +555,27 @@ msgstr "Ograniczenia"
 #. (itstool) path: page/p
 #: C/limits.page:11
 msgid ""
-"Geary is still in early development. Geary supports IMAP and has been tested "
+"Gale is still in early development. Gale supports IMAP and has been tested "
 "with Gmail, Yahoo, and the free Dovecot mail server. Experimental support "
-"for Outlook.com is provided. Geary may not yet work well with some IMAP "
-"servers. At this time Geary is still missing numerous features including "
+"for Outlook.com is provided. Gale may not yet work well with some IMAP "
+"servers. At this time Gale is still missing numerous features including "
 "offline mode."
 msgstr ""
-"Geary jest na wczesnym etapie rozwoju. Obsługuje protokół IMAP i został "
+"Gale jest na wczesnym etapie rozwoju. Obsługuje protokół IMAP i został "
 "przetestowany z serwisami Gmail, Yahoo i wolnym serwerem poczty Dovecot. "
-"Obsługa serwisu Outlook.com jest eksperymentalna. Geary może nie działać "
+"Obsługa serwisu Outlook.com jest eksperymentalna. Gale może nie działać "
 "poprawnie z niektórymi serwerami IMAP. W tej chwili brakuje wielu funkcji, "
 "w tym trybu offline."
 
 #. (itstool) path: page/p
 #: C/limits.page:17
 msgid ""
-"To learn more about the features we're working on and the future of Geary, "
-"please visit Geary's <link href=\"https://wiki.gnome.org/Apps/Geary\">wiki "
+"To learn more about the features we're working on and the future of Gale, "
+"please visit Gale's <link href=\"https://github.com/dragosboca/gale\">wiki "
 "page</link>."
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary\">Strona wiki</link> programu "
-"Geary zawiera więcej informacji o dodawanych i planowanych funkcjach."
+"<link href=\"https://github.com/dragosboca/gale\">Strona wiki</link> programu "
+"Gale zawiera więcej informacji o dodawanych i planowanych funkcjach."
 
 #. (itstool) path: page/title
 #. (itstool) path: section/title
@@ -586,11 +586,11 @@ msgstr "Przegląd"
 #. (itstool) path: page/p
 #: C/overview.page:11
 msgid ""
-"Geary is an email application built around conversations, for the GNOME 3 "
+"Gale is an email application built around conversations, for the GNOME 3 "
 "desktop. It allows you to read, find and send email with a straightforward, "
 "modern interface."
 msgstr ""
-"Geary to klient poczty zbudowany wokół koncepcji wątków, przeznaczony dla "
+"Gale to klient poczty zbudowany wokół koncepcji wątków, przeznaczony dla "
 "środowiska GNOME 3. Umożliwia czytanie, wyszukiwanie i wysyłanie wiadomości "
 "e-mail za pomocą protego, nowoczesnego interfejsu."
 
@@ -606,7 +606,7 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/overview.page:18
 msgid ""
-"The main Geary window is divided into several areas: The folder list, the "
+"The main Gale window is divided into several areas: The folder list, the "
 "conversation list, and the conversation viewer."
 msgstr ""
 "Główne okno programu jest podzielone na kilka obszarów: listę katalogów, "
@@ -621,11 +621,11 @@ msgstr "Lista katalogów"
 #: C/overview.page:24
 msgid ""
 "The <em>folder list</em> displays all <em>folders</em> and <em>labels</em> "
-"for your email accounts. Geary uses the term <em>label</em> for any folder "
+"for your email accounts. Gale uses the term <em>label</em> for any folder "
 "that you have created to organize your email messages."
 msgstr ""
 "<em>Lista katalogów</em> wyświetla wszystkie <em>katalogi</em> "
-"i <em>etykiety</em> na kontach poczty. Geary używa terminu <em>etykieta</em> "
+"i <em>etykiety</em> na kontach poczty. Gale używa terminu <em>etykieta</em> "
 "dla wszystkich katalogów utworzonych do organizowania wiadomości."
 
 #. (itstool) path: section/p
@@ -655,7 +655,7 @@ msgstr ""
 #: C/overview.page:40
 msgid ""
 "Each sender’s name appears bold if there are unread messages from that "
-"sender. If a conversation has more than one message, Geary displays a count "
+"sender. If a conversation has more than one message, Gale displays a count "
 "of messages in the conversation."
 msgstr ""
 "Nazwa nadawcy jest pogrubiona, jeśli są od niego nieprzeczytane wiadomości. "
@@ -665,10 +665,10 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/overview.page:44
 msgid ""
-"Geary does not automatically download all messages in all of your mail "
-"folders. When you first visit your Inbox or any other folder, Geary "
+"Gale does not automatically download all messages in all of your mail "
+"folders. When you first visit your Inbox or any other folder, Gale "
 "downloads the most recent messages in that folder. To see more messages, "
-"simply scroll down the conversation list and Geary will fetch more messages "
+"simply scroll down the conversation list and Gale will fetch more messages "
 "automatically."
 msgstr ""
 "Wszystkie wiadomości ze wszystkich katalogów nie są automatycznie pobierane. "
@@ -679,7 +679,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/overview.page:50
 msgid ""
-"Some commands in Geary can act on a group of conversations. To select "
+"Some commands in Gale can act on a group of conversations. To select "
 "multiple conversations, hold down the <key>Ctrl</key> key and click each "
 "conversation in turn in the conversation list. Alternatively, click the "
 "first conversation in a range, then hold down <key>Shift</key> and click the "
@@ -707,7 +707,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/overview.page:63
 msgid ""
-"When you view a conversation, Geary collapses messages that you’ve already "
+"When you view a conversation, Gale collapses messages that you’ve already "
 "read. Click collapsed messages to expand them. Click an expanded message’s "
 "header to collapse it."
 msgstr ""
@@ -744,7 +744,7 @@ msgstr ""
 msgid ""
 "Click the star button present on each message to mark or un-mark a message "
 "as being starred. Staring a message will mark the whole conversation as "
-"starred, and Geary will display the first starred message in a conversation "
+"starred, and Gale will display the first starred message in a conversation "
 "when returning to it."
 msgstr ""
 "Kliknij przycisk z gwiazdką znajdujący się obok każdej wiadomości, aby "
@@ -784,7 +784,7 @@ msgstr "Preferencje"
 #. (itstool) path: page/p
 #: C/preferences.page:12
 msgid ""
-"Geary allows you to customise how it works via its <gui "
+"Gale allows you to customise how it works via its <gui "
 "style=\"group\">Preferences</gui> window. To open the window, select <gui "
 "style=\"menuitem\">Preferences</gui> from the application menu on the main "
 "window's toolbar. You can change the following options:"
@@ -802,9 +802,9 @@ msgstr "<gui>Automatyczne wybieranie następnej wiadomości</gui>"
 #. (itstool) path: item/p
 #: C/preferences.page:20
 msgid ""
-"When this option is enabled, Geary automatically selects the latest message "
+"When this option is enabled, Gale automatically selects the latest message "
 "in a folder when you enter the folder. In addition, after archiving a "
-"message, Geary automatically selects an adjacent message."
+"message, Gale automatically selects an adjacent message."
 msgstr ""
 "Po włączeniu tej opcji następna wiadomość jest automatycznie wybierana po "
 "wejściu do katalogu. Oprócz tego sąsiednia wiadomość jest automatycznie "
@@ -848,12 +848,12 @@ msgstr "<gui>Monitorowanie nowych wiadomości po zamknięciu</gui>"
 #. (itstool) path: item/p
 #: C/preferences.page:38
 msgid ""
-"Geary will watch your accounts for new mail even when the main window is not "
+"Gale will watch your accounts for new mail even when the main window is not "
 "open. To do this, it will silently start when you log in to your computer, "
 "and it will continue to run after you close all windows."
 msgstr ""
 "Nowe wiadomości będą monitorowane nawet po zamknięciu głównego okna. W tym "
-"celu program Geary jest uruchamiany w tle po zalogowaniu się do komputera "
+"celu program Gale jest uruchamiany w tle po zalogowaniu się do komputera "
 "i kontynuuje działanie po zamknięciu wszystkich okien."
 
 #. (itstool) path: page/title
@@ -864,7 +864,7 @@ msgstr "Wyszukiwanie"
 #. (itstool) path: page/p
 #: C/search.page:12
 msgid ""
-"Geary supports a per-account full text search. To start a search, select a "
+"Gale supports a per-account full text search. To start a search, select a "
 "folder associated with the account you'd like to search against. Then click "
 "the search box in the toolbar (or press <keyseq><key>Ctrl</key><key>S</key></"
 "keyseq>) and start typing. Results will appear after a brief delay."
@@ -887,7 +887,7 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/search.page:19
 msgid ""
-"Keywords that match your search are highlighted in the message view. Geary "
+"Keywords that match your search are highlighted in the message view. Gale "
 "will match different forms of the same word, for example searching for "
 "\"walk\" will also match \"walking\" and \"walked.\""
 msgstr ""
@@ -902,7 +902,7 @@ msgstr "Operatory wyszukiwania"
 
 #. (itstool) path: section/p
 #: C/search.page:24
-msgid "Geary supports the following operators to limit the scope of searches:"
+msgid "Gale supports the following operators to limit the scope of searches:"
 msgstr ""
 "Obsługiwane są następujące operatory ograniczające zakres wyszukiwania:"
 
@@ -1036,7 +1036,7 @@ msgstr "Skróty klawiszowe"
 #. (itstool) path: section/p
 #: C/shortcuts.page:14
 msgid ""
-"Geary has keyboard shortcuts for most common operations. Use the built-in "
+"Gale has keyboard shortcuts for most common operations. Use the built-in "
 "help to discover the full list. To open the shortcuts help, select <gui "
 "style=\"menuitem\">Keyboard Shortcuts</gui> from the application menu on the "
 "main window's toolbar, or using the keyboard shortcuts listed below."
@@ -1050,10 +1050,10 @@ msgstr ""
 #: C/shortcuts.page:20
 msgid ""
 "The following keyboard shortcuts can be used to access on-line help from "
-"Geary:"
+"Gale:"
 msgstr ""
 "Można używać tych skrótów klawiszowych do otwierania pomocy w programie "
-"Geary:"
+"Gale:"
 
 #. (itstool) path: td/p
 #: C/shortcuts.page:24
@@ -1140,7 +1140,7 @@ msgstr "Oznaczanie wiadomości jako przeczytane i nieprzeczytane"
 #. (itstool) path: section/p
 #: C/star.page:19
 msgid ""
-"Geary marks messages as read automatically as you read them. To manually "
+"Gale marks messages as read automatically as you read them. To manually "
 "toggle a conversation as read or unread, click the circle icon in the "
 "conversation list."
 msgstr ""
@@ -1206,7 +1206,7 @@ msgstr "Cofanie wysyłania"
 #. (itstool) path: note/p
 #: C/write.page:24
 msgid ""
-"When sending an email, Geary will wait 5 seconds before delivering the "
+"When sending an email, Gale will wait 5 seconds before delivering the "
 "message. During this time, you will be able to click <gui "
 "style=\"button\">Undo</gui> on the pop-up notification that appears or type "
 "<keyseq><key>Ctrl</key><key>Z</key></keyseq> to re-open the email, and make "
@@ -1239,7 +1239,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/write.page:41
 msgid ""
-"When entering an email address into any of these fields, Geary will provide "
+"When entering an email address into any of these fields, Gale will provide "
 "suggestions from your desktop address book and from previously sent and "
 "received email messages. To choose one of these suggestions, simply click on "
 "it."
@@ -1298,7 +1298,7 @@ msgstr "Formatowanie tekstu, obrazy i załączniki"
 #. (itstool) path: section/p
 #: C/write.page:68
 msgid ""
-"Geary's email composer lets you use text styles such as <em>bold</em> and "
+"Gale's email composer lets you use text styles such as <em>bold</em> and "
 "<em>italic</em>, indent text to quote it, and links to web pages. Simply "
 "select the text and click the appropriate button on the formatting toolbar "
 "at the bottom of the composer area."
@@ -1382,7 +1382,7 @@ msgstr "Sprawdzanie pisowni"
 #. (itstool) path: section/p
 #: C/write.page:106
 msgid ""
-"Geary supports spell-checking your composed email in one or more languages, "
+"Gale supports spell-checking your composed email in one or more languages, "
 "as you type. To enable spell-checking, first ensure your computer has spell-"
 "check dictionaries installed for the desired languages. Consult your "
 "computer's help to determine how to install dictionaries if not present."
@@ -1419,7 +1419,7 @@ msgstr "Zapisywanie szkiców i przywracanie odrzuconych wiadomości"
 #. (itstool) path: section/p
 #: C/write.page:125
 msgid ""
-"For mail servers that support drafts, Geary will automatically save the "
+"For mail servers that support drafts, Gale will automatically save the "
 "message as you type on the server after a short delay."
 msgstr ""
 "W przypadku serwerów pocztowych obsługujących szkice wiadomość jest "
@@ -1438,7 +1438,7 @@ msgstr ""
 
 #. (itstool) path: section/p
 #: C/write.page:133
-msgid "Geary will delete the draft when you send the message."
+msgid "Gale will delete the draft when you send the message."
 msgstr "Szkic zostanie usunięty po wysłaniu wiadomości."
 
 #. (itstool) path: note/p
@@ -1465,11 +1465,11 @@ msgstr "Wiadomości w zwykłym tekście"
 #. (itstool) path: section/p
 #: C/write.page:148
 msgid ""
-"Geary can also send plain text messages. Press the <gui "
+"Gale can also send plain text messages. Press the <gui "
 "style=\"button\">More options</gui> button at the end of the bottom toolbar, "
 "then choose \"Rich Text\" or \"Plain Text\". Plain text mode is useful when "
 "sending email to mailing lists that prohibit rich text (HTML) messages, or "
-"when sending email to people that do no use modern clients like Geary."
+"when sending email to people that do no use modern clients like Gale."
 msgstr ""
 "Można także wysyłać wiadomości w zwykłym tekście. Kliknij przycisk <gui "
 "style=\"button\">Więcej opcji</gui> na końcu dolnego paska narzędziowego, "
@@ -1477,7 +1477,7 @@ msgstr ""
 "tekstu jest przydatny podczas wysyłania wiadomości na listy dyskusyjne "
 "zabraniające wiadomości z tekstem sformatowanym (HTML) lub podczas wysyłania "
 "wiadomości do osób, które nie korzystają z nowoczesnego klienta poczty, "
-"takiego jak Geary."
+"takiego jak Gale."
 
 #. (itstool) path: section/p
 #: C/write.page:155

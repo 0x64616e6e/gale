@@ -136,7 +136,7 @@
                   </object>
                 </child>
                 <style>
-                  <class name="geary-drop-overlay"/>
+                  <class name="gale-drop-overlay"/>
                 </style>
               </object>
             </child>

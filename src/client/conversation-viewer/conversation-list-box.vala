@@ -10,24 +10,24 @@
  * A widget for displaying conversations as a list of emails.
  *
  * The view displays the current selected {@link
- * Geary.App.Conversation} from the conversation list. To do so, it
+ * Gale.App.Conversation} from the conversation list. To do so, it
  * listens to signals from both the list and the current conversation
  * monitor, updating the email list as needed.
  *
  * Unlike ConversationListStore (which sorts by date received),
- * ConversationListBox sorts by the {@link Geary.Email.date} field
+ * ConversationListBox sorts by the {@link Gale.Email.date} field
  * (the Date: header), as that's the date displayed to the user.
  */
-public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
+public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
 
     /** Fields that must be available for listing conversation email. */
-    public const Geary.Email.Field REQUIRED_FIELDS = (
+    public const Gale.Email.Field REQUIRED_FIELDS = (
         // Sorting the conversation
-        Geary.Email.Field.DATE |
+        Gale.Email.Field.DATE |
         // Determine unread/starred, etc
-        Geary.Email.Field.FLAGS |
+        Gale.Email.Field.FLAGS |
         // Determine if the message is from the sender or not
-        Geary.Email.Field.ORIGINATORS
+        Gale.Email.Field.ORIGINATORS
     );
 
     internal const string EMAIL_ACTION_GROUP_NAME = "eml";
@@ -70,7 +70,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     private const int PIN_TIMEOUT_MSEC = 1000;
 
     private const string ACTION_TARGET_TYPE = (
-        Geary.EmailIdentifier.BASE_VARIANT_TYPE
+        Gale.EmailIdentifier.BASE_VARIANT_TYPE
     );
     private const ActionEntry[] email_action_entries = {
         { ACTION_DELETE, on_email_delete, ACTION_TARGET_TYPE },
@@ -91,14 +91,14 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
 
     /** Manages find/search term matching in a conversation. */
-    public class SearchManager : Geary.BaseObject {
+    public class SearchManager : Gale.BaseObject {
 
 
         // The list that owns this manager
         private weak ConversationListBox list;
 
         // Conversation being managed
-        private Geary.App.Conversation conversation;
+        private Gale.App.Conversation conversation;
 
         // Cached search terms to apply to new messages
         private Gee.Set<string>? terms = null;
@@ -118,7 +118,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
 
         internal SearchManager(ConversationListBox list,
-                               Geary.App.Conversation conversation) {
+                               Gale.App.Conversation conversation) {
             this.list = list;
             this.conversation = conversation;
         }
@@ -129,7 +129,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
          *
          * Returns true if there were any matching emails.
          */
-        public async bool highlight_matching_email(Geary.SearchQuery query,
+        public async bool highlight_matching_email(Gale.SearchQuery query,
                                                    bool enable_scroll)
             throws GLib.Error {
             cancel();
@@ -138,8 +138,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             // changed out from underneath the execution of this method
             GLib.Cancellable cancellable = this.highlight_cancellable;
 
-            Geary.Account account = this.conversation.base_folder.account;
-            Gee.Collection<Geary.EmailIdentifier>? matching =
+            Gale.Account account = this.conversation.base_folder.account;
+            Gee.Collection<Gale.EmailIdentifier>? matching =
             yield account.local_search_async(
                 query,
                 this.conversation.get_count(),
@@ -167,7 +167,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                     // Scroll to the first matching row first
                     EmailRow? first = null;
                     this.list.unpin_row();
-                    foreach (Geary.EmailIdentifier id in matching) {
+                    foreach (Gale.EmailIdentifier id in matching) {
                         EmailRow? row = this.list.get_email_row_by_id(id);
                         if (row != null &&
                             (first == null || row.get_index() < first.get_index())) {
@@ -179,7 +179,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                     }
 
                     // Now expand them all
-                    foreach (Geary.EmailIdentifier id in matching) {
+                    foreach (Gale.EmailIdentifier id in matching) {
                         EmailRow? row = this.list.get_email_row_by_id(id);
                         if (row != null) {
                             apply_terms(row, terms, cancellable);
@@ -338,14 +338,14 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
 
     // Base class for list rows in the list box
-    internal abstract class ConversationRow : Gtk.ListBoxRow, Geary.BaseInterface {
+    internal abstract class ConversationRow : Gtk.ListBoxRow, Gale.BaseInterface {
 
 
-        protected const string EXPANDED_CLASS = "geary-expanded";
+        protected const string EXPANDED_CLASS = "gale-expanded";
 
 
         // The email being displayed by this row, if any
-        public Geary.Email? email { get; private set; default = null; }
+        public Gale.Email? email { get; private set; default = null; }
 
         // Is the row showing the email's message body or just headers?
         public bool is_expanded {
@@ -361,10 +361,10 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
 
         // Emitted when an email is loaded for the first time
-        public signal void email_loaded(Geary.Email email);
+        public signal void email_loaded(Gale.Email email);
 
 
-        protected ConversationRow(Geary.Email? email) {
+        protected ConversationRow(Gale.Email? email) {
             base_ref();
             this.email = email;
             // Web views would otherwise draw over the rounded corners
@@ -407,7 +407,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     internal class EmailRow : ConversationRow {
 
 
-        private const string MATCH_CLASS = "geary-matched";
+        private const string MATCH_CLASS = "gale-matched";
 
 
         // Has the row been temporarily expanded to show search matches?
@@ -509,7 +509,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     internal class LoadingRow : ConversationRow {
 
 
-        protected const string LOADING_CLASS = "geary-loading";
+        protected const string LOADING_CLASS = "gale-loading";
 
 
         public LoadingRow() {
@@ -550,8 +550,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
 
     private static int on_sort(Gtk.ListBoxRow row1, Gtk.ListBoxRow row2) {
-        Geary.Email? email1 = ((ConversationRow) row1).email;
-        Geary.Email? email2 = ((ConversationRow) row2).email;
+        Gale.Email? email1 = ((ConversationRow) row1).email;
+        Gale.Email? email2 = ((ConversationRow) row2).email;
 
         if (email1 == null) {
             return 1;
@@ -559,14 +559,14 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         if (email2 == null) {
             return -1;
         }
-        return Geary.Email.compare_sent_date_ascending(email1, email2);
+        return Gale.Email.compare_sent_date_ascending(email1, email2);
     }
 
     internal Gtk.ListBox listbox { get; set; default = new Gtk.ListBox(); }
 
 
     /** Conversation being displayed. */
-    public Geary.App.Conversation conversation { get; private set; }
+    public Gale.App.Conversation conversation { get; private set; }
 
     /** Search manager for highlighting search terms in this list. */
     public SearchManager search { get; private set; }
@@ -577,7 +577,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     // Used to load messages in conversation.
-    private Geary.App.EmailStore email_store;
+    private Gale.App.EmailStore email_store;
 
     // Store from which to lookup contacts
     private Application.ContactStore contacts;
@@ -592,26 +592,26 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     private ConversationEmail? body_selected_view = null;
 
     // Maps displayed emails to their corresponding rows.
-    private Gee.Map<Geary.EmailIdentifier,EmailRow> email_rows =
-        new Gee.HashMap<Geary.EmailIdentifier,EmailRow>();
+    private Gee.Map<Gale.EmailIdentifier,EmailRow> email_rows =
+        new Gee.HashMap<Gale.EmailIdentifier,EmailRow>();
 
     // The current composer, if any
     private ComposerRow? current_composer = null;
 
     // The id of the draft referred to by the current composer.
-    private Geary.EmailIdentifier? draft_id = null;
+    private Gale.EmailIdentifier? draft_id = null;
 
     // Set when nobody asked for the conversation to be shown, until
     // the user does something with it
     private bool suppress_mark_timer;
-    private Geary.TimeoutManager mark_read_timer;
+    private Gale.TimeoutManager mark_read_timer;
 
     // Row to keep scrolled to while the list's contents are still
     // changing size, if any.
     private ConversationRow? pinned_row = null;
     private uint pin_tick_id = 0;
     private bool is_adjusting_scroll = false;
-    private Geary.TimeoutManager pin_timer;
+    private Gale.TimeoutManager pin_timer;
 
     private GLib.SimpleActionGroup email_actions = new GLib.SimpleActionGroup();
 
@@ -695,35 +695,35 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     /** Fired when an email is fully loaded in the list box. */
-    public signal void email_loaded(Geary.Email email);
+    public signal void email_loaded(Gale.Email email);
 
     /** Fired when the user clicks "reply" in the message menu. */
-    public signal void reply_to_sender_email(Geary.Email email, string? quote);
+    public signal void reply_to_sender_email(Gale.Email email, string? quote);
 
     /** Fired when the user clicks "reply all" in the message menu. */
-    public signal void reply_to_all_email(Geary.Email email, string? quote);
+    public signal void reply_to_all_email(Gale.Email email, string? quote);
 
     /** Fired when the user clicks "forward" in the message menu. */
-    public signal void forward_email(Geary.Email email, string? quote);
+    public signal void forward_email(Gale.Email email, string? quote);
 
     /** Emitted when email message flags are to be updated. */
-    public signal void mark_email(Gee.Collection<Geary.EmailIdentifier> email,
-                                  Geary.NamedFlag? to_add,
-                                  Geary.NamedFlag? to_remove);
+    public signal void mark_email(Gee.Collection<Gale.EmailIdentifier> email,
+                                  Gale.NamedFlag? to_add,
+                                  Gale.NamedFlag? to_remove);
 
     /** Fired when the user clicks "trash" in the message menu. */
-    public signal void trash_email(Geary.Email email);
+    public signal void trash_email(Gale.Email email);
 
     /** Fired when the user clicks "delete" in the message menu. */
-    public signal void delete_email(Geary.Email email);
+    public signal void delete_email(Gale.Email email);
 
 
     /**
      * Constructs a new conversation list box instance.
      */
-    public ConversationListBox(Geary.App.Conversation conversation,
+    public ConversationListBox(Gale.App.Conversation conversation,
                                bool suppress_mark_timer,
-                               Geary.App.EmailStore email_store,
+                               Gale.App.EmailStore email_store,
                                Application.ContactStore contacts,
                                Application.Configuration config,
                                Gtk.Adjustment adjustment) {
@@ -736,11 +736,11 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         this.search = new SearchManager(this, conversation);
 
         this.suppress_mark_timer = suppress_mark_timer;
-        this.mark_read_timer = new Geary.TimeoutManager.milliseconds(
+        this.mark_read_timer = new Gale.TimeoutManager.milliseconds(
             MARK_READ_TIMEOUT_MSEC, this.check_mark_read
         );
 
-        this.pin_timer = new Geary.TimeoutManager.milliseconds(
+        this.pin_timer = new Gale.TimeoutManager.milliseconds(
             PIN_TIMEOUT_MSEC, this.unpin_row
         );
 
@@ -789,33 +789,33 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         base.dispose();
     }
 
-    public async void load_conversation(Gee.Collection<Geary.EmailIdentifier> scroll_to,
-                                        Geary.SearchQuery? query)
+    public async void load_conversation(Gee.Collection<Gale.EmailIdentifier> scroll_to,
+                                        Gale.SearchQuery? query)
         throws GLib.Error {
         this.listbox.set_sort_func(null);
 
-        Gee.Collection<Geary.Email>? all_email = this.conversation.get_emails(
-            Geary.App.Conversation.Ordering.SENT_DATE_ASCENDING
+        Gee.Collection<Gale.Email>? all_email = this.conversation.get_emails(
+            Gale.App.Conversation.Ordering.SENT_DATE_ASCENDING
         );
 
         // Work out what the first interesting email is, and load it
         // before all of the email before and after that so we can
         // load them in an optimal order.
-        Gee.LinkedList<Geary.Email> uninteresting =
-            new Gee.LinkedList<Geary.Email>();
-        Geary.Email? first_interesting = null;
-        Gee.LinkedList<Geary.Email> post_interesting =
-            new Gee.LinkedList<Geary.Email>();
+        Gee.LinkedList<Gale.Email> uninteresting =
+            new Gee.LinkedList<Gale.Email>();
+        Gale.Email? first_interesting = null;
+        Gee.LinkedList<Gale.Email> post_interesting =
+            new Gee.LinkedList<Gale.Email>();
 
         if (!scroll_to.is_empty) {
-            var valid_scroll_to = Geary.traverse(scroll_to).filter(
+            var valid_scroll_to = Gale.traverse(scroll_to).filter(
                 id => this.conversation.contains_email_by_id(id)
             ).to_array_list();
             valid_scroll_to.sort((a, b) => a.natural_sort_comparator(b));
-            var first_scroll = Geary.Collection.first(valid_scroll_to);
+            var first_scroll = Gale.Collection.first(valid_scroll_to);
 
             if (first_scroll != null) {
-                foreach (Geary.Email email in all_email) {
+                foreach (Gale.Email email in all_email) {
                     if (first_interesting == null) {
                         if (email.id == first_scroll) {
                             first_interesting = email;
@@ -832,7 +832,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         }
 
         if (first_interesting == null) {
-            foreach (Geary.Email email in all_email) {
+            foreach (Gale.Email email in all_email) {
                 if (first_interesting == null) {
                     if (is_interesting(email)) {
                         first_interesting = email;
@@ -878,7 +878,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     /** Scrolls to the closest message in the current conversation. */
-    public void scroll_to_messages(Gee.Collection<Geary.EmailIdentifier> targets) {
+    public void scroll_to_messages(Gee.Collection<Gale.EmailIdentifier> targets) {
         // Get the currently displayed email, allowing for some
         // padding at the top
         Gtk.ListBoxRow? current_child = this.listbox.get_row_at_y(32);
@@ -907,7 +907,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                     ).abs();
                     if (distance < closest_distance ||
                         (distance == closest_distance &&
-                         Geary.Email.compare_sent_date_ascending(
+                         Gale.Email.compare_sent_date_ascending(
                              target.email, best.email
                          ) < 0)) {
                         closest_distance = distance;
@@ -1010,7 +1010,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     /** Adds an info bar to the given email, if any. */
-    public void add_email_info_bar(Geary.EmailIdentifier id,
+    public void add_email_info_bar(Gale.EmailIdentifier id,
                                    Components.InfoBar info_bar) {
         var row = this.email_rows.get(id);
         if (row != null) {
@@ -1019,7 +1019,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     /** Adds an info bar to the given email, if any. */
-    public void remove_email_info_bar(Geary.EmailIdentifier id,
+    public void remove_email_info_bar(Gale.EmailIdentifier id,
                                       Components.InfoBar info_bar) {
         var row = this.email_rows.get(id);
         if (row != null) {
@@ -1068,19 +1068,19 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     /** Returns the email row for the given id, if any. */
-    internal EmailRow? get_email_row_by_id(Geary.EmailIdentifier id) {
+    internal EmailRow? get_email_row_by_id(Gale.EmailIdentifier id) {
         return this.email_rows.get(id);
     }
 
-    private async void finish_loading(Geary.SearchQuery? query,
+    private async void finish_loading(Gale.SearchQuery? query,
                                       bool enable_query_scroll,
-                                      Gee.LinkedList<Geary.Email> to_insert,
-                                      Gee.LinkedList<Geary.Email> to_append)
+                                      Gee.LinkedList<Gale.Email> to_insert,
+                                      Gee.LinkedList<Gale.Email> to_append)
         throws GLib.Error {
         // Add emails to append first because if the first interesting
         // message was short, these will show up in the UI under it,
         // filling the empty space.
-        foreach (Geary.Email email in to_append) {
+        foreach (Gale.Email email in to_append) {
             EmailRow row = add_email(email);
             yield row.view.load_contacts();
             if (is_interesting(email)) {
@@ -1100,7 +1100,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         // but keep the scrollbar adjusted so that the first
         // interesting message remains visible.
         int i_mail_loaded = 0;
-        foreach (Geary.Email email in to_insert) {
+        foreach (Gale.Email email in to_insert) {
             // Since uninteresting rows are inserted above the
             // first expanded, adjust the scrollbar as they are
             // inserted so as to keep the list scrolled to the
@@ -1149,16 +1149,16 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     // Loads full version of an email, adds it to the listbox
-    private async void load_full_email(Geary.EmailIdentifier id)
+    private async void load_full_email(Gale.EmailIdentifier id)
         throws GLib.Error {
         // Even though it would save a around-trip, don't load the
         // full email here so that ConverationEmail can handle it if
         // the full email isn't actually available in the same way as
         // any other.
-        Geary.Email full_email = yield this.email_store.fetch_email_async(
+        Gale.Email full_email = yield this.email_store.fetch_email_async(
             id,
             REQUIRED_FIELDS | ConversationEmail.REQUIRED_FOR_CONSTRUCT,
-            Geary.Folder.ListFlags.NONE,
+            Gale.Folder.ListFlags.NONE,
             this.cancellable
         );
 
@@ -1175,7 +1175,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     // Constructs a row and view for an email, adds it to the listbox
-    private EmailRow add_email(Geary.Email email, bool append_row = true) {
+    private EmailRow add_email(Gale.Email email, bool append_row = true) {
         // The initial conversation load and the conversation's
         // "appended" signal can race to add the same email — e.g. when
         // opening a just-arrived message from a notification — and the
@@ -1188,9 +1188,9 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         }
 
         bool is_sent = false;
-        Geary.Account account = this.conversation.base_folder.account;
+        Gale.Account account = this.conversation.base_folder.account;
         if (email.from != null) {
-            foreach (Geary.RFC822.MailboxAddress from in email.from) {
+            foreach (Gale.RFC822.MailboxAddress from in email.from) {
                 if (account.information.has_sender_mailbox(from)) {
                     is_sent = true;
                     break;
@@ -1231,7 +1231,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     // Removes the email's row from the listbox, if any
-    private void remove_email(Geary.Email email) {
+    private void remove_email(Gale.Email email) {
         EmailRow? row = null;
         if (this.email_rows.unset(email.id, out row)) {
             if (this.pinned_row == row) {
@@ -1397,8 +1397,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
      * Finds any currently visible messages, marks them as being read.
      */
     private void check_mark_read() {
-        Gee.List<Geary.EmailIdentifier> email_ids =
-            new Gee.LinkedList<Geary.EmailIdentifier>();
+        Gee.List<Gale.EmailIdentifier> email_ids =
+            new Gee.LinkedList<Gale.EmailIdentifier>();
         Gtk.Adjustment adj = this.listbox.get_adjustment();
         int top_bound = (int) adj.value;
         int bottom_bound = top_bound + (int) adj.page_size;
@@ -1408,7 +1408,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             // size of the body will be off, affecting the visibility
             // of emails further down the conversation.
             ConversationEmail? view = (row != null) ? row.view : null;
-            Geary.Email? email = (view != null) ? view.email : null;
+            Gale.Email? email = (view != null) ? view.email : null;
             if (row != null &&
                 row.is_expanded &&
                 view.message_body_state == COMPLETED &&
@@ -1441,7 +1441,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         }
 
         if (email_ids.size > 0) {
-            mark_email(email_ids, null, Geary.EmailFlags.UNREAD);
+            mark_email(email_ids, null, Gale.EmailFlags.UNREAD);
         }
     }
 
@@ -1466,7 +1466,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     /** Determines if an email should be expanded by default. */
-    private inline bool is_interesting(Geary.Email email) {
+    private inline bool is_interesting(Gale.Email email) {
         return (
             email.is_unread().is_certain() ||
             email.is_flagged().is_certain() ||
@@ -1475,11 +1475,11 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     /** Determines if an email should be considered to be a draft. */
-    private inline bool is_draft(Geary.Email email) {
+    private inline bool is_draft(Gale.Email email) {
         // XXX should be able to edit draft emails from any
         // conversation. This test should be more like "is in drafts
         // folder"
-        Geary.Folder.SpecialUse use = this.conversation.base_folder.used_as;
+        Gale.Folder.SpecialUse use = this.conversation.base_folder.used_as;
         bool is_in_folder = this.conversation.is_in_base_folder(email.id);
 
         return (
@@ -1489,23 +1489,23 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     private ConversationEmail action_target_to_view(GLib.Variant target) {
-        Geary.EmailIdentifier? id = null;
+        Gale.EmailIdentifier? id = null;
         try {
             id = this.conversation.base_folder.account.to_email_identifier(target);
-        } catch (Geary.EngineError err) {
+        } catch (Gale.EngineError err) {
             debug("Failed to get email id for action target: %s", err.message);
         }
         EmailRow? row = (id != null) ? this.email_rows[id] : null;
         return (row != null) ? row.view : null;
     }
 
-    private void on_conversation_appended(Geary.App.Conversation conversation,
-                                          Geary.Email email) {
+    private void on_conversation_appended(Gale.App.Conversation conversation,
+                                          Gale.Email email) {
         on_conversation_appended_async.begin(conversation, email);
     }
 
     private async void on_conversation_appended_async(
-        Geary.App.Conversation conversation, Geary.Email part_email) {
+        Gale.App.Conversation conversation, Gale.Email part_email) {
         // Don't add rows that are already present, or that are
         // currently being edited.
         if (!this.email_rows.has_key(part_email.id) &&
@@ -1523,11 +1523,11 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         }
     }
 
-    private void on_conversation_trimmed(Geary.Email email) {
+    private void on_conversation_trimmed(Gale.Email email) {
         remove_email(email);
     }
 
-    private void on_update_flags(Geary.Email email) {
+    private void on_update_flags(Gale.Email email) {
         if (!this.email_rows.has_key(email.id)) {
             return;
         }
@@ -1692,9 +1692,9 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         ConversationEmail? view = action_target_to_view(param);
         if (view != null) {
             mark_email(
-                Geary.Collection.single(view.email.id),
+                Gale.Collection.single(view.email.id),
                 null,
-                Geary.EmailFlags.UNREAD
+                Gale.EmailFlags.UNREAD
             );
         }
     }
@@ -1704,8 +1704,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         ConversationEmail? view = action_target_to_view(param);
         if (view != null) {
             mark_email(
-                Geary.Collection.single(view.email.id),
-                Geary.EmailFlags.UNREAD,
+                Gale.Collection.single(view.email.id),
+                Gale.EmailFlags.UNREAD,
                 null
             );
         }
@@ -1715,19 +1715,19 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                                            GLib.Variant? param) {
         ConversationEmail? view = action_target_to_view(param);
         if (view != null) {
-            Geary.Email email = view.email;
-            var ids = new Gee.LinkedList<Geary.EmailIdentifier>();
+            Gale.Email email = view.email;
+            var ids = new Gee.LinkedList<Gale.EmailIdentifier>();
             ids.add(email.id);
             foreach (var row in get_email_rows()) {
                 if (row.visible) {
-                    Geary.Email other = row.view.email;
-                    if (Geary.Email.compare_sent_date_ascending(
+                    Gale.Email other = row.view.email;
+                    if (Gale.Email.compare_sent_date_ascending(
                             email, other) < 0) {
                         ids.add(other.id);
                     }
                 }
             }
-            mark_email(ids, Geary.EmailFlags.UNREAD, null);
+            mark_email(ids, Gale.EmailFlags.UNREAD, null);
         }
     }
 
@@ -1736,8 +1736,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         ConversationEmail? view = action_target_to_view(param);
         if (view != null) {
             mark_email(
-                Geary.Collection.single(view.email.id),
-                Geary.EmailFlags.FLAGGED,
+                Gale.Collection.single(view.email.id),
+                Gale.EmailFlags.FLAGGED,
                 null
             );
         }
@@ -1748,9 +1748,9 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         ConversationEmail? view = action_target_to_view(param);
         if (view != null) {
             mark_email(
-                Geary.Collection.single(view.email.id),
+                Gale.Collection.single(view.email.id),
                 null,
-                Geary.EmailFlags.FLAGGED
+                Gale.EmailFlags.FLAGGED
             );
         }
     }
@@ -1760,8 +1760,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         ConversationEmail? view = action_target_to_view(param);
         if (view != null) {
             mark_email(
-                Geary.Collection.single(view.email.id),
-                Geary.EmailFlags.LOAD_REMOTE_IMAGES,
+                Gale.Collection.single(view.email.id),
+                Gale.EmailFlags.LOAD_REMOTE_IMAGES,
                 null
             );
         }

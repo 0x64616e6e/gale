@@ -9,8 +9,8 @@
 /**
  * A widget for editing the body of an email message.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/composer-editor.ui")]
-public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/composer-editor.ui")]
+public class Composer.Editor : Adw.Bin, Gale.BaseInterface {
 
 
     // Displays the icon for the font colour button using the current
@@ -133,7 +133,7 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
 
 
     static construct {
-        set_css_name("geary-composer-editor");
+        set_css_name("gale-composer-editor");
     }
 
     public static void add_accelerators(Application.Client application) {
@@ -166,9 +166,9 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
     private string? cursor_url = null;
 
     // Timeout for showing the slow image paste pulsing bar
-    private Geary.TimeoutManager show_background_work_timeout = null;
+    private Gale.TimeoutManager show_background_work_timeout = null;
     // Timer for pulsing progress bar
-    private Geary.TimeoutManager background_work_pulse;
+    private Gale.TimeoutManager background_work_pulse;
 
     private Menu context_menu_model;
     private Menu context_menu_rich_text;
@@ -221,7 +221,7 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
         this.config = config;
 
         Gtk.Builder builder = new Gtk.Builder.from_resource(
-            "/org/gnome/Geary/composer-editor-menus.ui"
+            "/io/github/dragosboca/Gale/composer-editor-menus.ui"
         );
         this.context_menu_model = (Menu) builder.get_object("context_menu_model");
         this.context_menu_rich_text = (Menu) builder.get_object("context_menu_rich_text");
@@ -287,10 +287,10 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
             button.popover.closed.connect(on_menu_closed);
         }
 
-        this.show_background_work_timeout = new Geary.TimeoutManager.milliseconds(
+        this.show_background_work_timeout = new Gale.TimeoutManager.milliseconds(
             Util.Gtk.SHOW_PROGRESS_TIMEOUT_MSEC, this.on_background_work_timeout
         );
-        this.background_work_pulse = new Geary.TimeoutManager.milliseconds(
+        this.background_work_pulse = new Gale.TimeoutManager.milliseconds(
             Util.Gtk.PROGRESS_PULSE_TIMEOUT_MSEC, this.background_progress.pulse
         );
         this.background_work_pulse.repetition = FOREVER;

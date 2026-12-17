@@ -11,7 +11,7 @@
  * Suggestions for the word at the text cursor are added to the
  * entry's context menu.
  */
-public class Composer.EntrySpellChecker : Geary.BaseObject {
+public class Composer.EntrySpellChecker : Gale.BaseObject {
 
 
     private const string ACTION_GROUP = "spl";

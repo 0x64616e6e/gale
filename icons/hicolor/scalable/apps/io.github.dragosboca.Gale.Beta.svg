@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Gale: an envelope sail on a crescent hull, running before the wind. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="20" y1="8" x2="108" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3fc1d9"/>
+      <stop offset="0.55" stop-color="#2a6fd1"/>
+      <stop offset="1" stop-color="#2b3a9e"/>
+    </linearGradient>
+    <linearGradient id="hull" x1="0" y1="80" x2="0" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff8a5c"/>
+      <stop offset="1" stop-color="#f0544f"/>
+    </linearGradient>
+    <mask id="fold">
+      <rect width="128" height="128" fill="#fff"/>
+      <path d="M36 26 L68 52 L100 26" fill="none" stroke="#000" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </mask>
+    <clipPath id="tile"><rect x="8" y="8" width="112" height="108" rx="26"/></clipPath>
+    <pattern id="hazard" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="16" fill="#241f31"/>
+      <rect x="8" width="8" height="16" fill="#f6d32d"/>
+    </pattern>
+  </defs>
+  <rect x="8" y="12" width="112" height="108" rx="26" fill="#1f2b78"/>
+  <rect x="8" y="8" width="112" height="108" rx="26" fill="url(#bg)"/>
+  <g transform="translate(66 64) scale(0.84) rotate(-7) translate(-64 -64)">
+    <g stroke="#fff" stroke-linecap="round" stroke-width="5">
+      <path d="M14 40 H26" stroke-opacity="0.35"/>
+      <path d="M8 54 H28" stroke-opacity="0.6"/>
+      <path d="M16 68 H28" stroke-opacity="0.35"/>
+    </g>
+    <path mask="url(#fold)" fill="#fff" d="M36 26 Q68 20 100 26 Q110 49 100 74 Q68 68 36 74 Q46 49 36 26 Z"/>
+    <path fill="url(#hull)" d="M22 80 Q68 88 108 80 Q100 104 64 104 Q34 104 22 80 Z"/>
+  </g>
+  <rect x="8" y="104" width="112" height="16" fill="url(#hazard)" clip-path="url(#tile)" opacity="0.9"/>
+</svg>

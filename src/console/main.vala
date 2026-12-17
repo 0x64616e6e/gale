@@ -12,7 +12,7 @@ errordomain CommandException {
 
 const int IMAP_TIMEOUT_SEC = 60 * 15;
 
-[GtkTemplate (ui = "/org/gnome/GearyConsole/imap-console.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/GaleConsole/imap-console.ui")]
 class ImapConsole : Adw.ApplicationWindow {
     private const int KEEPALIVE_SEC = 60 * 10;
 
@@ -20,10 +20,10 @@ class ImapConsole : Adw.ApplicationWindow {
     [GtkChild] private unowned Gtk.Entry cmdline;
     [GtkChild] private unowned Gtk.Label statusbar;
 
-    private Geary.Imap.ClientConnection? cx = null;
-    private Gee.HashMap<Geary.Imap.Tag, Geary.Imap.StatusResponse> status_responses = new Gee.HashMap<
-        Geary.Imap.Tag, Geary.Imap.StatusResponse>();
-    private Geary.Nonblocking.Event recvd_response_event = new Geary.Nonblocking.Event();
+    private Gale.Imap.ClientConnection? cx = null;
+    private Gee.HashMap<Gale.Imap.Tag, Gale.Imap.StatusResponse> status_responses = new Gee.HashMap<
+        Gale.Imap.Tag, Gale.Imap.StatusResponse>();
+    private Gale.Nonblocking.Event recvd_response_event = new Gale.Nonblocking.Event();
 
     public ImapConsole(Adw.Application app) {
         Object(application: app);
@@ -102,7 +102,7 @@ class ImapConsole : Adw.ApplicationWindow {
                 string arg = tokens[ctr].strip();
                 if (arg == "\"\"") {
                     args += "";
-                } else if (!Geary.String.is_empty(arg)) {
+                } else if (!Gale.String.is_empty(arg)) {
                     args += arg;
                 }
             }
@@ -264,13 +264,13 @@ class ImapConsole : Adw.ApplicationWindow {
     private void capabilities(string cmd, string[] args) throws Error {
         check_connected(cmd, args, 0, null);
 
-        this.cx.send_command(new Geary.Imap.CapabilityCommand(null));
+        this.cx.send_command(new Gale.Imap.CapabilityCommand(null));
     }
 
     private void noop(string cmd, string[] args) throws GLib.Error {
         check_connected(cmd, args, 0, null);
 
-        this.cx.send_command(new Geary.Imap.NoopCommand(null));
+        this.cx.send_command(new Gale.Imap.NoopCommand(null));
     }
 
     private void connect_cmd(string cmd, string[] args) throws Error {
@@ -279,18 +279,18 @@ class ImapConsole : Adw.ApplicationWindow {
 
         check_args(cmd, args, 1, "hostname[:port]");
 
-        Geary.TlsNegotiationMethod method = Geary.TlsNegotiationMethod.TRANSPORT;
+        Gale.TlsNegotiationMethod method = Gale.TlsNegotiationMethod.TRANSPORT;
         if (cmd == "unsecure") {
-            method = Geary.TlsNegotiationMethod.START_TLS;
+            method = Gale.TlsNegotiationMethod.START_TLS;
         }
 
-        cx = new Geary.Imap.ClientConnection(
-            new Geary.Endpoint(
-                new GLib.NetworkAddress(args[0], Geary.Imap.IMAP_TLS_PORT),
+        cx = new Gale.Imap.ClientConnection(
+            new Gale.Endpoint(
+                new GLib.NetworkAddress(args[0], Gale.Imap.IMAP_TLS_PORT),
                 method,
                 IMAP_TIMEOUT_SEC
             ),
-            new Geary.Imap.Quirks()
+            new Gale.Imap.Quirks()
         );
 
         cx.sent_command.connect(on_sent_command);
@@ -344,11 +344,11 @@ class ImapConsole : Adw.ApplicationWindow {
     }
 
     private async void do_starttls_async() throws Error {
-        Geary.Imap.StarttlsCommand cmd = new Geary.Imap.StarttlsCommand(null);
+        Gale.Imap.StarttlsCommand cmd = new Gale.Imap.StarttlsCommand(null);
         this.cx.send_command(cmd);
 
-        Geary.Imap.StatusResponse response = yield wait_for_response_async(cmd.tag);
-        if (response.status == Geary.Imap.Status.OK) {
+        Gale.Imap.StatusResponse response = yield wait_for_response_async(cmd.tag);
+        if (response.status == Gale.Imap.Status.OK) {
             yield cx.starttls_async(null);
             status("STARTTLS completed");
         } else {
@@ -369,7 +369,7 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Logging in...");
         this.cx.send_command(
-            new Geary.Imap.LoginCommand(args[0], args[1], null)
+            new Gale.Imap.LoginCommand(args[0], args[1], null)
         );
     }
 
@@ -378,7 +378,7 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Logging out...");
         this.cx.send_command(
-            new Geary.Imap.LogoutCommand(null)
+            new Gale.Imap.LogoutCommand(null)
         );
     }
 
@@ -388,11 +388,11 @@ class ImapConsole : Adw.ApplicationWindow {
         status("Retrieving ID...");
 
         Gee.HashMap<string, string> fields = new Gee.HashMap<string, string>();
-        fields.set("name", "geary-console");
+        fields.set("name", "gale-console");
         fields.set("version", Config.VERSION);
 
         this.cx.send_command(
-            new Geary.Imap.IdCommand(fields, null)
+            new Gale.Imap.IdCommand(fields, null)
         );
     }
 
@@ -400,22 +400,22 @@ class ImapConsole : Adw.ApplicationWindow {
         check_connected(cmd, args, 0, null);
 
         status("Retrieving NAMESPACE...");
-        this.cx.send_command(new Geary.Imap.NamespaceCommand(null));
+        this.cx.send_command(new Gale.Imap.NamespaceCommand(null));
     }
 
     private void list(string cmd, string[] args) throws Error {
         check_min_connected(cmd, args, 2, "<reference> <mailbox> [special-use]");
 
         status("Listing...");
-        Geary.Imap.ListReturnParameter? return_param = null;
+        Gale.Imap.ListReturnParameter? return_param = null;
         if (args.length >= 3 && args[2] == "special-use") {
-            return_param = new Geary.Imap.ListReturnParameter();
+            return_param = new Gale.Imap.ListReturnParameter();
             return_param.add_special_use();
         }
         this.cx.send_command(
-            new Geary.Imap.ListCommand.wildcarded(
+            new Gale.Imap.ListCommand.wildcarded(
                 args[0],
-                new Geary.Imap.MailboxSpecifier(args[1]),
+                new Gale.Imap.MailboxSpecifier(args[1]),
                 (cmd.down() == "xlist"),
                 return_param,
                 null
@@ -428,8 +428,8 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Opening %s read-only".printf(args[0]));
         this.cx.send_command(
-            new Geary.Imap.ExamineCommand(
-                new Geary.Imap.MailboxSpecifier(args[0]),
+            new Gale.Imap.ExamineCommand(
+                new Gale.Imap.MailboxSpecifier(args[0]),
                 null
             )
         );
@@ -440,8 +440,8 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Creating %s".printf(args[0]));
         this.cx.send_command(
-            new Geary.Imap.CreateCommand(
-                new Geary.Imap.MailboxSpecifier(args[0]),
+            new Gale.Imap.CreateCommand(
+                new Gale.Imap.MailboxSpecifier(args[0]),
                 null
             )
         );
@@ -452,8 +452,8 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Deleting %s".printf(args[0]));
         this.cx.send_command(
-            new Geary.Imap.DeleteCommand(
-                new Geary.Imap.MailboxSpecifier(args[0]),
+            new Gale.Imap.DeleteCommand(
+                new Gale.Imap.MailboxSpecifier(args[0]),
                 null
             )
         );
@@ -464,19 +464,19 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Fetching %s".printf(args[0]));
 
-        Geary.Imap.MessageSet msg_set = (cmd.down() == "fetch")
-            ? new Geary.Imap.MessageSet.custom(args[0])
-            : new Geary.Imap.MessageSet.uid_custom(args[0]);
+        Gale.Imap.MessageSet msg_set = (cmd.down() == "fetch")
+            ? new Gale.Imap.MessageSet.custom(args[0])
+            : new Gale.Imap.MessageSet.uid_custom(args[0]);
 
-        Gee.ArrayList<Geary.Imap.FetchDataSpecifier> data_items = new Gee.ArrayList<Geary.Imap.FetchDataSpecifier>();
+        Gee.ArrayList<Gale.Imap.FetchDataSpecifier> data_items = new Gee.ArrayList<Gale.Imap.FetchDataSpecifier>();
         for (int ctr = 1; ctr < args.length; ctr++) {
-            Geary.Imap.StringParameter stringp = Geary.Imap.StringParameter.get_best_for(args[ctr]);
-            Geary.Imap.FetchDataSpecifier data_type = Geary.Imap.FetchDataSpecifier.from_parameter(stringp);
+            Gale.Imap.StringParameter stringp = Gale.Imap.StringParameter.get_best_for(args[ctr]);
+            Gale.Imap.FetchDataSpecifier data_type = Gale.Imap.FetchDataSpecifier.from_parameter(stringp);
             data_items.add(data_type);
         }
 
         this.cx.send_command(
-            new Geary.Imap.FetchCommand(msg_set, data_items, null, null)
+            new Gale.Imap.FetchCommand(msg_set, data_items, null, null)
         );
     }
 
@@ -485,15 +485,15 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Fetching fields %s".printf(args[0]));
 
-        Geary.Imap.FetchBodyDataSpecifier fields = new Geary.Imap.FetchBodyDataSpecifier(
-            Geary.Imap.FetchBodyDataSpecifier.SectionPart.HEADER_FIELDS, null, -1, -1, args[1:args.length]);
+        Gale.Imap.FetchBodyDataSpecifier fields = new Gale.Imap.FetchBodyDataSpecifier(
+            Gale.Imap.FetchBodyDataSpecifier.SectionPart.HEADER_FIELDS, null, -1, -1, args[1:args.length]);
 
-        Gee.List<Geary.Imap.FetchBodyDataSpecifier> list = new Gee.ArrayList<Geary.Imap.FetchBodyDataSpecifier>();
+        Gee.List<Gale.Imap.FetchBodyDataSpecifier> list = new Gee.ArrayList<Gale.Imap.FetchBodyDataSpecifier>();
         list.add(fields);
 
         this.cx.send_command(
-            new Geary.Imap.FetchCommand(
-                new Geary.Imap.MessageSet.custom(args[0]), null, list, null
+            new Gale.Imap.FetchCommand(
+                new Gale.Imap.MessageSet.custom(args[0]), null, list, null
             )
         );
     }
@@ -504,11 +504,11 @@ class ImapConsole : Adw.ApplicationWindow {
         status("Appending %s to %s".printf(args[1], args[0]));
 
         this.cx.send_command(
-            new Geary.Imap.AppendCommand(
-                new Geary.Imap.MailboxSpecifier(args[0]),
+            new Gale.Imap.AppendCommand(
+                new Gale.Imap.MailboxSpecifier(args[0]),
                 null,
                 null,
-                new Geary.Memory.FileBuffer(File.new_for_path(args[1]), true),
+                new Gale.Memory.FileBuffer(File.new_for_path(args[1]), true),
                 null
             )
         );
@@ -519,15 +519,15 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Searching");
 
-        Geary.Imap.SearchCriteria criteria = new Geary.Imap.SearchCriteria();
+        Gale.Imap.SearchCriteria criteria = new Gale.Imap.SearchCriteria();
         foreach (string arg in args)
-            criteria.and(new Geary.Imap.SearchCriterion.simple(arg));
+            criteria.and(new Gale.Imap.SearchCriterion.simple(arg));
 
-        Geary.Imap.SearchCommand search;
+        Gale.Imap.SearchCommand search;
         if (cmd == "uid-search")
-            search = new Geary.Imap.SearchCommand.uid(criteria, null);
+            search = new Gale.Imap.SearchCommand.uid(criteria, null);
         else
-            search = new Geary.Imap.SearchCommand(criteria, null);
+            search = new Gale.Imap.SearchCommand(criteria, null);
 
         this.cx.send_command(search);
     }
@@ -538,7 +538,7 @@ class ImapConsole : Adw.ApplicationWindow {
         status("Closing");
 
         this.cx.send_command(
-            new Geary.Imap.CloseCommand(null)
+            new Gale.Imap.CloseCommand(null)
         );
     }
 
@@ -547,15 +547,15 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Status %s".printf(args[0]));
 
-        Geary.Imap.StatusDataType[] data_items = new Geary.Imap.StatusDataType[0];
+        Gale.Imap.StatusDataType[] data_items = new Gale.Imap.StatusDataType[0];
         for (int ctr = 1; ctr < args.length; ctr++) {
-            Geary.Imap.StringParameter stringp = Geary.Imap.StringParameter.get_best_for(args[ctr]);
-            data_items += Geary.Imap.StatusDataType.from_parameter(stringp);
+            Gale.Imap.StringParameter stringp = Gale.Imap.StringParameter.get_best_for(args[ctr]);
+            data_items += Gale.Imap.StatusDataType.from_parameter(stringp);
         }
 
         this.cx.send_command(
-            new Geary.Imap.StatusCommand(
-                new Geary.Imap.MailboxSpecifier(args[0]),
+            new Gale.Imap.StatusCommand(
+                new Gale.Imap.MailboxSpecifier(args[0]),
                 data_items,
                 null
             )
@@ -567,16 +567,16 @@ class ImapConsole : Adw.ApplicationWindow {
 
         status("Preview %s".printf(args[0]));
 
-        Geary.Imap.FetchBodyDataSpecifier preview_data_type = new Geary.Imap.FetchBodyDataSpecifier.peek(
-            Geary.Imap.FetchBodyDataSpecifier.SectionPart.NONE, { 1 }, 0, Geary.Email.MAX_PREVIEW_BYTES,
+        Gale.Imap.FetchBodyDataSpecifier preview_data_type = new Gale.Imap.FetchBodyDataSpecifier.peek(
+            Gale.Imap.FetchBodyDataSpecifier.SectionPart.NONE, { 1 }, 0, Gale.Email.MAX_PREVIEW_BYTES,
             null);
 
-        Gee.ArrayList<Geary.Imap.FetchBodyDataSpecifier> list = new Gee.ArrayList<Geary.Imap.FetchBodyDataSpecifier>();
+        Gee.ArrayList<Gale.Imap.FetchBodyDataSpecifier> list = new Gee.ArrayList<Gale.Imap.FetchBodyDataSpecifier>();
         list.add(preview_data_type);
 
         this.cx.send_command(
-            new Geary.Imap.FetchCommand(
-                new Geary.Imap.MessageSet.custom(args[0]), null, list, null
+            new Gale.Imap.FetchCommand(
+                new Gale.Imap.MessageSet.custom(args[0]), null, list, null
             )
         );
     }
@@ -621,13 +621,13 @@ class ImapConsole : Adw.ApplicationWindow {
         append_to_console("\n");
     }
 
-    private void on_sent_command(Geary.Imap.Command cmd) {
+    private void on_sent_command(Gale.Imap.Command cmd) {
         append_to_console("[L] ");
         append_to_console(cmd.to_string());
         append_to_console("\n");
     }
 
-    private void on_received_status_response(Geary.Imap.StatusResponse status_response) {
+    private void on_received_status_response(Gale.Imap.StatusResponse status_response) {
         append_to_console("[R] ");
         append_to_console(status_response.to_string());
         append_to_console("\n");
@@ -638,9 +638,9 @@ class ImapConsole : Adw.ApplicationWindow {
         recvd_response_event.blind_notify();
     }
 
-    private async Geary.Imap.StatusResponse wait_for_response_async(Geary.Imap.Tag tag) throws Error {
+    private async Gale.Imap.StatusResponse wait_for_response_async(Gale.Imap.Tag tag) throws Error {
         for (;;) {
-            Geary.Imap.StatusResponse? response = status_responses.get(tag);
+            Gale.Imap.StatusResponse? response = status_responses.get(tag);
             if (response != null)
                 return response;
 
@@ -648,13 +648,13 @@ class ImapConsole : Adw.ApplicationWindow {
         }
     }
 
-    private void on_received_server_data(Geary.Imap.ServerData server_data) {
+    private void on_received_server_data(Gale.Imap.ServerData server_data) {
         append_to_console("[D] ");
         append_to_console(server_data.to_string());
         append_to_console("\n");
     }
 
-    private void on_received_bad_response(Geary.Imap.RootParameters root, Geary.ImapError err) {
+    private void on_received_bad_response(Gale.Imap.RootParameters root, Gale.ImapError err) {
         append_to_console("[E] ");
         append_to_console(err.message);
         append_to_console(": ");
@@ -670,8 +670,8 @@ class ImapConsole : Adw.ApplicationWindow {
 }
 
 int main(string[] args) {
-    Geary.Logging.init();
-    Geary.Logging.log_to(stdout);
+    Gale.Logging.init();
+    Gale.Logging.log_to(stdout);
 
     Adw.Application app = new Adw.Application(null, GLib.ApplicationFlags.DEFAULT_FLAGS);
 

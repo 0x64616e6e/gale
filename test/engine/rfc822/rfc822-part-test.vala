@@ -5,7 +5,7 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-class Geary.RFC822.PartTest : TestCase {
+class Gale.RFC822.PartTest : TestCase {
 
     private const string CR_BODY = "This is an attachment.\n";
     private const string CRLF_BODY = "This is an attachment.\r\n";
@@ -14,7 +14,7 @@ class Geary.RFC822.PartTest : TestCase {
 
 
     public PartTest() {
-        base("Geary.RFC822.PartTest");
+        base("Gale.RFC822.PartTest");
         add_test("new_from_minimal_mime_part", new_from_minimal_mime_part);
         add_test("new_from_complete_mime_part", new_from_complete_mime_part);
         add_test("write_to_buffer_plain", write_to_buffer_plain);
@@ -41,7 +41,7 @@ class Geary.RFC822.PartTest : TestCase {
         part.set_content_description(DESC);
         part.set_content_disposition(
             GMime.ContentDisposition.parse(
-                Geary.RFC822.get_parser_options(),
+                Gale.RFC822.get_parser_options(),
                 "inline"
             )
         );
@@ -52,7 +52,7 @@ class Geary.RFC822.PartTest : TestCase {
         assert_equal(test.content_id, ID);
         assert_equal(test.content_description, DESC);
         assert_non_null(test.content_disposition, "content_disposition");
-        assert_equal<Geary.Mime.DispositionType?>(
+        assert_equal<Gale.Mime.DispositionType?>(
             test.content_disposition.disposition_type, INLINE
         );
     }
@@ -96,7 +96,7 @@ class Geary.RFC822.PartTest : TestCase {
         GMime.Part part = new GMime.Part.with_type("text", "plain");
         if (mime_type != null) {
             part.set_content_type(GMime.ContentType.parse(
-                Geary.RFC822.get_parser_options(),
+                Gale.RFC822.get_parser_options(),
                 mime_type
             ));
         }

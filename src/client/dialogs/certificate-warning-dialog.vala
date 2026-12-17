@@ -4,7 +4,7 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-[GtkTemplate (ui = "/org/gnome/Geary/certificate-warning-dialog.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/certificate-warning-dialog.ui")]
 public class CertificateWarningDialog : Adw.AlertDialog {
 
     public enum Result {
@@ -19,9 +19,9 @@ public class CertificateWarningDialog : Adw.AlertDialog {
     [GtkChild] private unowned Gtk.Label trust_label;
     [GtkChild] private unowned Gtk.Label dont_trust_label;
 
-    public CertificateWarningDialog(Geary.AccountInformation account,
-                                    Geary.ServiceInformation service,
-                                    Geary.Endpoint endpoint,
+    public CertificateWarningDialog(Gale.AccountInformation account,
+                                    Gale.ServiceInformation service,
+                                    Gale.Endpoint endpoint,
                                     bool is_validation) {
         this.heading = _("Untrusted Connection: %s").printf(account.display_name);
 
@@ -38,13 +38,13 @@ public class CertificateWarningDialog : Adw.AlertDialog {
         if (is_validation) {
             // could be a new or existing account
             this.dont_trust_label.label =
-                _("Selecting “Don’t Trust This Server” will cause Geary not to access this server.")
+                _("Selecting “Don’t Trust This Server” will cause Gale not to access this server.")
                 + " "
-                + _("Geary will not add or update this email account.");
+                + _("Gale will not add or update this email account.");
         } else {
             // a registered account
             this.dont_trust_label.label =
-                _("Selecting “Don’t Trust This Server” will cause Geary to stop accessing this account.");
+                _("Selecting “Don’t Trust This Server” will cause Gale to stop accessing this account.");
         }
     }
 

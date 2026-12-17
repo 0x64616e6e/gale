@@ -8,7 +8,7 @@
 /**
  * An account editor pane for listing all known accounts.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_list_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_list_pane.ui")]
 internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
 
 
@@ -22,7 +22,7 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
             return -1;
         }
 
-        return Geary.AccountInformation.compare_ascending(
+        return Gale.AccountInformation.compare_ascending(
             account_a.account, account_b.account
         );
     }
@@ -58,8 +58,8 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
 
     [GtkChild] private unowned Gtk.ListBox accounts_list;
 
-    private Gee.Map<Geary.AccountInformation,EditorEditPane> edit_pane_cache =
-        new Gee.HashMap<Geary.AccountInformation,EditorEditPane>();
+    private Gee.Map<Gale.AccountInformation,EditorEditPane> edit_pane_cache =
+        new Gee.HashMap<Gale.AccountInformation,EditorEditPane>();
 
 
     static construct {
@@ -76,7 +76,7 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
         this.accounts = editor.accounts;
 
         this.accounts_list.set_sort_func(ordinal_sort);
-        foreach (Geary.AccountInformation account in this.accounts.iterable()) {
+        foreach (Gale.AccountInformation account in this.accounts.iterable()) {
             add_account(account, this.accounts.get_status(account));
         }
 
@@ -111,11 +111,11 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
         this.editor.push_pane(new EditorProviderPane(this.editor));
     }
 
-    private void show_new_account_for(Geary.ServiceProvider provider) {
+    private void show_new_account_for(Gale.ServiceProvider provider) {
         this.editor.push_pane(new EditorAddPane(this.editor, provider));
     }
 
-    internal void show_existing_account(Geary.AccountInformation account) {
+    internal void show_existing_account(Gale.AccountInformation account) {
         EditorEditPane? edit_pane = this.edit_pane_cache.get(account);
         if (edit_pane == null) {
             edit_pane = new EditorEditPane(this.editor, account);
@@ -125,7 +125,7 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
     }
 
     /** Removes an account from the list. */
-    internal void remove_account(Geary.AccountInformation account) {
+    internal void remove_account(Gale.AccountInformation account) {
         AccountListRow? row = get_account_row(account);
         if (row != null) {
             this.commands.execute.begin(
@@ -135,7 +135,7 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
         }
     }
 
-    private void add_account(Geary.AccountInformation account,
+    private void add_account(Gale.AccountInformation account,
                              Manager.Status status) {
         AccountListRow row = new AccountListRow(account, status);
         row.move_to.connect(on_account_row_moved);
@@ -159,7 +159,7 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
         }
     }
 
-    private AccountListRow? get_account_row(Geary.AccountInformation account) {
+    private AccountListRow? get_account_row(Gale.AccountInformation account) {
         for (int i = 0; true; i++) {
             unowned var row = this.accounts_list.get_row_at_index(i) as AccountListRow;
             if (row == null)
@@ -170,13 +170,13 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
         return null;
     }
 
-    private void on_account_added(Geary.AccountInformation account,
+    private void on_account_added(Gale.AccountInformation account,
                                   Manager.Status status) {
         add_account(account, status);
         update_list();
     }
 
-    private void on_account_status_changed(Geary.AccountInformation account,
+    private void on_account_status_changed(Gale.AccountInformation account,
                                            Manager.Status status) {
         AccountListRow? row = get_account_row(account);
         if (row != null) {
@@ -202,7 +202,7 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
         );
     }
 
-    private void on_account_removed(Geary.AccountInformation account) {
+    private void on_account_removed(Gale.AccountInformation account) {
         AccountListRow? row = get_account_row(account);
         if (row != null) {
             this.accounts_list.remove(row);
@@ -260,7 +260,7 @@ internal class Accounts.EditorListPane : Accounts.EditorPane, CommandPane {
 private class Accounts.AccountListRow : EditorRow {
 
 
-    public Geary.AccountInformation account { get; construct set; }
+    public Gale.AccountInformation account { get; construct set; }
 
     private Gtk.Image unavailable_icon;
 
@@ -279,7 +279,7 @@ private class Accounts.AccountListRow : EditorRow {
         update();
     }
 
-    public AccountListRow(Geary.AccountInformation account,
+    public AccountListRow(Gale.AccountInformation account,
                           Manager.Status status) {
         Object(account: account);
         update_status(status);
@@ -291,22 +291,22 @@ private class Accounts.AccountListRow : EditorRow {
 
     public void update() {
         string name = this.account.display_name;
-        if (Geary.String.is_empty(name)) {
+        if (Gale.String.is_empty(name)) {
             name = account.primary_mailbox.to_address_display("", "");
         }
         this.title = GLib.Markup.escape_text(name);
 
         string? details = this.account.service_label;
         switch (account.service_provider) {
-        case Geary.ServiceProvider.GMAIL:
+        case Gale.ServiceProvider.GMAIL:
             details = _("Gmail");
             break;
 
-        case Geary.ServiceProvider.OUTLOOK:
+        case Gale.ServiceProvider.OUTLOOK:
             details = _("Outlook.com");
             break;
 
-        case Geary.ServiceProvider.OTHER:
+        case Gale.ServiceProvider.OTHER:
             // no-op: Use the generated label
             break;
         }
@@ -386,14 +386,14 @@ internal class Accounts.ReorderAccountCommand : Application.Command {
     }
 
     private void move_source(int destination) {
-        Gee.List<Geary.AccountInformation> accounts =
+        Gee.List<Gale.AccountInformation> accounts =
             this.manager.iterable().to_linked_list();
-        accounts.sort(Geary.AccountInformation.compare_ascending);
+        accounts.sort(Gale.AccountInformation.compare_ascending);
         accounts.remove(this.source.account);
         accounts.insert(destination, this.source.account);
 
         int ord = 0;
-        foreach (Geary.AccountInformation account in accounts) {
+        foreach (Gale.AccountInformation account in accounts) {
             if (account.ordinal != ord) {
                 account.ordinal = ord;
                 account.changed();
@@ -410,11 +410,11 @@ internal class Accounts.ReorderAccountCommand : Application.Command {
 internal class Accounts.RemoveAccountCommand : Application.Command {
 
 
-    private Geary.AccountInformation account;
+    private Gale.AccountInformation account;
     private Manager manager;
 
 
-    public RemoveAccountCommand(Geary.AccountInformation account,
+    public RemoveAccountCommand(Gale.AccountInformation account,
                                 Manager manager) {
         this.account = account;
         this.manager = manager;

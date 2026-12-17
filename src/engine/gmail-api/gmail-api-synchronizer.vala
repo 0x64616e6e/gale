@@ -8,7 +8,7 @@
 /**
  * A change to the labels of a set of messages.
  */
-internal class Geary.GmailApi.LabelChange : BaseObject {
+internal class Gale.GmailApi.LabelChange : BaseObject {
 
     public Gee.Set<string> to_add { get; private set; default = new Gee.HashSet<string>(); }
     public Gee.Set<string> to_remove { get; private set; default = new Gee.HashSet<string>(); }
@@ -79,7 +79,7 @@ internal class Geary.GmailApi.LabelChange : BaseObject {
 /**
  * A change that has been made to a message's labels.
  */
-internal class Geary.GmailApi.LabelsChanged : BaseObject {
+internal class Gale.GmailApi.LabelsChanged : BaseObject {
 
     /** The message's local row id. */
     public int64 message_id;
@@ -118,7 +118,7 @@ internal class Geary.GmailApi.LabelsChanged : BaseObject {
  * oldest stored message, means no mail is missed if a single much
  * older message has been stored, e.g. since it was given a label.
  */
-internal class Geary.GmailApi.OlderMail : BaseObject {
+internal class Gale.GmailApi.OlderMail : BaseObject {
 
     /** The folder to fetch mail for, which usually owns this object. */
     public weak Folder folder { get; private set; }
@@ -173,7 +173,7 @@ internal class Geary.GmailApi.OlderMail : BaseObject {
 /**
  * Accumulates folder changes so signals can be fired in batches.
  */
-internal class Geary.GmailApi.ChangeSet : BaseObject {
+internal class Gale.GmailApi.ChangeSet : BaseObject {
 
     private class FolderChanges {
         public Gee.List<EmailIdentifier> appended = new Gee.ArrayList<EmailIdentifier>();
@@ -309,7 +309,7 @@ internal class Geary.GmailApi.ChangeSet : BaseObject {
  *
  * All operations that modify the local store are serialised.
  */
-internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
+internal class Gale.GmailApi.Synchronizer : BaseObject, Logging.Source {
 
     /** Interval between incremental syncs while online. */
     public const uint POLL_INTERVAL_SEC = 60;
@@ -734,7 +734,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             bool is_primary = entry.get_boolean_member_with_default("isPrimary", false);
             var send_as = new SendAsAddress(
                 new RFC822.MailboxAddress(name != "" ? name : null, address),
-                !Geary.String.is_empty_or_whitespace(signature) ? signature : null,
+                !Gale.String.is_empty_or_whitespace(signature) ? signature : null,
                 is_primary,
                 entry.get_boolean_member_with_default("isDefault", false)
             );
@@ -780,7 +780,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             }
         }
 
-        Geary.AccountInformation info = this.account.information;
+        Gale.AccountInformation info = this.account.information;
         string address = info.primary_mailbox.address;
         string? name = find_primary_send_as_name(node, address);
         if (name == null) {
@@ -795,7 +795,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             }
         }
         if (name != null &&
-            Geary.String.is_empty_or_whitespace(info.primary_mailbox.name)) {
+            Gale.String.is_empty_or_whitespace(info.primary_mailbox.name)) {
             debug("Using the Gmail send-as display name as the sender name");
             info.replace_sender(
                 0,
@@ -872,7 +872,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             if (element.get_node_type() == Json.NodeType.OBJECT) {
                 Json.Object header = element.get_object();
                 if (header.has_member("name") && header.has_member("value") &&
-                    Geary.String.stri_equal(header.get_string_member("name"), "From")) {
+                    Gale.String.stri_equal(header.get_string_member("name"), "From")) {
                     from = header.get_string_member("value");
                 }
             }
@@ -884,7 +884,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             var mailboxes = new RFC822.MailboxAddresses.from_rfc822_string(from);
             foreach (var mailbox in mailboxes) {
                 if (mailbox.equal_normalized(address) &&
-                    !Geary.String.is_empty_or_whitespace(mailbox.name)) {
+                    !Gale.String.is_empty_or_whitespace(mailbox.name)) {
                     return mailbox.name.strip();
                 }
             }
@@ -928,7 +928,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                 default_as = entry;
             }
             if (entry.has_member("sendAsEmail") &&
-                Geary.String.stri_equal(
+                Gale.String.stri_equal(
                     entry.get_string_member("sendAsEmail"), account_address
                 )) {
                 matching = entry;
@@ -1782,23 +1782,23 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             debug("Message %s has no visible folders, not storing", message.id);
             return null;
         }
-        Folder first = Geary.Collection.first(targets);
+        Folder first = Gale.Collection.first(targets);
         int64 preferred = uid_for_internal_date(message.internal_date);
         Imap.UID uid = yield first.local_folder.find_free_uid_async(
             preferred, cancellable
         );
-        Geary.Email email = message.to_email(
+        Gale.Email email = message.to_email(
             new ImapDB.EmailIdentifier.no_message_id(uid)
         );
         yield first.local_folder.create_or_merge_email_async(
-            Geary.Collection.single(email), true, first.harvester, cancellable
+            Gale.Collection.single(email), true, first.harvester, cancellable
         );
         var id = (ImapDB.EmailIdentifier) email.id;
         var entry = new Store.Entry(
             message.id, id.message_id, message.internal_date, message.label_ids
         );
         yield this.store.put(entry, cancellable);
-        remove_missing_unread(Geary.Collection.single(entry.gmail_id));
+        remove_missing_unread(Gale.Collection.single(entry.gmail_id));
         changes.labels_changed(entry.message_id, null, message.label_ids, is_new);
         changes.added(first, id, is_new);
 
@@ -1873,8 +1873,8 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
 
         // Update flags
         if (!old_flags.equal_to(new_flags) && !target.is_empty) {
-            var to_add = new Geary.EmailFlags();
-            var to_remove = new Geary.EmailFlags();
+            var to_add = new Gale.EmailFlags();
+            var to_remove = new Gale.EmailFlags();
             foreach (var flag in new_flags.get_all()) {
                 if (!old_flags.contains(flag)) {
                     to_add.add(flag);
@@ -1885,7 +1885,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                     to_remove.add(flag);
                 }
             }
-            Folder first = Geary.Collection.first(target);
+            Folder first = Gale.Collection.first(target);
             var first_ids = yield first.local_folder.get_ids_for_message_async(
                 entry.message_id, cancellable
             );
@@ -2194,7 +2194,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         string message_id = root.get_object()
             .get_object_member("message").get_string_member("id");
         var fetched = yield fetch_messages(
-            Geary.Collection.single(message_id), "raw", cancellable
+            Gale.Collection.single(message_id), "raw", cancellable
         );
         Message? message = fetched.get(message_id);
         if (message == null) {
@@ -2215,7 +2215,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         var ids = yield folder.local_folder.get_ids_for_message_async(
             entry.message_id, cancellable
         );
-        return (ids != null && !ids.is_empty) ? Geary.Collection.first(ids) : null;
+        return (ids != null && !ids.is_empty) ? Gale.Collection.first(ids) : null;
     }
 
     /** Deletes drafts on the server and locally. */
@@ -2424,7 +2424,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             ImapDB.EmailIdentifier? earliest =
                 yield folder.get_earliest_id_async(cancellable);
             if (earliest != null) {
-                Geary.Email email = yield folder.fetch_email_async(
+                Gale.Email email = yield folder.fetch_email_async(
                     earliest, PROPERTIES, ImapDB.Folder.ListFlags.NONE, cancellable
                 );
                 if (email.properties != null) {
@@ -2497,16 +2497,16 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     /** Re-downloads a message's content, e.g. if it is incomplete. */
     public async void refetch(EmailIdentifier id, GLib.Cancellable? cancellable)
         throws GLib.Error {
-        var entries = yield get_entries(Geary.Collection.single(id), cancellable);
+        var entries = yield get_entries(Gale.Collection.single(id), cancellable);
         foreach (var entry in entries.values) {
             var fetched = yield fetch_messages(
-                Geary.Collection.single(entry.gmail_id), "raw", cancellable
+                Gale.Collection.single(entry.gmail_id), "raw", cancellable
             );
             Message? message = fetched.get(entry.gmail_id);
             if (message == null) {
                 throw new EngineError.NOT_FOUND("Message no longer exists");
             }
-            Folder? folder = Geary.Collection.first(
+            Folder? folder = Gale.Collection.first(
                 this.account.get_folders_for_labels(message.label_ids)
             );
             if (folder != null) {
@@ -2516,11 +2516,11 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                 if (ids != null && !ids.is_empty) {
                     var email = message.to_email(
                         new ImapDB.EmailIdentifier.no_message_id(
-                            Geary.Collection.first(ids).uid
+                            Gale.Collection.first(ids).uid
                         )
                     );
                     yield folder.local_folder.create_or_merge_email_async(
-                        Geary.Collection.single(email), false,
+                        Gale.Collection.single(email), false,
                         folder.harvester, cancellable
                     );
                 }

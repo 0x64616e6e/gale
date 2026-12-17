@@ -38,7 +38,7 @@
  * removed account-wide, so that known conversations can be updated as
  * needed.
  */
-public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
+public class Gale.App.ConversationMonitor : BaseObject, Logging.Source {
 
     /**
      * The fields Conversations require to thread emails together.
@@ -46,10 +46,10 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
      * These fields will be retrieved regardless of the Field
      * parameter passed to the constructor.
      */
-    public const Geary.Email.Field REQUIRED_FIELDS = (
-        Geary.Email.Field.REFERENCES |
-        Geary.Email.Field.FLAGS |
-        Geary.Email.Field.DATE
+    public const Gale.Email.Field REQUIRED_FIELDS = (
+        Gale.Email.Field.REFERENCES |
+        Gale.Email.Field.FLAGS |
+        Gale.Email.Field.DATE
     );
 
     /** The GLib logging domain used by this class. */
@@ -58,11 +58,11 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
 
     private struct ProcessJobContext {
 
-        public Gee.Map<Geary.EmailIdentifier,Geary.Email> emails;
+        public Gee.Map<Gale.EmailIdentifier,Gale.Email> emails;
 
 
         public ProcessJobContext() {
-            this.emails = new Gee.HashMap<Geary.EmailIdentifier,Geary.Email>();
+            this.emails = new Gee.HashMap<Gale.EmailIdentifier,Gale.Email>();
         }
 
     }
@@ -157,7 +157,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
     // Determines if the base folder was actually opened or not
     private bool base_was_opened = false;
 
-    private Geary.Email.Field required_fields;
+    private Gale.Email.Field required_fields;
     private ConversationOperationQueue queue;
     private GLib.Cancellable operation_cancellable = new GLib.Cancellable();
 
@@ -288,7 +288,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
      * Creates a conversation monitor for the given folder.
      *
      * @param base_folder a Folder to monitor for conversations
-     * @param required_fields See {@link Geary.Folder}
+     * @param required_fields See {@link Gale.Folder}
      * @param min_window_count Minimum number of conversations that will be loaded
      */
     public ConversationMonitor(Folder base_folder,
@@ -314,7 +314,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
      * cancel any such operations, simply close the monitor via {@link
      * stop_monitoring}.
      *
-     * @param open_flags See {@link Geary.Folder}
+     * @param open_flags See {@link Gale.Folder}
      * @param cancellable Passed to the folder open operation
      */
     public async bool start_monitoring(Folder.OpenFlags open_flags,
@@ -391,7 +391,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
      * Stops monitoring for new messages and closes the base folder.
      *
      * Returns a result code that is semantically identical to the
-     * result of {@link Geary.Folder.close_async}.
+     * result of {@link Gale.Folder.close_async}.
      *
      * The //cancellable// parameter will be used when waiting for
      * internal monitor operations to complete, but will not prevent
@@ -409,7 +409,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
     }
 
     /** Ensures the given email are loaded in the monitor. */
-    public async void load_email(Gee.Collection<Geary.EmailIdentifier> to_load,
+    public async void load_email(Gee.Collection<Gale.EmailIdentifier> to_load,
                                  GLib.Cancellable? cancellable)
         throws GLib.Error {
         if (!this.is_monitoring) {
@@ -433,7 +433,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
     /**
      * Returns the conversation containing the given email, if any.
      */
-    public Conversation? get_by_email_identifier(Geary.EmailIdentifier email_id) {
+    public Conversation? get_by_email_identifier(Gale.EmailIdentifier email_id) {
         return this.conversations.get_by_email_identifier(email_id);
     }
 
@@ -461,16 +461,16 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
     /**
      * Returns the list of folders that disqualify emails from conversations.
      */
-    internal Gee.Collection<Geary.FolderPath> get_search_folder_blacklist() {
+    internal Gee.Collection<Gale.FolderPath> get_search_folder_blacklist() {
         Folder.SpecialUse[] blacklisted_folder_types = {
             JUNK,
             TRASH,
             DRAFTS,
         };
 
-        var blacklist = new Gee.ArrayList<Geary.FolderPath?>();
+        var blacklist = new Gee.ArrayList<Gale.FolderPath?>();
         foreach (var type in blacklisted_folder_types) {
-            Geary.Folder? blacklist_folder = this.base_folder.account.get_special_folder(type);
+            Gale.Folder? blacklist_folder = this.base_folder.account.get_special_folder(type);
             if (blacklist_folder != null) {
                 blacklist.add(blacklist_folder.path);
             }
@@ -485,9 +485,9 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
     /**
      * Returns the list of flags that disqualify emails from conversations.
      */
-    internal Geary.EmailFlags get_search_flag_blacklist() {
-        Geary.EmailFlags flags = new Geary.EmailFlags();
-        flags.add(Geary.EmailFlags.DRAFT);
+    internal Gale.EmailFlags get_search_flag_blacklist() {
+        Gale.EmailFlags flags = new Gale.EmailFlags();
+        flags.add(Gale.EmailFlags.DRAFT);
         return flags;
     }
 
@@ -501,7 +501,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         int load_count = 0;
         GLib.Error? scan_error = null;
         try {
-            Gee.Collection<Geary.Email>? messages =
+            Gee.Collection<Gale.Email>? messages =
                 yield this.base_folder.list_email_by_id_async(
                     initial_id, count, required_fields, flags,
                     this.operation_cancellable
@@ -537,7 +537,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
 
         GLib.Error? scan_error = null;
         try {
-            Gee.Collection<Geary.Email>? messages =
+            Gee.Collection<Gale.Email>? messages =
                 yield this.base_folder.list_email_by_sparse_id_async(
                     ids, required_fields, flags, this.operation_cancellable
                 );
@@ -572,25 +572,25 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         throws Error {
         bool opened = false;
 
-        Gee.List<Geary.Email>? emails = null;
+        Gee.List<Gale.Email>? emails = null;
         try {
             yield folder.open_async(
-                Geary.Folder.OpenFlags.NONE, this.operation_cancellable
+                Gale.Folder.OpenFlags.NONE, this.operation_cancellable
             );
             opened = true;
 
             // First just get the bare minimum we need to determine if we even
             // care about the messages.
             emails = yield folder.list_email_by_sparse_id_async(
-                ids, Geary.Email.Field.REFERENCES, flags, this.operation_cancellable
+                ids, Gale.Email.Field.REFERENCES, flags, this.operation_cancellable
             );
             if (emails != null) {
-                Gee.HashSet<Geary.EmailIdentifier> relevant_ids =
-                    new Gee.HashSet<Geary.EmailIdentifier>();
-                foreach (Geary.Email email in emails) {
+                Gee.HashSet<Gale.EmailIdentifier> relevant_ids =
+                    new Gee.HashSet<Gale.EmailIdentifier>();
+                foreach (Gale.Email email in emails) {
                     Gee.Set<RFC822.MessageID>? ancestors = email.get_ancestors();
                     if (ancestors != null &&
-                        Geary.traverse<RFC822.MessageID>(ancestors).any(id => conversations.has_message_id(id)))
+                        Gale.traverse<RFC822.MessageID>(ancestors).any(id => conversations.has_message_id(id)))
                         relevant_ids.add(email.id);
                 }
 
@@ -665,16 +665,16 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
     }
 
     protected virtual void notify_conversation_appended(Conversation conversation,
-        Gee.Collection<Geary.Email> emails) {
+        Gee.Collection<Gale.Email> emails) {
         conversation_appended(conversation, emails);
     }
 
     protected virtual void notify_conversation_trimmed(Conversation conversation,
-        Gee.Collection<Geary.Email> emails) {
+        Gee.Collection<Gale.Email> emails) {
         conversation_trimmed(conversation, emails);
     }
 
-    protected virtual void notify_email_flags_changed(Conversation conversation, Geary.Email email) {
+    protected virtual void notify_email_flags_changed(Conversation conversation, Gale.Email email) {
         conversation.email_flags_changed(email);
         email_flags_changed(conversation, email);
     }
@@ -737,7 +737,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         return closing;
     }
 
-    private async void process_email_async(Gee.Collection<Geary.Email>? emails,
+    private async void process_email_async(Gee.Collection<Gale.Email>? emails,
                                            ProcessJobContext job)
         throws Error {
         if (emails == null || emails.size == 0) {
@@ -748,18 +748,18 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         debug("process_email: %d emails", emails.size);
 
         Gee.HashSet<RFC822.MessageID> new_message_ids = new Gee.HashSet<RFC822.MessageID>();
-        foreach (Geary.Email email in emails) {
+        foreach (Gale.Email email in emails) {
             if (!job.emails.has_key(email.id)) {
                 job.emails.set(email.id, email);
 
                 // Expand conversations whose messages have ancestors, and aren't marked
                 // for deletion.
-                Geary.EmailFlags? flags = email.email_flags;
+                Gale.EmailFlags? flags = email.email_flags;
                 bool marked_for_deletion = (flags != null) ? flags.is_deleted() : false;
 
                 Gee.Set<RFC822.MessageID>? ancestors = email.get_ancestors();
                 if (ancestors != null && !marked_for_deletion) {
-                    Geary.traverse<RFC822.MessageID>(ancestors)
+                    Gale.traverse<RFC822.MessageID>(ancestors)
                         .filter(id => !new_message_ids.contains(id))
                         .add_all_to(new_message_ids);
                 }
@@ -775,11 +775,11 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
 
     private async void process_email_complete_async(ProcessJobContext job) {
         Gee.Collection<Conversation>? added = null;
-        Gee.MultiMap<Conversation, Geary.Email>? appended = null;
+        Gee.MultiMap<Conversation, Gale.Email>? appended = null;
         Gee.Collection<Conversation>? removed_due_to_merge = null;
         try {
             // Get known paths for all emails
-            Gee.MultiMap<Geary.EmailIdentifier, Geary.FolderPath>? email_paths =
+            Gee.MultiMap<Gale.EmailIdentifier, Gale.FolderPath>? email_paths =
                 yield this.base_folder.account.get_containing_folders_async(
                     job.emails.keys,
                     this.operation_cancellable
@@ -836,8 +836,8 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
 
         debug("expand_conversations: %d email ids", needed_message_ids.size);
 
-        Gee.Collection<Geary.FolderPath> folder_blacklist = get_search_folder_blacklist();
-        Geary.EmailFlags flag_blacklist = get_search_flag_blacklist();
+        Gee.Collection<Gale.FolderPath> folder_blacklist = get_search_folder_blacklist();
+        Gale.EmailFlags flag_blacklist = get_search_flag_blacklist();
 
         // execute all the local search operations at once
         Nonblocking.Batch batch = new Nonblocking.Batch();
@@ -849,14 +849,14 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         yield batch.execute_all_async();
 
         // collect their results into a single collection of addt'l emails
-        Gee.HashMap<Geary.EmailIdentifier, Geary.Email> needed_messages = new Gee.HashMap<
-            Geary.EmailIdentifier, Geary.Email>();
+        Gee.HashMap<Gale.EmailIdentifier, Gale.Email> needed_messages = new Gee.HashMap<
+            Gale.EmailIdentifier, Gale.Email>();
         foreach (int id in batch.get_ids()) {
             LocalSearchOperation op = (LocalSearchOperation) batch.get_operation(id);
             if (op.emails != null) {
-                Geary.traverse<Geary.Email>(op.emails.get_keys())
+                Gale.traverse<Gale.Email>(op.emails.get_keys())
                     .filter(e => !needed_messages.has_key(e.id))
-                    .add_all_to_map<Geary.EmailIdentifier>(needed_messages, e => e.id);
+                    .add_all_to_map<Gale.EmailIdentifier>(needed_messages, e => e.id);
             }
         }
 
@@ -868,8 +868,8 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
               needed_message_ids.size, needed_messages.size);
     }
 
-    private void on_folder_opened(Geary.Folder.OpenState state, int count) {
-        if (state == Geary.Folder.OpenState.REMOTE)
+    private void on_folder_opened(Gale.Folder.OpenState state, int count) {
+        if (state == Gale.Folder.OpenState.REMOTE)
             this.queue.add(new ReseedOperation(this));
     }
 
@@ -925,7 +925,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         }
     }
 
-    private void on_account_email_flags_changed(Geary.Folder folder,
+    private void on_account_email_flags_changed(Gale.Folder folder,
                                                 Gee.Map<EmailIdentifier,EmailFlags> map) {
         Gee.HashSet<EmailIdentifier> inserted_ids = new Gee.HashSet<EmailIdentifier>();
         Gee.HashSet<EmailIdentifier> removed_ids = new Gee.HashSet<EmailIdentifier>();
@@ -936,7 +936,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
                 if (folder == this.base_folder) {
                     // Check to see if the incoming message is sorted later than the last message in the
                     // window. If it is, don't resurrect it since it likely hasn't been loaded yet.
-                    Geary.EmailIdentifier? lowest = this.window_lowest;
+                    Gale.EmailIdentifier? lowest = this.window_lowest;
                     if (lowest != null) {
                         if (lowest.natural_sort_comparator(id) < 0) {
                             debug(
@@ -965,7 +965,7 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
 
             // Remove conversation if get_emails yields an empty collection -- this probably means
             // the conversation was deleted.
-            if (conversation.get_emails(Geary.App.Conversation.Ordering.NONE).size == 0) {
+            if (conversation.get_emails(Gale.App.Conversation.Ordering.NONE).size == 0) {
                 debug(
                     "Flagging email %s for deletion evaporates conversation %s",
                     id.to_string(), conversation.to_string()

@@ -17,8 +17,8 @@ internal class Accounts.AutoConfigValues {
     // incomingServer[type="imap"].port
     public string imap_port { get; set; default = ""; }
     // incomingServer[type="imap"].socketType
-    public Geary.TlsNegotiationMethod imap_tls_method {
-        get; set; default = Geary.TlsNegotiationMethod.TRANSPORT;
+    public Gale.TlsNegotiationMethod imap_tls_method {
+        get; set; default = Gale.TlsNegotiationMethod.TRANSPORT;
     }
 
     // outgoingServer[type="smtp"].hostname
@@ -26,12 +26,12 @@ internal class Accounts.AutoConfigValues {
     // outgoingServer[type="smtp"].port
     public string smtp_port { get; set; default = ""; }
     // outgoingServer[type="smtp"].socketType
-    public Geary.TlsNegotiationMethod smtp_tls_method {
-        get; set; default = Geary.TlsNegotiationMethod.TRANSPORT;
+    public Gale.TlsNegotiationMethod smtp_tls_method {
+        get; set; default = Gale.TlsNegotiationMethod.TRANSPORT;
     }
 
     /** The built-in service provider the configuration is for. */
-    public Geary.ServiceProvider provider {
+    public Gale.ServiceProvider provider {
         get {
             switch (this.id) {
             case "googlemail.com":
@@ -46,7 +46,7 @@ internal class Accounts.AutoConfigValues {
 
 
     /** Updates a service with the values for its protocol. */
-    public void apply_to(Geary.ServiceInformation service) {
+    public void apply_to(Gale.ServiceInformation service) {
         switch (service.protocol) {
         case IMAP:
             service.host = this.imap_server;
@@ -94,7 +94,7 @@ internal class Accounts.AutoConfig {
 
         // Allows a local server to be used for testing
         string? test_uri = GLib.Environment.get_variable(
-            "GEARY_AUTOCONFIG_BASE_URI"
+            "GALE_AUTOCONFIG_BASE_URI"
         );
         if (test_uri != null) {
             return yield get_config_for_uri(test_uri + hostname);
@@ -240,14 +240,14 @@ internal class Accounts.AutoConfig {
         return (node != null) ? node->get_content().strip() : "";
     }
 
-    private Geary.TlsNegotiationMethod get_tls_method(string method) {
+    private Gale.TlsNegotiationMethod get_tls_method(string method) {
         switch (method) {
         case "SSL":
-            return Geary.TlsNegotiationMethod.TRANSPORT;
+            return Gale.TlsNegotiationMethod.TRANSPORT;
         case "STARTTLS":
-            return Geary.TlsNegotiationMethod.START_TLS;
+            return Gale.TlsNegotiationMethod.START_TLS;
         default:
-            return Geary.TlsNegotiationMethod.NONE;
+            return Gale.TlsNegotiationMethod.NONE;
         }
     }
 }

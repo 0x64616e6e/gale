@@ -7,14 +7,14 @@
  */
 
 /**
- * A widget for editing a {@link Geary.ServiceInformation} object.
+ * A widget for editing a {@link Gale.ServiceInformation} object.
  *
  * Changes are made to {@link service}, a copy of the service being
  * edited, using undo-able commands. They are made when the user has
  * finished editing a value and it is valid, or when {@link commit} is
  * called.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts-service-information-widget.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts-service-information-widget.ui")]
 internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
 
 
@@ -27,15 +27,15 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
     private class UpdateCommand : Application.Command {
 
 
-        private Geary.ServiceInformation service;
-        private Geary.ServiceInformation old_values;
-        private Geary.ServiceInformation new_values;
+        private Gale.ServiceInformation service;
+        private Gale.ServiceInformation old_values;
+        private Gale.ServiceInformation new_values;
 
 
-        public UpdateCommand(Geary.ServiceInformation service,
-                             Geary.ServiceInformation new_values) {
+        public UpdateCommand(Gale.ServiceInformation service,
+                             Gale.ServiceInformation new_values) {
             this.service = service;
-            this.old_values = new Geary.ServiceInformation.copy(service);
+            this.old_values = new Gale.ServiceInformation.copy(service);
             this.new_values = new_values;
         }
 
@@ -49,7 +49,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
             apply(this.old_values);
         }
 
-        private void apply(Geary.ServiceInformation values) {
+        private void apply(Gale.ServiceInformation values) {
             this.service.freeze_notify();
             this.service.host = values.host;
             this.service.port = values.port;
@@ -64,7 +64,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
 
 
     /** The service with all changes made so far. */
-    public Geary.ServiceInformation service { get; private set; }
+    public Gale.ServiceInformation service { get; private set; }
 
     /** Determines if the rows for the server itself are shown. */
     public bool show_server {
@@ -125,7 +125,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
     [GtkChild] private unowned Components.Validator login_name_validator;
     [GtkChild] private unowned Components.Validator password_validator;
 
-    private Geary.ServiceInformation? original = null;
+    private Gale.ServiceInformation? original = null;
     private Application.CommandStack commands;
     private bool is_editable = true;
 
@@ -152,13 +152,13 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
 
 
     construct {
-        // Same order as Geary.Credentials.Requirement
+        // Same order as Gale.Credentials.Requirement
         var requirements = new Gtk.StringList(null);
-        requirements.append(Geary.Credentials.Requirement.NONE.to_string());
+        requirements.append(Gale.Credentials.Requirement.NONE.to_string());
         requirements.append(
-            Geary.Credentials.Requirement.USE_INCOMING.to_string()
+            Gale.Credentials.Requirement.USE_INCOMING.to_string()
         );
-        requirements.append(Geary.Credentials.Requirement.CUSTOM.to_string());
+        requirements.append(Gale.Credentials.Requirement.CUSTOM.to_string());
         this.credentials_requirement_row.model = requirements;
 
         this.host_validator.focus_lost.connect(commit_host);
@@ -172,7 +172,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
      *
      * The given service itself is never changed.
      */
-    public void edit(Geary.ServiceInformation service,
+    public void edit(Gale.ServiceInformation service,
                      Application.CommandStack commands,
                      bool is_editable) {
         // Disconnected first so values are not committed as they are
@@ -186,11 +186,11 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
         }
 
         this.original = service;
-        this.service = new Geary.ServiceInformation.copy(service);
+        this.service = new Gale.ServiceInformation.copy(service);
         this.commands = commands;
         this.is_editable = is_editable;
 
-        this.host_row.title = (service.protocol == Geary.Protocol.IMAP)
+        this.host_row.title = (service.protocol == Gale.Protocol.IMAP)
             // Translators: This label describes the host name or IP
             // address and port used by an account's IMAP service.
             ? _("IMAP Server")
@@ -222,7 +222,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
     /** Asks for a login for this service only. */
     public void require_login() {
         this.credentials_requirement_row.selected =
-            Geary.Credentials.Requirement.CUSTOM;
+            Gale.Credentials.Requirement.CUSTOM;
         this.show_password = true;
     }
 
@@ -253,7 +253,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
             set_text(this.login_name_row, login);
         }
 
-        Geary.Credentials? credentials = this.service.credentials;
+        Gale.Credentials? credentials = this.service.credentials;
         string password = (credentials != null) ? credentials.token ?? "" : "";
         if (this.password_text != password) {
             this.password_text = password;
@@ -283,21 +283,21 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
         this.host_row.visible = this.show_server;
         this.security_row.visible = this.show_server;
         this.credentials_requirement_row.visible = (
-            this.service.protocol == Geary.Protocol.SMTP
+            this.service.protocol == Gale.Protocol.SMTP
         );
 
         bool has_login = (
             this.service.credentials_requirement ==
-            Geary.Credentials.Requirement.CUSTOM
+            Gale.Credentials.Requirement.CUSTOM
         );
         this.login_name_row.visible = has_login;
 
-        Geary.Credentials? old = this.original.credentials;
-        Geary.Credentials? current = this.service.credentials;
+        Gale.Credentials? old = this.original.credentials;
+        Gale.Credentials? current = this.service.credentials;
         bool is_needed = (
             this.show_password ||
             current == null ||
-            Geary.String.is_empty(current.token) ||
+            Gale.String.is_empty(current.token) ||
             old == null ||
             old.user != current.user ||
             old.token != current.token
@@ -333,7 +333,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
     }
 
     private string get_login_text() {
-        Geary.Credentials? credentials = this.service.credentials;
+        Gale.Credentials? credentials = this.service.credentials;
         if (credentials == null) {
             return "";
         }
@@ -348,7 +348,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
             : credentials.user ?? "";
     }
 
-    private void execute(Geary.ServiceInformation changed) {
+    private void execute(Gale.ServiceInformation changed) {
         this.commands.execute.begin(
             new UpdateCommand(this.service, changed), null
         );
@@ -373,7 +373,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
             this.host_row.text = this.host_text;
             return;
         }
-        var changed = new Geary.ServiceInformation.copy(this.service);
+        var changed = new Gale.ServiceInformation.copy(this.service);
         changed.host = address.hostname;
         changed.port = port;
         execute(changed);
@@ -390,14 +390,14 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
         // Don't re-use a password the user can't see with a different
         // login
         string? token = null;
-        Geary.Credentials? credentials = this.service.credentials;
+        Gale.Credentials? credentials = this.service.credentials;
         if (credentials != null &&
             this.password_row.visible &&
             this.password_row.text != "") {
             token = credentials.token;
         }
-        var changed = new Geary.ServiceInformation.copy(this.service);
-        changed.credentials = new Geary.Credentials(PASSWORD, login, token);
+        var changed = new Gale.ServiceInformation.copy(this.service);
+        changed.credentials = new Gale.Credentials(PASSWORD, login, token);
         execute(changed);
     }
 
@@ -409,15 +409,15 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
             return;
         }
 
-        Geary.Credentials? credentials = this.service.credentials;
-        var changed = new Geary.ServiceInformation.copy(this.service);
+        Gale.Credentials? credentials = this.service.credentials;
+        var changed = new Gale.ServiceInformation.copy(this.service);
         changed.credentials = (credentials != null)
             ? credentials.copy_with_token(password)
-            : new Geary.Credentials(PASSWORD, "", password);
+            : new Gale.Credentials(PASSWORD, "", password);
         execute(changed);
     }
 
-    private void update_port(Geary.ServiceInformation changed) {
+    private void update_port(Gale.ServiceInformation changed) {
         // Update the port if we're currently using the default,
         // otherwise keep the custom port as-is.
         if (this.service.port == 0 ||
@@ -427,9 +427,9 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
     }
 
     private void on_security_changed() {
-        Geary.TlsNegotiationMethod method = this.security_row.method;
+        Gale.TlsNegotiationMethod method = this.security_row.method;
         if (this.service.transport_security != method) {
-            var changed = new Geary.ServiceInformation.copy(this.service);
+            var changed = new Gale.ServiceInformation.copy(this.service);
             changed.transport_security = method;
             update_port(changed);
             execute(changed);
@@ -437,13 +437,13 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
     }
 
     private void on_requirement_changed() {
-        var requirement = (Geary.Credentials.Requirement)
+        var requirement = (Gale.Credentials.Requirement)
             this.credentials_requirement_row.selected;
         if (this.service.credentials_requirement != requirement) {
-            var changed = new Geary.ServiceInformation.copy(this.service);
+            var changed = new Gale.ServiceInformation.copy(this.service);
             changed.credentials_requirement = requirement;
             changed.credentials = (requirement == CUSTOM)
-                ? new Geary.Credentials(PASSWORD, this.default_login)
+                ? new Gale.Credentials(PASSWORD, this.default_login)
                 : null;
             // The default SMTP port also depends on the auth method used
             update_port(changed);

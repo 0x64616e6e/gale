@@ -54,14 +54,14 @@ class Accounts.AutoConfigTest : TestCase {
             CONFIG.printf("example.com")
         );
 
-        var imap = new Geary.ServiceInformation(Geary.Protocol.IMAP, OTHER);
+        var imap = new Gale.ServiceInformation(Gale.Protocol.IMAP, OTHER);
         values.apply_to(imap);
         assert_equal(imap.host, "imap.example.com");
         assert_equal<uint?>(imap.port, 1993);
         assert_true(imap.transport_security == TRANSPORT);
 
         // Has no port, so the default should be used
-        var smtp = new Geary.ServiceInformation(Geary.Protocol.SMTP, OTHER);
+        var smtp = new Gale.ServiceInformation(Gale.Protocol.SMTP, OTHER);
         values.apply_to(smtp);
         assert_equal(smtp.host, "smtp.example.com");
         assert_equal<uint?>(smtp.port, 587);
@@ -101,7 +101,7 @@ class Accounts.AutoConfigTest : TestCase {
         assert_false(EditorAddPane.is_gmail_address("test@notgmail.com"));
     }
 
-    private Geary.ServiceProvider get_provider(string id) throws GLib.Error {
+    private Gale.ServiceProvider get_provider(string id) throws GLib.Error {
         return this.test_article.get_config_for_xml(
             CONFIG.printf(id)
         ).provider;

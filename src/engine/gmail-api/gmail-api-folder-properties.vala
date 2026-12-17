@@ -6,7 +6,7 @@
  */
 
 /** Properties of a Gmail API folder. */
-internal class Geary.GmailApi.FolderProperties : Geary.FolderProperties {
+internal class Gale.GmailApi.FolderProperties : Gale.FolderProperties {
 
     public FolderProperties(int total, int unread, bool is_openable) {
         base(

@@ -1,50 +1,50 @@
-# Geary engine
+# Gale engine
 engine_vala_sources = files(
-  'api/geary.vala',
-  'api/geary-abstract-local-folder.vala',
-  'api/geary-account.vala',
-  'api/geary-account-information.vala',
-  'api/geary-account-supports-inbox-categories.vala',
-  'api/geary-account-supports-labels.vala',
-  'api/geary-account-supports-send-as.vala',
-  'api/geary-aggregated-folder-properties.vala',
-  'api/geary-attachment.vala',
-  'api/geary-base-object.vala',
-  'api/geary-client-service.vala',
-  'api/geary-composed-email.vala',
-  'api/geary-contact.vala',
-  'api/geary-contact-store.vala',
-  'api/geary-credentials.vala',
-  'api/geary-credentials-mediator.vala',
-  'api/geary-email-flags.vala',
-  'api/geary-email-header-set.vala',
-  'api/geary-email-identifier.vala',
-  'api/geary-email-label.vala',
-  'api/geary-email-properties.vala',
-  'api/geary-email.vala',
-  'api/geary-endpoint.vala',
-  'api/geary-engine-error.vala',
-  'api/geary-engine.vala',
-  'api/geary-folder.vala',
-  'api/geary-folder-path.vala',
-  'api/geary-folder-properties.vala',
-  'api/geary-folder-supports-archive.vala',
-  'api/geary-folder-supports-copy.vala',
-  'api/geary-folder-supports-create.vala',
-  'api/geary-folder-supports-empty.vala',
-  'api/geary-folder-supports-mark.vala',
-  'api/geary-folder-supports-move.vala',
-  'api/geary-folder-supports-remove.vala',
-  'api/geary-inbox-category.vala',
-  'api/geary-named-flag.vala',
-  'api/geary-named-flags.vala',
-  'api/geary-problem-report.vala',
-  'api/geary-progress-monitor.vala',
-  'api/geary-revokable.vala',
-  'api/geary-search-query.vala',
-  'api/geary-send-as-address.vala',
-  'api/geary-service-information.vala',
-  'api/geary-service-provider.vala',
+  'api/gale.vala',
+  'api/gale-abstract-local-folder.vala',
+  'api/gale-account.vala',
+  'api/gale-account-information.vala',
+  'api/gale-account-supports-inbox-categories.vala',
+  'api/gale-account-supports-labels.vala',
+  'api/gale-account-supports-send-as.vala',
+  'api/gale-aggregated-folder-properties.vala',
+  'api/gale-attachment.vala',
+  'api/gale-base-object.vala',
+  'api/gale-client-service.vala',
+  'api/gale-composed-email.vala',
+  'api/gale-contact.vala',
+  'api/gale-contact-store.vala',
+  'api/gale-credentials.vala',
+  'api/gale-credentials-mediator.vala',
+  'api/gale-email-flags.vala',
+  'api/gale-email-header-set.vala',
+  'api/gale-email-identifier.vala',
+  'api/gale-email-label.vala',
+  'api/gale-email-properties.vala',
+  'api/gale-email.vala',
+  'api/gale-endpoint.vala',
+  'api/gale-engine-error.vala',
+  'api/gale-engine.vala',
+  'api/gale-folder.vala',
+  'api/gale-folder-path.vala',
+  'api/gale-folder-properties.vala',
+  'api/gale-folder-supports-archive.vala',
+  'api/gale-folder-supports-copy.vala',
+  'api/gale-folder-supports-create.vala',
+  'api/gale-folder-supports-empty.vala',
+  'api/gale-folder-supports-mark.vala',
+  'api/gale-folder-supports-move.vala',
+  'api/gale-folder-supports-remove.vala',
+  'api/gale-inbox-category.vala',
+  'api/gale-named-flag.vala',
+  'api/gale-named-flags.vala',
+  'api/gale-problem-report.vala',
+  'api/gale-progress-monitor.vala',
+  'api/gale-revokable.vala',
+  'api/gale-search-query.vala',
+  'api/gale-send-as-address.vala',
+  'api/gale-service-information.vala',
+  'api/gale-service-provider.vala',
 
   'app/app-conversation.vala',
   'app/app-conversation-monitor.vala',
@@ -360,8 +360,8 @@ endif
 
 engine_build_dir = meson.current_build_dir()
 
-engine_c_args = geary_c_args
-engine_vala_args = geary_vala_args
+engine_c_args = gale_c_args
+engine_vala_args = gale_vala_args
 
 # Suppress SQLite loadable module init code
 engine_c_args += [
@@ -372,8 +372,8 @@ engine_c_args += [
 # https://github.com/mesonbuild/meson/issues/1781 for official
 # internal VAPI support.
 engine_vala_args += [
-  '--internal-header=@0@/geary-engine-internal.h'.format(engine_build_dir),
-  '--internal-vapi=@0@/geary-engine-internal.vapi'.format(engine_build_dir)
+  '--internal-header=@0@/gale-engine-internal.h'.format(engine_build_dir),
+  '--internal-vapi=@0@/gale-engine-internal.vapi'.format(engine_build_dir)
 ]
 
 if libunwind_dep.found()
@@ -395,7 +395,7 @@ if get_option('delayed_replay_queue')
   ]
 endif
 
-engine_lib = static_library('geary-engine',
+engine_lib = static_library('gale-engine',
   engine_sources,
   dependencies: engine_dependencies,
   vala_args: engine_vala_args,
@@ -408,14 +408,14 @@ engine_lib = static_library('geary-engine',
 engine_internal_header_fixup = custom_target(
   'engine_internal_header_fixup',
   output: [
-    'geary-engine-internal.h',
-    'geary-engine-internal.vapi',
+    'gale-engine-internal.h',
+    'gale-engine-internal.vapi',
   ],
   command: [
     find_program('sed'),
     '-ibak',
-    's/geary-engine.h/geary-engine-internal.h/g',
-    '@OUTDIR@/geary-engine-internal.vapi',
+    's/gale-engine.h/gale-engine-internal.h/g',
+    '@OUTDIR@/gale-engine-internal.vapi',
   ],
   depends: engine_lib
 )
@@ -433,7 +433,7 @@ engine_internal_dep = declare_dependency(
   # pull in the public header and we get duplicate symbol errors.
   link_args: [
     '-L' + engine_build_dir,
-    '-lgeary-engine'
+    '-lgale-engine'
   ],
   include_directories: include_directories('.'),
   sources: engine_internal_header_fixup
@@ -441,7 +441,7 @@ engine_internal_dep = declare_dependency(
 
 # Compile a loadable library containing the custom tokeniser so SQLite
 # command line app can still be used.
-tokeniser_lib = shared_library('geary-tokeniser',
+tokeniser_lib = shared_library('gale-tokeniser',
   files('imap-db/imap-db-fts5-tokeniser.c'),
   dependencies: [ glib, icu_uc, sqlite ],
   c_args: [

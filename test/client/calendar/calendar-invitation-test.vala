@@ -206,8 +206,8 @@ END:VCALENDAR
         var invitation = new Invitation.from_string(REQUEST_ICS);
 
         var bob = invitation.find_attendee(
-            Geary.Collection.single(
-                new Geary.RFC822.MailboxAddress(null, "bob@example.com")
+            Gale.Collection.single(
+                new Gale.RFC822.MailboxAddress(null, "bob@example.com")
             )
         );
         assert_nonnull(bob);
@@ -216,8 +216,8 @@ END:VCALENDAR
 
         assert_null(
             invitation.find_attendee(
-                Geary.Collection.single(
-                    new Geary.RFC822.MailboxAddress(null, "dan@example.com")
+                Gale.Collection.single(
+                    new Gale.RFC822.MailboxAddress(null, "dan@example.com")
                 )
             ),
             "dan"
@@ -225,8 +225,8 @@ END:VCALENDAR
 
         assert_true(
             invitation.is_organized_by(
-                Geary.Collection.single(
-                    new Geary.RFC822.MailboxAddress(null, "ALICE@example.com")
+                Gale.Collection.single(
+                    new Gale.RFC822.MailboxAddress(null, "ALICE@example.com")
                 )
             ),
             "alice organizes"
@@ -236,8 +236,8 @@ END:VCALENDAR
     public void with_response() throws GLib.Error {
         var invitation = new Invitation.from_string(REQUEST_ICS);
         var bob = invitation.find_attendee(
-            Geary.Collection.single(
-                new Geary.RFC822.MailboxAddress(null, "bob@example.com")
+            Gale.Collection.single(
+                new Gale.RFC822.MailboxAddress(null, "bob@example.com")
             )
         );
 
@@ -258,8 +258,8 @@ END:VCALENDAR
     public void build_reply() throws GLib.Error {
         var invitation = new Invitation.from_string(REQUEST_ICS);
         var bob = invitation.find_attendee(
-            Geary.Collection.single(
-                new Geary.RFC822.MailboxAddress(null, "bob@example.com")
+            Gale.Collection.single(
+                new Gale.RFC822.MailboxAddress(null, "bob@example.com")
             )
         );
 
@@ -303,8 +303,8 @@ END:VCALENDAR
     public void with_response_stored_recurrence_id() throws GLib.Error {
         var invitation = new Invitation.from_string(OCCURRENCE_ICS);
         var bob = invitation.find_attendee(
-            Geary.Collection.single(
-                new Geary.RFC822.MailboxAddress(null, "bob@example.com")
+            Gale.Collection.single(
+                new Gale.RFC822.MailboxAddress(null, "bob@example.com")
             )
         );
         var stored = new ICal.Property.recurrenceid(
@@ -324,7 +324,7 @@ END:VCALENDAR
 
     public void find_attachment() throws GLib.Error {
         assert_null(
-            Invitation.find_attachment(new Gee.ArrayList<Geary.Attachment>())
+            Invitation.find_attachment(new Gee.ArrayList<Gale.Attachment>())
         );
     }
 

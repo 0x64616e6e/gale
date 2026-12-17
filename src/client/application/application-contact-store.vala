@@ -13,7 +13,7 @@
  * to be obtained, and uses caches to minimise performance impact of
  * re-using recently used contacts.
  */
-public class Application.ContactStore : Geary.BaseObject {
+public class Application.ContactStore : Gale.BaseObject {
 
 
     // Keep caches small to keep lookups fast and memory overhead
@@ -41,7 +41,7 @@ public class Application.ContactStore : Geary.BaseObject {
 
 
     /** The account this store aggregates data for. */
-    public Geary.Account account { get; private set; }
+    public Gale.Account account { get; private set; }
 
     internal Folks.IndividualAggregator individuals;
 
@@ -55,12 +55,12 @@ public class Application.ContactStore : Geary.BaseObject {
         new Util.Cache.Lru<Contact>(LRU_CACHE_MAX);
 
     // Cache for engine contacts by email address.
-    private Util.Cache.Lru<Geary.Contact> engine_address_cache =
-        new Util.Cache.Lru<Geary.Contact>(LRU_CACHE_MAX);
+    private Util.Cache.Lru<Gale.Contact> engine_address_cache =
+        new Util.Cache.Lru<Gale.Contact>(LRU_CACHE_MAX);
 
 
     /** Constructs a new contact store for an account. */
-    internal ContactStore(Geary.Account account,
+    internal ContactStore(Gale.Account account,
                           Folks.IndividualAggregator individuals) {
         this.account = account;
         this.individuals = individuals;
@@ -83,7 +83,7 @@ public class Application.ContactStore : Geary.BaseObject {
      * returned, so if no matching contact already exists a new,
      * non-persistent contact will be returned.
      */
-    public async Contact load(Geary.RFC822.MailboxAddress mailbox,
+    public async Contact load(Gale.RFC822.MailboxAddress mailbox,
                               GLib.Cancellable? cancellable)
         throws GLib.Error {
         Folks.Individual? individual = null;
@@ -127,7 +127,7 @@ public class Application.ContactStore : Geary.BaseObject {
                     individual, null, cancellable
                 );
                 for (uint i = 0; i < result.email_addresses.get_n_items(); i++) {
-                    var mailbox = (Geary.RFC822.MailboxAddress) result.email_addresses.get_item(i);
+                    var mailbox = (Gale.RFC822.MailboxAddress) result.email_addresses.get_item(i);
                     seen.add(to_cache_key(mailbox.address));
                 }
                 results.add(result);
@@ -141,7 +141,7 @@ public class Application.ContactStore : Geary.BaseObject {
                     individual, null, cancellable
                 );
                 for (uint i = 0; i < result.email_addresses.get_n_items(); i++) {
-                    var mailbox = (Geary.RFC822.MailboxAddress) result.email_addresses.get_item(i);
+                    var mailbox = (Gale.RFC822.MailboxAddress) result.email_addresses.get_item(i);
                     seen.add(to_cache_key(mailbox.address));
                 }
                 results.add(result);
@@ -157,18 +157,18 @@ public class Application.ContactStore : Geary.BaseObject {
         // Step 2: Search the engine for matching contacts
 
         if (this.account.contact_store != null) {
-            Gee.Collection<Geary.Contact> engine_results =
+            Gee.Collection<Gale.Contact> engine_results =
                 yield this.account.contact_store.search(
                     "%".concat(query, "%"), min_importance, limit, cancellable
                 );
-            foreach (Geary.Contact contact in engine_results) {
+            foreach (Gale.Contact contact in engine_results) {
                 string email_key = to_cache_key(contact.email);
                 if (!seen.contains(email_key)) {
                     Contact result = yield load(
                         contact.get_rfc822_address(), cancellable
                     );
                     for (uint i = 0; i < result.email_addresses.get_n_items(); i++) {
-                        var mailbox = (Geary.RFC822.MailboxAddress) result.email_addresses.get_item(i);
+                        var mailbox = (Gale.RFC822.MailboxAddress) result.email_addresses.get_item(i);
                         seen.add(to_cache_key(mailbox.address));
                     }
                     results.add(result);
@@ -185,20 +185,20 @@ public class Application.ContactStore : Geary.BaseObject {
         this.engine_address_cache.clear();
     }
 
-    internal async Geary.Contact
-        lookup_engine_contact(Geary.RFC822.MailboxAddress mailbox,
+    internal async Gale.Contact
+        lookup_engine_contact(Gale.RFC822.MailboxAddress mailbox,
                               GLib.Cancellable? cancellable)
         throws GLib.Error {
         string email_key = to_cache_key(mailbox.address);
-        Geary.Contact contact = this.engine_address_cache.get_entry(email_key);
+        Gale.Contact contact = this.engine_address_cache.get_entry(email_key);
         if (contact == null) {
             contact = yield this.account.contact_store.get_by_rfc822(
                 mailbox, cancellable
             );
             if (contact == null) {
-                contact = new Geary.Contact.from_rfc822_address(mailbox, 0);
+                contact = new Gale.Contact.from_rfc822_address(mailbox, 0);
                 yield this.account.contact_store.update_contacts(
-                    Geary.Collection.single(contact), cancellable
+                    Gale.Collection.single(contact), cancellable
                 );
             }
             this.engine_address_cache.set_entry(email_key, contact);
@@ -207,7 +207,7 @@ public class Application.ContactStore : Geary.BaseObject {
     }
 
     private async Contact get_contact(Folks.Individual? individual,
-                                      Geary.RFC822.MailboxAddress? mailbox,
+                                      Gale.RFC822.MailboxAddress? mailbox,
                                       GLib.Cancellable? cancellable)
         throws GLib.Error {
         Contact? contact = null;
@@ -218,7 +218,7 @@ public class Application.ContactStore : Geary.BaseObject {
                 this.contact_id_cache.set_entry(individual.id, contact);
             }
         } else if (mailbox != null) {
-            Geary.Contact engine = yield lookup_engine_contact(
+            Gale.Contact engine = yield lookup_engine_contact(
                 mailbox, cancellable
             );
             // Despite the engine's contact having a display name, use
@@ -226,7 +226,7 @@ public class Application.ContactStore : Geary.BaseObject {
             // Gitlab will use the sender's name but the service's
             // email address, so the name from the engine probably
             // won't match the name on the email
-            string name = (!Geary.String.is_empty_or_whitespace(mailbox.name) &&
+            string name = (!Gale.String.is_empty_or_whitespace(mailbox.name) &&
                            !mailbox.is_spoofed())
                ? mailbox.name
                : mailbox.mailbox;
@@ -234,7 +234,7 @@ public class Application.ContactStore : Geary.BaseObject {
                 this, name, engine
             );
         } else {
-            throw new Geary.EngineError.BAD_PARAMETERS(
+            throw new Gale.EngineError.BAD_PARAMETERS(
                 "Requires either an individual or a mailbox"
             );
         }

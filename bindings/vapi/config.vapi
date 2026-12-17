@@ -11,6 +11,8 @@ namespace Config
     public const string G_LOG_DOMAIN;
     public const string APP_ID;
     public const string BUILD_ROOT_DIR;
+    public const string GOOGLE_OAUTH_CLIENT_ID;
+    public const string GOOGLE_OAUTH_CLIENT_SECRET;
     public const string GSETTINGS_DIR;
     public const string INSTALL_PREFIX;
     public const string ISO_CODE_3166_XML;

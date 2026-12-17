@@ -39,14 +39,14 @@
                     <property name="ellipsize">end</property>
                     <property name="xalign">0</property>
                     <style>
-                      <class name="geary-header"/>
+                      <class name="gale-header"/>
                     </style>
                   </object>
                 </child>
                 <child>
                   <object class="GtkLabel" id="compact_date">
                     <style>
-                      <class name="geary-header-value"/>
+                      <class name="gale-header-value"/>
                       <class name="dimmed"/>
                       <class name="numeric"/>
                     </style>
@@ -62,13 +62,13 @@
                 <property name="ellipsize">end</property>
                 <property name="xalign">0</property>
                 <style>
-                  <class name="geary-header-value"/>
+                  <class name="gale-header-value"/>
                   <class name="dimmed"/>
                 </style>
               </object>
             </child>
             <style>
-              <class name="geary-headers"/>
+              <class name="gale-headers"/>
             </style>
           </object>
         </child>
@@ -92,7 +92,7 @@
                     <property name="selection_mode">none</property>
                     <signal name="child-activated" handler="on_address_box_child_activated"/>
                     <style>
-                      <class name="geary-header-value"/>
+                      <class name="gale-header-value"/>
                     </style>
                   </object>
                 </child>
@@ -101,7 +101,7 @@
                     <property name="valign">start</property>
                     <property name="ellipsize">end</property>
                     <style>
-                      <class name="geary-header-value"/>
+                      <class name="gale-header-value"/>
                       <class name="dimmed"/>
                       <class name="numeric"/>
                     </style>
@@ -119,12 +119,12 @@
                 <property name="selectable">True</property>
                 <property name="xalign">0</property>
                 <style>
-                  <class name="geary-header-value"/>
+                  <class name="gale-header-value"/>
                 </style>
               </object>
             </child>
             <style>
-              <class name="geary-headers"/>
+              <class name="gale-headers"/>
             </style>
           </object>
         </child>
@@ -148,7 +148,7 @@
                     <property name="yalign">0</property>
                     <style>
                       <class name="dimmed"/>
-                      <class name="geary-header"/>
+                      <class name="gale-header"/>
                     </style>
                   </object>
                 </child>
@@ -161,7 +161,7 @@
                     <property name="selection_mode">none</property>
                     <signal name="child-activated" handler="on_address_box_child_activated"/>
                     <style>
-                      <class name="geary-header-value"/>
+                      <class name="gale-header-value"/>
                     </style>
                   </object>
                 </child>
@@ -177,7 +177,7 @@
                     <property name="yalign">0</property>
                     <style>
                       <class name="dimmed"/>
-                      <class name="geary-header"/>
+                      <class name="gale-header"/>
                     </style>
                   </object>
                 </child>
@@ -190,7 +190,7 @@
                     <property name="selection_mode">none</property>
                     <signal name="child-activated" handler="on_address_box_child_activated"/>
                     <style>
-                      <class name="geary-header-value"/>
+                      <class name="gale-header-value"/>
                     </style>
                   </object>
                 </child>
@@ -206,7 +206,7 @@
                     <property name="yalign">0</property>
                     <style>
                       <class name="dimmed"/>
-                      <class name="geary-header"/>
+                      <class name="gale-header"/>
                     </style>
                   </object>
                 </child>
@@ -216,7 +216,7 @@
                     <property name="hexpand">True</property>
                     <signal name="child-activated" handler="on_address_box_child_activated"/>
                     <style>
-                      <class name="geary-header-value"/>
+                      <class name="gale-header-value"/>
                     </style>
                   </object>
                 </child>
@@ -232,7 +232,7 @@
                     <property name="yalign">0</property>
                     <style>
                       <class name="dimmed"/>
-                      <class name="geary-header"/>
+                      <class name="gale-header"/>
                     </style>
                   </object>
                 </child>
@@ -242,7 +242,7 @@
                     <property name="hexpand">True</property>
                     <signal name="child-activated" handler="on_address_box_child_activated"/>
                     <style>
-                      <class name="geary-header-value"/>
+                      <class name="gale-header-value"/>
                     </style>
                   </object>
                 </child>
@@ -258,7 +258,7 @@
                     <property name="yalign">0</property>
                     <style>
                       <class name="dimmed"/>
-                      <class name="geary-header"/>
+                      <class name="gale-header"/>
                     </style>
                   </object>
                 </child>
@@ -268,19 +268,19 @@
                     <property name="hexpand">True</property>
                     <signal name="child-activated" handler="on_address_box_child_activated"/>
                     <style>
-                      <class name="geary-header-value"/>
+                      <class name="gale-header-value"/>
                     </style>
                   </object>
                 </child>
               </object>
             </child>
             <style>
-              <class name="geary-headers"/>
+              <class name="gale-headers"/>
             </style>
           </object>
         </child>
         <style>
-          <class name="geary-message-summary"/>
+          <class name="gale-message-summary"/>
         </style>
       </object>
     </child>
@@ -303,7 +303,7 @@
                   <object class="GtkBox" id="body_container">
                     <property name="orientation">vertical</property>
                     <style>
-                      <class name="geary-message-body"/>
+                      <class name="gale-message-body"/>
                     </style>
                   </object>
                 </child>
@@ -311,7 +311,7 @@
                   <object class="GtkProgressBar" id="body_progress">
                     <property name="valign">start</property>
                     <style>
-                      <class name="geary-body-progress"/>
+                      <class name="gale-body-progress"/>
                     </style>
                   </object>
                 </child>
@@ -322,7 +322,7 @@
       </object>
     </child>
     <style>
-      <class name="geary-message"/>
+      <class name="gale-message"/>
     </style>
   </template>
 </interface>

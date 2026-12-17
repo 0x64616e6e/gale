@@ -1,11 +1,11 @@
-# Kazakh translation for geary.
+# Kazakh translation for gale.
 # Copyright (C) 2014 geary's COPYRIGHT HOLDER
-# This file is distributed under the same license as the geary package.
+# This file is distributed under the same license as the gale package.
 # Baurzhan Muftakhidinov <baurthefirst@gmail.com>, 2014-2020.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: geary master\n"
+"Project-Id-Version: gale master\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/geary/issues/\n"
 "POT-Creation-Date: 2025-12-12 00:02+0000\n"
 "PO-Revision-Date: 2026-01-27 19:10+0500\n"
@@ -18,283 +18,283 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Poedit 3.8\n"
 
-#: desktop/geary-attach.contract.desktop.in:2
+#: desktop/gale-attach.contract.desktop.in:2
 msgid "Send by email"
 msgstr "Эл. поштамен жіберу"
 
-#: desktop/geary-attach.contract.desktop.in:5
-msgid "Send files using Geary"
-msgstr "Файлдарды Geary көмегімен жіберу"
+#: desktop/gale-attach.contract.desktop.in:5
+msgid "Send files using Gale"
+msgstr "Файлдарды Gale көмегімен жіберу"
 
 #. Translators: The application name
-#: desktop/geary-autostart.desktop.in.in:2 desktop/org.gnome.Geary.desktop.in.in:2 desktop/org.gnome.Geary.metainfo.xml.in.in:11
+#: desktop/gale-autostart.desktop.in.in:2 desktop/io.github.dragosboca.Gale.desktop.in.in:2 desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:11
 #: src/client/accounts/accounts-editor-servers-pane.vala:551 src/client/application/application-main-window.vala:710
-msgid "Geary"
-msgstr "Geary"
+msgid "Gale"
+msgstr "Gale"
 
-#: desktop/geary-autostart.desktop.in.in:3 desktop/org.gnome.Geary.desktop.in.in:3
+#: desktop/gale-autostart.desktop.in.in:3 desktop/io.github.dragosboca.Gale.desktop.in.in:3
 msgid "Email"
 msgstr "Эл. пошта"
 
 #. Translators: The application's summary / tagline
-#: desktop/geary-autostart.desktop.in.in:4 desktop/org.gnome.Geary.desktop.in.in:4 desktop/org.gnome.Geary.metainfo.xml.in.in:15
+#: desktop/gale-autostart.desktop.in.in:4 desktop/io.github.dragosboca.Gale.desktop.in.in:4 desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:15
 #: src/client/application/application-client.vala:18
 msgid "Send and receive email"
 msgstr "Эл. поштаны жіберу және қабылдау"
 
 #. Translators: These are desktop search terms. Do not translate semicolons,
 #. end line with a semicolon.
-#: desktop/geary-autostart.desktop.in.in:6
+#: desktop/gale-autostart.desktop.in.in:6
 msgid "Email;E-mail;Mail;"
 msgstr "Email;E-mail;Mail;Эл. пошта;электрондық пошта;е-пошта;"
 
 #. Translators: These are desktop search terms. Do not translate semicolons,
 #. end line with a semicolon.
-#: desktop/org.gnome.Geary.desktop.in.in:6
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:6
 msgid "Mail;E-mail;email;IMAP;GMail;Yahoo;Hotmail;Outlook;"
 msgstr "Mail;E-mail;email;IMAP;GMail;Yahoo;Hotmail;Outlook;Пошта;Эл.пошта;"
 
-#: desktop/org.gnome.Geary.desktop.in.in:23
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:23
 msgid "Compose Message"
 msgstr "Хатты жазу"
 
-#: desktop/org.gnome.Geary.desktop.in.in:27
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:27
 msgid "New Window"
 msgstr "Жаңа терезе"
 
-#: desktop/org.gnome.Geary.gschema.xml:8
+#: desktop/io.github.dragosboca.Gale.gschema.xml:8
 msgid "Maximize window"
 msgstr "Терезені жазық қылу"
 
-#: desktop/org.gnome.Geary.gschema.xml:9
+#: desktop/io.github.dragosboca.Gale.gschema.xml:9
 msgid "True if the application window is maximized, false otherwise."
 msgstr "Қолданба терезесі жазылған болса ақиқат, әйтпесе жалған."
 
-#: desktop/org.gnome.Geary.gschema.xml:14
+#: desktop/io.github.dragosboca.Gale.gschema.xml:14
 msgid "Width of window"
 msgstr "Терезе ені"
 
-#: desktop/org.gnome.Geary.gschema.xml:15
+#: desktop/io.github.dragosboca.Gale.gschema.xml:15
 msgid "The last recorded width of the application window."
 msgstr "Қолданба терезесінің соңғы жазылып алынған ені."
 
-#: desktop/org.gnome.Geary.gschema.xml:20
+#: desktop/io.github.dragosboca.Gale.gschema.xml:20
 msgid "Height of window"
 msgstr "Терезе биіктігі"
 
-#: desktop/org.gnome.Geary.gschema.xml:21
+#: desktop/io.github.dragosboca.Gale.gschema.xml:21
 msgid "The last recorded height of the application window."
 msgstr "Қолданба терезесінің соңғы жазылып алынған биіктігі."
 
-#: desktop/org.gnome.Geary.gschema.xml:26
+#: desktop/io.github.dragosboca.Gale.gschema.xml:26
 msgid "Show/hide formatting toolbar"
 msgstr "Пішімдеу саймандар панелін көрсету/жасыру"
 
-#: desktop/org.gnome.Geary.gschema.xml:27
+#: desktop/io.github.dragosboca.Gale.gschema.xml:27
 msgid "True if the formatting toolbar in the composer is shown."
 msgstr "Редактордағы пішімдеу саймандар панелі көрсетілген болса ақиқат."
 
-#: desktop/org.gnome.Geary.gschema.xml:32
+#: desktop/io.github.dragosboca.Gale.gschema.xml:32
 msgid "Autoselect next message"
 msgstr "Келесі хатты автотаңдау"
 
-#: desktop/org.gnome.Geary.gschema.xml:33
+#: desktop/io.github.dragosboca.Gale.gschema.xml:33
 msgid "True if we should autoselect the next available conversation."
 msgstr "Келесі қолжетімді сөйлесуді автоматты түрде таңдау керек болса ақиқат."
 
-#: desktop/org.gnome.Geary.gschema.xml:38
+#: desktop/io.github.dragosboca.Gale.gschema.xml:38
 msgid "Display message previews"
 msgstr "Хабарламаның алдын-ала көрінісін көрсету"
 
-#: desktop/org.gnome.Geary.gschema.xml:39
+#: desktop/io.github.dragosboca.Gale.gschema.xml:39
 msgid "True if we should display a short preview of each message."
 msgstr "Әр хабарламаның қысқаша алдын ала қарауын көрсету керек болса ақиқат."
 
-#: desktop/org.gnome.Geary.gschema.xml:44
+#: desktop/io.github.dragosboca.Gale.gschema.xml:44
 msgid "Override colors in HTML emails"
 msgstr "HTML хаттарындағы түстерді алмастыру"
 
-#: desktop/org.gnome.Geary.gschema.xml:45
+#: desktop/io.github.dragosboca.Gale.gschema.xml:45
 msgid "Overrides the original colors in HTML messages to integrate better with the app theme."
 msgstr "Бағдарлама тақырыбымен жақсырақ үйлесуі үшін HTML хабарламаларындағы түпнұсқа түстерді алмастырады."
 
-#: desktop/org.gnome.Geary.gschema.xml:50
+#: desktop/io.github.dragosboca.Gale.gschema.xml:50
 msgid "Move messages by default"
 msgstr "Хабарламаларды әдепкі бойынша жылжыту"
 
-#: desktop/org.gnome.Geary.gschema.xml:51
+#: desktop/io.github.dragosboca.Gale.gschema.xml:51
 msgid "When tagging a message, move it to destination folder."
 msgstr "Хабарламаға белгі қойғанда, оны нысаналы бумаға жылжыту."
 
-#: desktop/org.gnome.Geary.gschema.xml:56
+#: desktop/io.github.dragosboca.Gale.gschema.xml:56
 msgid "Use single key shortcuts"
 msgstr "Бір пернелі жарлықтарды қолдану"
 
-#: desktop/org.gnome.Geary.gschema.xml:57
+#: desktop/io.github.dragosboca.Gale.gschema.xml:57
 msgid "Enables shortcuts for email actions that do not require pressing <Ctrl> to emulate those used by Gmail."
 msgstr ""
 "Gmail қолданатын жарлықтарды имитациялау үшін <Ctrl> пернесін басуды талап етпейтін электрондық пошта әрекеттерінің жарлықтарын "
 "іске қосады."
 
-#: desktop/org.gnome.Geary.gschema.xml:64
+#: desktop/io.github.dragosboca.Gale.gschema.xml:64
 msgid "Languages that shall be used in the spell checker"
 msgstr "Емлені тексерушіде қолданылатын тілдер"
 
-#: desktop/org.gnome.Geary.gschema.xml:65
+#: desktop/io.github.dragosboca.Gale.gschema.xml:65
 msgid "A list of POSIX locales, with the empty list disabling spell checking and the null list using desktop languages by default."
 msgstr ""
 "POSIX локальдерінің тізімі, бос тізім емлені тексеруді сөндіреді, ал нөлдік тізім әдепкі бойынша жұмыс үстелі тілдерін қолданады."
 
-#: desktop/org.gnome.Geary.gschema.xml:72
+#: desktop/io.github.dragosboca.Gale.gschema.xml:72
 msgid "Languages that are displayed in the spell checker popover"
 msgstr "Емлені тексерушінің қалқымалы терезесінде көрсетілетін тілдер"
 
-#: desktop/org.gnome.Geary.gschema.xml:73
+#: desktop/io.github.dragosboca.Gale.gschema.xml:73
 msgid "List of languages that are always displayed in the popover of the spell checker."
 msgstr "Емлені тексерушінің қалқымалы терезесінде әрдайым көрсетілетін тілдер тізімі."
 
-#: desktop/org.gnome.Geary.gschema.xml:78
+#: desktop/io.github.dragosboca.Gale.gschema.xml:78
 msgid "Run application in background on logon and when closed"
 msgstr "Жүйеге кіргенде және жабылғанда бағдарламаны фонда іске қосу"
 
-#: desktop/org.gnome.Geary.gschema.xml:79
+#: desktop/io.github.dragosboca.Gale.gschema.xml:79
 msgid "True to run application in background."
 msgstr "Бағдарламаны фонда іске қосу үшін ақиқат."
 
-#: desktop/org.gnome.Geary.gschema.xml:84
+#: desktop/io.github.dragosboca.Gale.gschema.xml:84
 msgid "Ask when opening an attachment"
 msgstr "Тіркемені ашқанда сұрау"
 
-#: desktop/org.gnome.Geary.gschema.xml:85
+#: desktop/io.github.dragosboca.Gale.gschema.xml:85
 msgid "True to ask when opening an attachment."
 msgstr "Салынымдарды ашу кезінде сұрау үшін True."
 
-#: desktop/org.gnome.Geary.gschema.xml:90
+#: desktop/io.github.dragosboca.Gale.gschema.xml:90
 msgid "Whether to compose emails in HTML"
 msgstr "Электрондық хаттарды HTML пішімінде жазу керек пе"
 
-#: desktop/org.gnome.Geary.gschema.xml:91
+#: desktop/io.github.dragosboca.Gale.gschema.xml:91
 msgid "True to compose emails in HTML; false for plain text."
 msgstr "Электрондық хаттарды HTML пішімінде жазу үшін ақиқат; жай мәтін үшін жалған."
 
-#: desktop/org.gnome.Geary.gschema.xml:96
+#: desktop/io.github.dragosboca.Gale.gschema.xml:96
 msgid "Advisory strategy for full-text searching"
 msgstr "Толық мәтінді іздеу үшін ұсынылатын стратегия"
 
-#: desktop/org.gnome.Geary.gschema.xml:97
+#: desktop/io.github.dragosboca.Gale.gschema.xml:97
 msgid "Acceptable values are “exact”, “conservative”, “aggressive”, and “horizon”."
 msgstr "Рұқсат етілген мәндер: “exact”, “conservative”, “aggressive” және “horizon”."
 
-#: desktop/org.gnome.Geary.gschema.xml:102
+#: desktop/io.github.dragosboca.Gale.gschema.xml:102
 msgid "Zoom of conversation viewer"
 msgstr "Сөйлесулер аймағының масштабы"
 
-#: desktop/org.gnome.Geary.gschema.xml:103
+#: desktop/io.github.dragosboca.Gale.gschema.xml:103
 msgid "The zoom to apply on the conservation view."
 msgstr "Сөйлесулерді қарау режимінде іске асырылатын масштаб."
 
-#: desktop/org.gnome.Geary.gschema.xml:108
+#: desktop/io.github.dragosboca.Gale.gschema.xml:108
 msgid "Size of detached composer window"
 msgstr "Бөлінген жаңа хатты жазу терезесінің өлшемі"
 
-#: desktop/org.gnome.Geary.gschema.xml:109
+#: desktop/io.github.dragosboca.Gale.gschema.xml:109
 msgid "The last recorded size of the detached composer window."
 msgstr "Бөлінген редактор терезесінің соңғы жазылып алынған өлшемі."
 
-#: desktop/org.gnome.Geary.gschema.xml:114
+#: desktop/io.github.dragosboca.Gale.gschema.xml:114
 msgid "Allow images for these domains"
 msgstr "Осы домендер үшін суреттерге рұқсат беру"
 
-#: desktop/org.gnome.Geary.gschema.xml:115
+#: desktop/io.github.dragosboca.Gale.gschema.xml:115
 msgid "Images from these domains will be trusted"
 msgstr "Осы домендерден алынған суреттерге сенім артылады"
 
-#: desktop/org.gnome.Geary.gschema.xml:120
+#: desktop/io.github.dragosboca.Gale.gschema.xml:120
 msgid "Undo sending email delay"
 msgstr "Электрондық поштаны жіберуді болдырмау кідірісі"
 
-#: desktop/org.gnome.Geary.gschema.xml:121
+#: desktop/io.github.dragosboca.Gale.gschema.xml:121
 msgid "The number of seconds to wait before sending an email. Set to zero or less to disable."
 msgstr "Электрондық хатты жібермес бұрын күтуге болатын секундтар саны. Сөндіру үшін нөлге немесе одан азға орнатыңыз."
 
-#: desktop/org.gnome.Geary.gschema.xml:127
+#: desktop/io.github.dragosboca.Gale.gschema.xml:127
 msgid "Brief notification display time"
 msgstr "Қысқаша хабарландырудың көрсетілу уақыты"
 
-#: desktop/org.gnome.Geary.gschema.xml:128
+#: desktop/io.github.dragosboca.Gale.gschema.xml:128
 msgid "The length of time in seconds for which brief notifications should be displayed."
 msgstr "Қысқаша хабарландырулар көрсетілуі тиіс уақыт аралығы (секундпен)."
 
-#: desktop/org.gnome.Geary.gschema.xml:134
+#: desktop/io.github.dragosboca.Gale.gschema.xml:134
 msgid "List of optional plugins"
 msgstr "Қосымша плагиндер тізімі"
 
-#: desktop/org.gnome.Geary.gschema.xml:135
+#: desktop/io.github.dragosboca.Gale.gschema.xml:135
 msgid "Plugins listed here will be loaded on startup."
 msgstr "Мұнда тізілген плагиндер іске қосылғанда жүктеледі."
 
-#: desktop/org.gnome.Geary.gschema.xml:140
+#: desktop/io.github.dragosboca.Gale.gschema.xml:140
 msgid "Whether we migrated the old settings"
 msgstr "Ескі баптаулар көшірілді ме"
 
-#: desktop/org.gnome.Geary.gschema.xml:141
+#: desktop/io.github.dragosboca.Gale.gschema.xml:141
 msgid "False to check for the old “org.yorba.geary”-schema and copy its values."
 msgstr "Ескі “org.yorba.geary” схемасын тексеріп, оның мәндерін көшіру үшін жалған."
 
 #. Translators: The development team's name
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:13
-msgid "Geary Development Team"
-msgstr "Geary әзірлеушілер тобы"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:13
+msgid "Gale Development Team"
+msgstr "Gale әзірлеушілер тобы"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:17
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:17
 msgid ""
-"Geary is an email application built around conversations, for the GNOME desktop. It allows you to read, find and send email with "
+"Gale is an email application built around conversations, for the GNOME desktop. It allows you to read, find and send email with "
 "a straightforward, modern interface."
 msgstr ""
-"Geary - бұл сөйлесулер негізінде жасалған эл. пошта қолданбасы, GNOME жұмыс үстелі үшін арналған. Оның көмегімен тура, замануи "
+"Gale - бұл сөйлесулер негізінде жасалған эл. пошта қолданбасы, GNOME жұмыс үстелі үшін арналған. Оның көмегімен тура, замануи "
 "интерфейсін қолданып, эл. поштаны оқу, табу және жіберуге болады."
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:22
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:22
 msgid "Conversations allow you to read a complete discussion without having to find and click from message to message."
 msgstr "Сөйлесулер көмегімен сіз талқылауды толығымен оқи аласыз, бір хаттан екінші хатқа іздеп, шертуді орындамай-ақ."
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:26
-msgid "Geary’s features include:"
-msgstr "Geary мүмкіндіктерінің ішінде:"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:26
+msgid "Gale’s features include:"
+msgstr "Gale мүмкіндіктерінің ішінде:"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:28
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:28
 msgid "Quick email account setup"
 msgstr "Эл. пошта тіркелгісін жылдам баптау"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:29
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:29
 msgid "Shows related messages together in conversations"
 msgstr "Өзара байланысқан хабарламаларды сөйлесуде бірге көрсетеді"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:30
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:30
 msgid "Fast, full text and keyword search"
 msgstr "Жылдам, толық мәтіндік және кілт сөздерін іздеу"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:31
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:31
 msgid "Full-featured HTML and plain text message composer"
 msgstr "Кең мүмкіндікті HTML және ашық мәтін хаттарын құрастыру түзеткіші"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:32
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:32
 msgid "Desktop notification of new mail"
 msgstr "Жаңа хаттар үшін жұмыс үстел хабарламаларын көрсету"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:33
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:33
 msgid "Compatible with GMail, Yahoo! Mail, Outlook.com and other IMAP servers"
 msgstr "GMail, Yahoo! Mail, Outlook.com және басқа да IMAP серверлерімен үйлесімді"
 
 #. Translators: A screenshot description.
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:50
-msgid "Geary displaying a conversation"
-msgstr "Geary сөйлесуді көрсетуде"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:50
+msgid "Gale displaying a conversation"
+msgstr "Gale сөйлесуді көрсетуде"
 
 #. Translators: A screenshot description.
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:55
-msgid "Geary showing the rich text composer"
-msgstr "Geary мәтінді мүмкіндіктері кең түзеткішін көрсетуде"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:55
+msgid "Gale showing the rich text composer"
+msgstr "Gale мәтінді мүмкіндіктері кең түзеткішін көрсетуде"
 
 #. Translators: In-app notification label, when
 #. the app had a problem pinning an otherwise
@@ -439,10 +439,10 @@ msgstr "Тіркелгіні өшіру: %s"
 
 #: src/client/accounts/accounts-editor-edit-pane.vala:221
 msgid ""
-"This will remove it from Geary and delete locally cached email data from your computer. Nothing will be deleted from your service "
+"This will remove it from Gale and delete locally cached email data from your computer. Nothing will be deleted from your service "
 "provider."
 msgstr ""
-"Бұл оны Geary-ден өшіреді және компьютеріңізден жергікті кэштелген электрондық пошта деректерін жояды. Қызмет провайдерінен "
+"Бұл оны Gale-ден өшіреді және компьютеріңізден жергікті кэштелген электрондық пошта деректерін жояды. Қызмет провайдерінен "
 "ештеңе өшірілмейді."
 
 #: src/client/accounts/accounts-editor-edit-pane.vala:223 src/client/components/stock.vala:19
@@ -695,7 +695,7 @@ msgstr "Тіркелгі жаңартылмаған: %s"
 
 #. Translators: This label describes the program that
 #. created the account, e.g. an SSO service like GOA, or
-#. locally by Geary.
+#. locally by Gale.
 #: src/client/accounts/accounts-editor-servers-pane.vala:536
 msgid "Account source"
 msgstr "Тіркелгі көзі"
@@ -833,13 +833,13 @@ msgstr "Бағдарлама нұсқасын көрсету"
 
 #. / Application runtime information label
 #: src/client/application/application-client.vala:243
-msgid "Geary version"
-msgstr "Geary нұсқасы"
+msgid "Gale version"
+msgstr "Gale нұсқасы"
 
 #. / Application runtime information label
 #: src/client/application/application-client.vala:245
-msgid "Geary revision"
-msgstr "Geary ревизиясы"
+msgid "Gale revision"
+msgstr "Gale ревизиясы"
 
 #. / Application runtime information label
 #: src/client/application/application-client.vala:247
@@ -884,8 +884,8 @@ msgid "Installation prefix"
 msgstr "Орнату префиксі"
 
 #: src/client/application/application-client.vala:544
-msgid "Visit the Geary web site"
-msgstr "Geary веб сайтын шолу"
+msgid "Visit the Gale web site"
+msgstr "Gale веб сайтын шолу"
 
 #: src/client/application/application-client.vala:545
 #, c-format
@@ -1009,7 +1009,7 @@ msgid ""
 "\n"
 "%s\n"
 "\n"
-"Geary can rebuild the database and re-synchronize with the server or exit.\n"
+"Gale can rebuild the database and re-synchronize with the server or exit.\n"
 "\n"
 "Rebuilding the database will destroy all local email and its attachments. <b>The mail on the your server will not be affected.</b>"
 msgstr ""
@@ -1018,7 +1018,7 @@ msgstr ""
 "\n"
 "%s\n"
 "\n"
-"Geary дерекқорды қайта құрастырып, сервермен синхрондай алады, немесе өз жұмысын аяқтай алады.\n"
+"Gale дерекқорды қайта құрастырып, сервермен синхрондай алады, немесе өз жұмысын аяқтай алады.\n"
 "\n"
 "Дерекқорды қайта құрастыру барлық жергілікті пошта хаттар және салынымдарын жояды. <b>Сервердегі поштаға әсері болмайды.</b>"
 
@@ -1148,8 +1148,8 @@ msgid "Empty all email from your %s folder?"
 msgstr "Барлық хаттарды сіздің %s бумаңыздан босату керек пе?"
 
 #: src/client/application/application-main-window.vala:1422
-msgid "This removes the email from Geary and your email server."
-msgstr "Бұл әрекет бұл эл. пошта хатын Geary ішінен және эл. пошта серверінен де өшіреді."
+msgid "This removes the email from Gale and your email server."
+msgstr "Бұл әрекет бұл эл. пошта хатын Gale ішінен және эл. пошта серверінен де өшіреді."
 
 #: src/client/application/application-main-window.vala:1423
 msgid "This cannot be undone."
@@ -1182,8 +1182,8 @@ msgid "%s (%d)"
 msgstr "%s (%d)"
 
 #: src/client/application/application-startup-manager.vala:78
-msgid "Geary wants to run in background"
-msgstr "Geary фонда жұмыс істегісі келеді"
+msgid "Gale wants to run in background"
+msgstr "Gale фонда жұмыс істегісі келеді"
 
 #. Translators: The first argument will be a
 #. description of the document type, the second will
@@ -1309,8 +1309,8 @@ msgstr "Жабылған кезінде жаңа хаттар келгенін _
 
 #. / Translators: Preferences tooltip
 #: src/client/components/components-preferences-window.vala:162
-msgid "Geary will keep running after all windows are closed"
-msgstr "Барлық терезелер жабылғаннан кейін Geary жұмысын жалғастыра береді"
+msgid "Gale will keep running after all windows are closed"
+msgstr "Барлық терезелер жабылғаннан кейін Gale жұмысын жалғастыра береді"
 
 #. / Translators: Preferences label
 #: src/client/components/components-preferences-window.vala:172
@@ -1351,16 +1351,16 @@ msgstr "Тіркелгі мәселесі"
 #. problem. String substitution is the account name.
 #: src/client/components/components-problem-report-info-bar.vala:40
 #, c-format
-msgid "Geary has encountered a problem with %s."
-msgstr "Geary %s бойынша мәселеге тап болды."
+msgid "Gale has encountered a problem with %s."
+msgstr "Gale %s бойынша мәселеге тап болды."
 
 #. Translators: Info bar sub-title for a generic
 #. account problem. String substitution is the
 #. account name.
 #: src/client/components/components-problem-report-info-bar.vala:53
 #, c-format
-msgid "Geary encountered a problem checking mail for %s."
-msgstr "Geary %s үшін поштаны тексеру кезінде мәселеге тап болды."
+msgid "Gale encountered a problem checking mail for %s."
+msgstr "Gale %s үшін поштаны тексеру кезінде мәселеге тап болды."
 
 #. Translators: Tooltip label for Retry button
 #: src/client/components/components-problem-report-info-bar.vala:57
@@ -1372,8 +1372,8 @@ msgstr "Қайта қосылып көру"
 #. account name
 #: src/client/components/components-problem-report-info-bar.vala:65
 #, c-format
-msgid "Geary encountered a problem sending email for %s."
-msgstr "Geary %s үшін хат жіберу кезінде мәселеге тап болды."
+msgid "Gale encountered a problem sending email for %s."
+msgstr "Gale %s үшін хат жіберу кезінде мәселеге тап болды."
 
 #. Translators: Tooltip label for Retry button
 #: src/client/components/components-problem-report-info-bar.vala:69
@@ -1383,8 +1383,8 @@ msgstr "Кезекте тұрған хаттарды жіберуді қайта
 #. Translators: Info bar title for a generic application
 #. problem.
 #: src/client/components/components-problem-report-info-bar.vala:76
-msgid "Geary has encountered a problem"
-msgstr "Geary мәселеге тап болды"
+msgid "Gale has encountered a problem"
+msgstr "Gale мәселеге тап болды"
 
 #. Translators: Info bar sub-title for a generic
 #. application problem.
@@ -1888,16 +1888,16 @@ msgstr ""
 "түрде берілуі мүмкін."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:56
-msgid "Selecting “Don’t Trust This Server” will cause Geary not to access this server."
-msgstr "\"Бұл серверге сенбеу\" таңдасаңыз, Geary бұл серверге байланыспайтын болады."
+msgid "Selecting “Don’t Trust This Server” will cause Gale not to access this server."
+msgstr "\"Бұл серверге сенбеу\" таңдасаңыз, Gale бұл серверге байланыспайтын болады."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:58
-msgid "Geary will not add or update this email account."
-msgstr "Geary бұл эл. пошта тіркелгісін қоспайды не жаңартпайды."
+msgid "Gale will not add or update this email account."
+msgstr "Gale бұл эл. пошта тіркелгісін қоспайды не жаңартпайды."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:63
-msgid "Selecting “Don’t Trust This Server” will cause Geary to stop accessing this account."
-msgstr "\"Бұл серверге сенбеу\" таңдасаңыз, Geary бұл тіркелгіге енді байланыспайтын болады."
+msgid "Selecting “Don’t Trust This Server” will cause Gale to stop accessing this account."
+msgstr "\"Бұл серверге сенбеу\" таңдасаңыз, Gale бұл тіркелгіге енді байланыспайтын болады."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:69
 msgid "Contact your system administrator or email service provider if you have any question about these issues."
@@ -1945,8 +1945,8 @@ msgstr "Ақпараты"
 #. bug report for
 #. details: https://bugzilla.gnome.org/show_bug.cgi?id=679006
 #: src/client/dialogs/password-dialog.vala:16
-msgid "Geary requires your email password to continue"
-msgstr "Geary жалғастыру үшін эл. пошта пароліңізді талап етеді"
+msgid "Gale requires your email password to continue"
+msgstr "Gale жалғастыру үшін эл. пошта пароліңізді талап етеді"
 
 #: src/client/folder-list/folder-list-account-branch.vala:53
 msgid "Folders"
@@ -2337,7 +2337,7 @@ msgstr "---------- Қайта бағдарланған хат ----------"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:605
 msgctxt "Search operator"
 msgid "attachment"
@@ -2350,7 +2350,7 @@ msgstr "салыным"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:618
 msgctxt "Search operator"
 msgid "bcc"
@@ -2363,7 +2363,7 @@ msgstr "жасырын_көшірме"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:630
 msgctxt "Search operator"
 msgid "body"
@@ -2376,7 +2376,7 @@ msgstr "денесі"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:642
 msgctxt "Search operator"
 msgid "cc"
@@ -2389,7 +2389,7 @@ msgstr "көшірме"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:654
 msgctxt "Search operator"
 msgid "from"
@@ -2402,7 +2402,7 @@ msgstr "кімнен"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:668
 msgctxt "Search operator"
 msgid "subject"
@@ -2415,7 +2415,7 @@ msgstr "тақырып"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:680
 msgctxt "Search operator"
 msgid "to"
@@ -2428,7 +2428,7 @@ msgstr "кімге"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:691
 msgctxt "Search operator value - mail addressed to the user"
 msgid "me"
@@ -2441,7 +2441,7 @@ msgstr "мен"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:704
 msgctxt "Search operator value - mail sent by the user"
 msgid "me"
@@ -2456,7 +2456,7 @@ msgstr "мен"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:719
 msgctxt "Search operator"
 msgid "is"
@@ -2469,7 +2469,7 @@ msgstr "ол"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:729
 msgctxt "'is:' search operator value"
 msgid "unread"
@@ -2482,7 +2482,7 @@ msgstr "оқылмаған"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:739
 msgctxt "'is:' search operator value"
 msgid "read"
@@ -2495,7 +2495,7 @@ msgstr "оқылған"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:749
 msgctxt "'is:' search operator value"
 msgid "starred"
@@ -2672,8 +2672,8 @@ msgid "Settings"
 msgstr "Баптаулар"
 
 #: ui/accounts_editor_edit_pane.ui:228
-msgid "Remove this account from Geary"
-msgstr "Бұл тіркелгіні Geary ішінен өшіру"
+msgid "Remove this account from Gale"
+msgstr "Бұл тіркелгіні Gale ішінен өшіру"
 
 #. This is a button in the account settings to show server settings.
 #: ui/accounts_editor_edit_pane.ui:247 ui/accounts_editor_servers_pane.ui:7
@@ -2689,8 +2689,8 @@ msgid "To get started, add an email provider above."
 msgstr "Бастау үшін жоғарыда эл. пошта провайдерін қосыңыз."
 
 #: ui/accounts_editor_list_pane.ui:88
-msgid "Welcome to Geary"
-msgstr "Geary ішіне қош келдіңіз"
+msgid "Welcome to Gale"
+msgstr "Gale ішіне қош келдіңіз"
 
 #: ui/accounts_editor_servers_pane.ui:42
 msgid "Apply"
@@ -2981,7 +2981,7 @@ msgstr "Іздеу панелін іске қосу/сөндіру"
 #: ui/components-inspector-error-view.ui:27
 msgid ""
 "If the problem is serious or persists, please save and send these details to one of the <a href=\"https://gitlab.gnome.org/GNOME/"
-"geary/-/wikis/Contact\">contact channels</a> or attach to a <a href=\"https://gitlab.gnome.org/GNOME/geary/-/wikis/Reporting-Bugs-"
+"gale/-/wikis/Contact\">contact channels</a> or attach to a <a href=\"https://gitlab.gnome.org/GNOME/geary/-/wikis/Reporting-Bugs-"
 "and-Requesting-Features\">new bug report</a>."
 msgstr ""
 "Мәселе күрделі болса немесе қайталана берсе, осы егжей-тегжейлерді сақтап, <a href=\"https://gitlab.gnome.org/GNOME/geary/-/wikis/"
@@ -3034,8 +3034,8 @@ msgid "_Keyboard Shortcuts"
 msgstr "Пернетақта жарлықтары"
 
 #: ui/components-menu-application.ui:25
-msgid "_About Geary"
-msgstr "Geary тур_алы"
+msgid "_About Gale"
+msgstr "Gale тур_алы"
 
 #: ui/components-menu-conversation.ui:25
 msgid "Toggle as _Junk"
@@ -3616,8 +3616,8 @@ msgstr "_Аутентификация"
 #~ msgid "_Archive"
 #~ msgstr "_Архивтеу"
 
-#~ msgid "org.gnome.Geary"
-#~ msgstr "org.gnome.Geary"
+#~ msgid "io.github.dragosboca.Gale"
+#~ msgstr "io.github.dragosboca.Gale"
 
 #~ msgid "Default attachments directory"
 #~ msgstr "Салынымдардың негізгі бумасы"
@@ -3652,8 +3652,8 @@ msgstr "_Аутентификация"
 #~ msgid "        • Invalid account nickname.\n"
 #~ msgstr "        • Тіркелгінің ник аты қате.\n"
 
-#~ msgid "        • Email address already added to Geary.\n"
-#~ msgstr "        • Эл. пошта адресі Geary-ге бұрын қосылған.\n"
+#~ msgid "        • Email address already added to Gale.\n"
+#~ msgstr "        • Эл. пошта адресі Gale-ге бұрын қосылған.\n"
 
 #~ msgid "        • IMAP connection error.\n"
 #~ msgstr "        • IMAP байланысу қатесі.\n"
@@ -3708,15 +3708,15 @@ msgstr "_Аутентификация"
 #~ msgstr "Жалғ_астыру"
 
 #~ msgid ""
-#~ "Geary encountered an error sending an email.  If the problem persists, please manually delete the email from your Outbox "
+#~ "Gale encountered an error sending an email.  If the problem persists, please manually delete the email from your Outbox "
 #~ "folder."
-#~ msgstr "Geary хатты жібергенде қате орын алды. Егер мәселе қайталана берсе, хатты қолмен Шығыс бумасынан өшіріңіз."
+#~ msgstr "Gale хатты жібергенде қате орын алды. Егер мәселе қайталана берсе, хатты қолмен Шығыс бумасынан өшіріңіз."
 
 #~ msgid ""
-#~ "Geary encountered an error saving a sent message to Sent Mail.  The message will stay in your Outbox folder until you delete "
+#~ "Gale encountered an error saving a sent message to Sent Mail.  The message will stay in your Outbox folder until you delete "
 #~ "it."
 #~ msgstr ""
-#~ "Geary жіберілген хатты Жіберілген хаттар бумасына сақтау кезінде қате орын алды. Бұл хат сіз оны қолмен өшірілгенге дейін "
+#~ "Gale жіберілген хатты Жіберілген хаттар бумасына сақтау кезінде қате орын алды. Бұл хат сіз оны қолмен өшірілгенге дейін "
 #~ "Шығыс бумасында қала береді."
 
 #~ msgid "Unable to open local mailbox for %s"
@@ -3736,24 +3736,24 @@ msgstr "_Аутентификация"
 #~ "%s"
 
 #~ msgid ""
-#~ "The version number of the local mail database is formatted for a newer version of Geary. Unfortunately, the database cannot be "
-#~ "“rolled back” to work with this version of Geary.\n"
+#~ "The version number of the local mail database is formatted for a newer version of Gale. Unfortunately, the database cannot be "
+#~ "“rolled back” to work with this version of Gale.\n"
 #~ "\n"
-#~ "Please install the latest version of Geary and try again."
+#~ "Please install the latest version of Gale and try again."
 #~ msgstr ""
-#~ "Жергілікті пошта дерекқоры нұсқасының нөмірі оның Geary қолданбасының жаңалау нұсқасы үшін пішімделгенін көрсетеді. Өкінішке "
-#~ "орай, дерекқорды Geary-дың бұл нұсқасымен жұмыс істейтіндей етіп нұсқасын \"кері айналдыру\" мүмкін емес.\n"
+#~ "Жергілікті пошта дерекқоры нұсқасының нөмірі оның Gale қолданбасының жаңалау нұсқасы үшін пішімделгенін көрсетеді. Өкінішке "
+#~ "орай, дерекқорды Gale-дың бұл нұсқасымен жұмыс істейтіндей етіп нұсқасын \"кері айналдыру\" мүмкін емес.\n"
 #~ "\n"
-#~ "Geary қолданбасының соңғы нұсқасын орнатып, қайталап көріңіз."
+#~ "Gale қолданбасының соңғы нұсқасын орнатып, қайталап көріңіз."
 
 #~ msgid ""
 #~ "There was an error opening the local account. This is probably due to connectivity issues.\n"
 #~ "\n"
-#~ "Please check your network connection and restart Geary."
+#~ "Please check your network connection and restart Gale."
 #~ msgstr ""
 #~ "Жергілікті тіркелгіні ашу кезінде қате орын алды. Бұл байланысу мәселелері салдарынан болуы мүмкін.\n"
 #~ "\n"
-#~ "Желілік байланысыңызды тексеріп, Geary қолданбасын қайта іске қосыңыз."
+#~ "Желілік байланысыңызды тексеріп, Gale қолданбасын қайта іске қосыңыз."
 
 #~ msgid "Undo move (Ctrl+Z)"
 #~ msgstr "Жылжытуды болдырмау (Ctrl+Z)"
@@ -3813,8 +3813,8 @@ msgstr "_Аутентификация"
 #~ msgid "Bcc: "
 #~ msgstr "Жасырын көшірме: "
 
-#~ msgid "Geary will exit if you have no other open email accounts."
-#~ msgstr "Сізде басқа ашық эл. пошта тіркелгілері жоқ болса, Geary өз жұмысын аяқтайды."
+#~ msgid "Gale will exit if you have no other open email accounts."
+#~ msgstr "Сізде басқа ашық эл. пошта тіркелгілері жоқ болса, Gale өз жұмысын аяқтайды."
 
 #~ msgid "Open"
 #~ msgstr "Ашу"
@@ -3863,8 +3863,8 @@ msgstr "_Аутентификация"
 #~ msgstr ""
 #~ "Бұл тіркелгімен сәйкестелген жаңа хатты жазу терезесі ашық болып тұр. Хатты жіберіңіз не елемеңіз, одан кейін қайталап көріңіз."
 
-#~ msgid "Please wait while Geary validates your account."
-#~ msgstr "Geary тіркелгіңізді тексеріп болғанша дейін күте тұрыңыз."
+#~ msgid "Please wait while Gale validates your account."
+#~ msgstr "Gale тіркелгіңізді тексеріп болғанша дейін күте тұрыңыз."
 
 #~ msgid "Detach (Ctrl+D)"
 #~ msgstr "Бөліп жіберу (Ctrl+D)"
@@ -4086,14 +4086,14 @@ msgstr "_Аутентификация"
 #~ msgid "Nickname:"
 #~ msgstr "Ник:"
 
-#~ msgid "Geary Email"
-#~ msgstr "Geary поштасы"
+#~ msgid "Gale Email"
+#~ msgstr "Gale поштасы"
 
 #~ msgid "Mail Client"
 #~ msgstr "Пошта клиенті"
 
-#~ msgid "Geary Mail"
-#~ msgstr "Geary поштасы"
+#~ msgid "Gale Mail"
+#~ msgstr "Gale поштасы"
 
 #~ msgid "_Mark as…"
 #~ msgstr "Қалайша _белгілеу…"
@@ -4119,14 +4119,14 @@ msgstr "_Аутентификация"
 #~ msgid "Forward (Ctrl+L, F)"
 #~ msgstr "Қайта бағдарлау (Ctrl+L, F)"
 
-#~ msgid "Geary encountered an error while connecting to the server.  Please try again in a few moments."
-#~ msgstr "Geary серверге байланысу кезінде қате орын алды. Біраз уақыттан кейін қайталап көріңіз."
+#~ msgid "Gale encountered an error while connecting to the server.  Please try again in a few moments."
+#~ msgstr "Gale серверге байланысу кезінде қате орын алды. Біраз уақыттан кейін қайталап көріңіз."
 
 #~ msgid "Try Again"
 #~ msgstr "Қайтадан көру"
 
-#~ msgid "Geary will run in the background and notify of new mail"
-#~ msgstr "Geary фонда орындалып, жаңа түскен хаттар жөнінде хабарлайды"
+#~ msgid "Gale will run in the background and notify of new mail"
+#~ msgstr "Gale фонда орындалып, жаңа түскен хаттар жөнінде хабарлайды"
 
 #~ msgid "%i match"
 #~ msgid_plural "%i matches"

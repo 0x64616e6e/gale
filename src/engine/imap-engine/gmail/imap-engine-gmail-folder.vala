@@ -5,7 +5,7 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-private class Geary.ImapEngine.GmailFolder : MinimalFolder, FolderSupport.Archive,
+private class Gale.ImapEngine.GmailFolder : MinimalFolder, FolderSupport.Archive,
     FolderSupport.Create, FolderSupport.Remove {
     public GmailFolder(GmailAccount account,
                        ImapDB.Folder local_folder,
@@ -24,14 +24,14 @@ private class Geary.ImapEngine.GmailFolder : MinimalFolder, FolderSupport.Archiv
         );
     }
 
-    public async Geary.Revokable?
-        archive_email_async(Gee.Collection<Geary.EmailIdentifier> email_ids,
+    public async Gale.Revokable?
+        archive_email_async(Gee.Collection<Gale.EmailIdentifier> email_ids,
                             GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         // Use move_email_async("All Mail") here; Gmail will do the right thing and report
         // it was copied with the pre-existing All Mail UID (in other words, no actual copy is
         // performed).  This allows for undoing an archive with the same code path as a move.
-        Geary.Folder? all_mail = account.get_special_folder(ALL_MAIL);
+        Gale.Folder? all_mail = account.get_special_folder(ALL_MAIL);
         if (all_mail != null)
             return yield move_email_async(email_ids, all_mail.path, cancellable);
 
@@ -44,7 +44,7 @@ private class Geary.ImapEngine.GmailFolder : MinimalFolder, FolderSupport.Archiv
     }
 
     public async void
-        remove_email_async(Gee.Collection<Geary.EmailIdentifier> email_ids,
+        remove_email_async(Gee.Collection<Gale.EmailIdentifier> email_ids,
                            GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         yield true_remove_email_async(this, email_ids, cancellable);
@@ -56,16 +56,16 @@ private class Geary.ImapEngine.GmailFolder : MinimalFolder, FolderSupport.Archiv
      *
      * TODO: Because the steps after copy don't go through the ReplayQueue, they won't be recorded
      * in the database directly.  This is important when/if offline mode is coded, as if there's
-     * no connection (or the connection dies) there's no record that Geary needs to perform the
+     * no connection (or the connection dies) there's no record that Gale needs to perform the
      * final remove when a connection is reestablished.
      */
     public static async void
         true_remove_email_async(MinimalFolder folder,
-                                Gee.Collection<Geary.EmailIdentifier> email_ids,
+                                Gee.Collection<Gale.EmailIdentifier> email_ids,
                                 GLib.Cancellable? cancellable)
         throws GLib.Error {
         // Get path to Trash folder
-        Geary.Folder? trash = folder.account.get_special_folder(TRASH);
+        Gale.Folder? trash = folder.account.get_special_folder(TRASH);
         if (trash == null)
             throw new EngineError.NOT_FOUND("%s: Trash folder not found for removal", folder.to_string());
 

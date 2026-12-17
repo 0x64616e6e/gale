@@ -8,10 +8,10 @@
 /**
  * Plugin to Fill in and send email templates using a spreadsheet.
  */
-public class MailMerge.Folder : Geary.AbstractLocalFolder {
+public class MailMerge.Folder : Gale.AbstractLocalFolder {
 
 
-    private class EmailIdentifier : Geary.EmailIdentifier {
+    private class EmailIdentifier : Gale.EmailIdentifier {
 
 
         private const string VARIANT_TYPE = "(y(x))";
@@ -24,9 +24,9 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
         }
 
         internal EmailIdentifier.from_variant(GLib.Variant serialised)
-            throws Geary.EngineError.BAD_PARAMETERS {
+            throws Gale.EngineError.BAD_PARAMETERS {
             if (serialised.get_type_string() != VARIANT_TYPE) {
-                throw new Geary.EngineError.BAD_PARAMETERS(
+                throw new Gale.EngineError.BAD_PARAMETERS(
                     "Invalid serialised id type: %s", serialised.get_type_string()
                 );
             }
@@ -41,7 +41,7 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
         }
 
         /** {@inheritDoc} */
-        public override bool equal_to(Geary.EmailIdentifier other) {
+        public override bool equal_to(Gale.EmailIdentifier other) {
             return (
                 this.get_type() == other.get_type() &&
                 this.message_id == ((EmailIdentifier) other).message_id
@@ -53,7 +53,7 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
             return "%s(%lld)".printf(this.get_type().name(), this.message_id);
         }
 
-        public override int natural_sort_comparator(Geary.EmailIdentifier o) {
+        public override int natural_sort_comparator(Gale.EmailIdentifier o) {
             EmailIdentifier? other = o as EmailIdentifier;
             if (other == null) {
                 return 1;
@@ -73,12 +73,12 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
     }
 
 
-    private class FolderProperties : Geary.FolderProperties {
+    private class FolderProperties : Gale.FolderProperties {
 
         public FolderProperties() {
             base(
                 0, 0,
-                Geary.Trillian.FALSE, Geary.Trillian.FALSE, Geary.Trillian.TRUE,
+                Gale.Trillian.FALSE, Gale.Trillian.FALSE, Gale.Trillian.TRUE,
                 true, false, false
             );
         }
@@ -91,28 +91,28 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
 
 
     /** {@inheritDoc} */
-    public override Geary.Account account {
+    public override Gale.Account account {
         get { return this._account; }
     }
-    private Geary.Account _account;
+    private Gale.Account _account;
 
     /** {@inheritDoc} */
-    public override Geary.FolderProperties properties {
+    public override Gale.FolderProperties properties {
         get { return _properties; }
     }
     private FolderProperties _properties = new FolderProperties();
 
     /** {@inheritDoc} */
-    public override Geary.FolderPath path {
+    public override Gale.FolderPath path {
         get { return _path; }
     }
-    private Geary.FolderPath _path;
+    private Gale.FolderPath _path;
 
     /** {@inheritDoc} */
-    public override Geary.Folder.SpecialUse used_as {
+    public override Gale.Folder.SpecialUse used_as {
         get { return this._used_as; }
     }
-    Geary.Folder.SpecialUse _used_as = NONE;
+    Gale.Folder.SpecialUse _used_as = NONE;
 
     /** The source data file used the folder. */
     public GLib.File data_location { get; private set; }
@@ -130,13 +130,13 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
     public bool is_sending { get; private set; default = false; }
 
 
-    private Gee.List<Geary.EmailIdentifier> ids =
-        new Gee.ArrayList<Geary.EmailIdentifier>();
-    private Gee.Map<Geary.EmailIdentifier,Geary.ComposedEmail> composed =
-        new Gee.HashMap<Geary.EmailIdentifier,Geary.ComposedEmail>();
-    private Gee.Map<Geary.EmailIdentifier,Geary.Email> email =
-        new Gee.HashMap<Geary.EmailIdentifier,Geary.Email>();
-    private Geary.Email template;
+    private Gee.List<Gale.EmailIdentifier> ids =
+        new Gee.ArrayList<Gale.EmailIdentifier>();
+    private Gee.Map<Gale.EmailIdentifier,Gale.ComposedEmail> composed =
+        new Gee.HashMap<Gale.EmailIdentifier,Gale.ComposedEmail>();
+    private Gee.Map<Gale.EmailIdentifier,Gale.Email> email =
+        new Gee.HashMap<Gale.EmailIdentifier,Gale.Email>();
+    private Gale.Email template;
     private Csv.Reader data;
     private GLib.Cancellable loading = new GLib.Cancellable();
     private GLib.Cancellable sending = new GLib.Cancellable();
@@ -146,9 +146,9 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
     public signal void send_error(GLib.Error error);
 
 
-    public async Folder(Geary.Account account,
-                        Geary.FolderRoot root,
-                        Geary.Email template,
+    public async Folder(Gale.Account account,
+                        Gale.FolderRoot root,
+                        Gale.Email template,
                         GLib.File data_location,
                         Csv.Reader data)
         throws GLib.Error {
@@ -195,54 +195,54 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
     }
 
     /** {@inheritDoc} */
-    public override async Gee.Collection<Geary.EmailIdentifier> contains_identifiers(
-        Gee.Collection<Geary.EmailIdentifier> ids,
+    public override async Gee.Collection<Gale.EmailIdentifier> contains_identifiers(
+        Gee.Collection<Gale.EmailIdentifier> ids,
         GLib.Cancellable? cancellable = null)
     throws GLib.Error {
-        return Geary.traverse(
+        return Gale.traverse(
             ids
         ).filter(
             (id) => this.email.has_key(id)
         ).to_hash_set();
     }
 
-    public override async Geary.Email
-        fetch_email_async(Geary.EmailIdentifier id,
-                          Geary.Email.Field required_fields,
-                          Geary.Folder.ListFlags flags,
+    public override async Gale.Email
+        fetch_email_async(Gale.EmailIdentifier id,
+                          Gale.Email.Field required_fields,
+                          Gale.Folder.ListFlags flags,
                           GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open();
         var email = this.email.get(id);
         if (email == null) {
-            throw new Geary.EngineError.NOT_FOUND(
+            throw new Gale.EngineError.NOT_FOUND(
                 "No email with ID %s in merge", id.to_string()
             );
         }
         return email;
     }
 
-    public override async Gee.List<Geary.Email>?
-        list_email_by_id_async(Geary.EmailIdentifier? initial_id,
+    public override async Gee.List<Gale.Email>?
+        list_email_by_id_async(Gale.EmailIdentifier? initial_id,
                                int count,
-                               Geary.Email.Field required_fields,
-                               Geary.Folder.ListFlags flags,
+                               Gale.Email.Field required_fields,
+                               Gale.Folder.ListFlags flags,
                                GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open();
 
         var initial = initial_id as EmailIdentifier;
         if (initial_id != null && initial == null) {
-            throw new Geary.EngineError.BAD_PARAMETERS(
+            throw new Gale.EngineError.BAD_PARAMETERS(
                 "EmailIdentifier %s not from merge",
                 initial_id.to_string()
             );
         }
 
-        Gee.List<Geary.Email> list = new Gee.ArrayList<Geary.Email>();
+        Gee.List<Gale.Email> list = new Gee.ArrayList<Gale.Email>();
         if (!this.ids.is_empty && count > 0) {
             int incr = 1;
-            if (Geary.Folder.ListFlags.OLDEST_TO_NEWEST in flags) {
+            if (Gale.Folder.ListFlags.OLDEST_TO_NEWEST in flags) {
                 incr = -1;
             }
             int next_index = -1;
@@ -254,7 +254,7 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
                 );
                 next_index = (int) initial.message_id;
             } else {
-                if (Geary.Folder.ListFlags.INCLUDING_ID in flags) {
+                if (Gale.Folder.ListFlags.INCLUDING_ID in flags) {
                     list.add(this.email.get(this.ids[(int) initial.message_id]));
                 }
                 next_index = (int) initial.message_id;
@@ -272,18 +272,18 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
         return (list.size > 0) ? list : null;
     }
 
-    public override async Gee.List<Geary.Email>?
-        list_email_by_sparse_id_async(Gee.Collection<Geary.EmailIdentifier> ids,
-                                      Geary.Email.Field required_fields,
-                                      Geary.Folder.ListFlags flags,
+    public override async Gee.List<Gale.Email>?
+        list_email_by_sparse_id_async(Gee.Collection<Gale.EmailIdentifier> ids,
+                                      Gale.Email.Field required_fields,
+                                      Gale.Folder.ListFlags flags,
                                       GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         check_open();
-        Gee.List<Geary.Email> list = new Gee.ArrayList<Geary.Email>();
+        Gee.List<Gale.Email> list = new Gee.ArrayList<Gale.Email>();
         foreach (var id in ids) {
             var email = this.email.get(id);
             if (email == null) {
-                throw new Geary.EngineError.NOT_FOUND(
+                throw new Gale.EngineError.NOT_FOUND(
                     "No email with ID %s in merge", id.to_string()
                 );
             }
@@ -293,11 +293,11 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
     }
 
     public override void set_used_as_custom(bool enabled)
-        throws Geary.EngineError.UNSUPPORTED {
+        throws Gale.EngineError.UNSUPPORTED {
         this._used_as = (
             enabled
-            ? Geary.Folder.SpecialUse.CUSTOM
-            : Geary.Folder.SpecialUse.NONE
+            ? Gale.Folder.SpecialUse.CUSTOM
+            : Gale.Folder.SpecialUse.NONE
         );
     }
 
@@ -307,8 +307,8 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
         int64 next_id = 0;
         try {
             var template = yield load_template(cancellable);
-            Geary.Memory.Buffer? raw_rfc822 = null;
-            yield Geary.Nonblocking.Concurrent.global.schedule_async(
+            Gale.Memory.Buffer? raw_rfc822 = null;
+            yield Gale.Nonblocking.Concurrent.global.schedule_async(
                 (c) => {
                     raw_rfc822 = template.get_message().get_rfc822_buffer();
                 },
@@ -325,17 +325,17 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
                 }
                 var processor = new Processor(this.template);
                 var composed = processor.merge(fields);
-                var message = yield new Geary.RFC822.Message.from_composed_email(
+                var message = yield new Gale.RFC822.Message.from_composed_email(
                     composed, null, GMime.EncodingConstraint.7BIT, cancellable
                 );
 
                 var id = new EmailIdentifier(next_id++);
-                var email = new Geary.Email.from_message(id, message);
+                var email = new Gale.Email.from_message(id, message);
                 // Don't set a date since it would be re-set on send,
                 // and we don't want to give people the wrong idea of
                 // what it will be
                 email.set_send_date(null);
-                email.set_flags(new Geary.EmailFlags());
+                email.set_flags(new Gale.EmailFlags());
 
                 // Update folder state then notify about the new email
                 this.ids.add(id);
@@ -344,7 +344,7 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
                 this._properties.set_total((int) next_id);
                 this.email_total = (uint) next_id;
 
-                notify_email_inserted(Geary.Collection.single(id));
+                notify_email_inserted(Gale.Collection.single(id));
                 record = yield this.data.read_record();
             }
         } catch (GLib.Error err) {
@@ -352,13 +352,13 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
         }
     }
 
-    private async Geary.Email load_template(GLib.Cancellable? cancellable)
+    private async Gale.Email load_template(GLib.Cancellable? cancellable)
         throws GLib.Error {
         var template = this.template;
-        if (!template.fields.fulfills(Geary.Email.REQUIRED_FOR_MESSAGE)) {
+        if (!template.fields.fulfills(Gale.Email.REQUIRED_FOR_MESSAGE)) {
             template = yield this.account.local_fetch_email_async(
                 template.id,
-                Geary.Email.REQUIRED_FOR_MESSAGE,
+                Gale.Email.REQUIRED_FOR_MESSAGE,
                 cancellable
             );
         }
@@ -367,7 +367,7 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
 
     private async void send_loop() {
         var cancellable = this.sending;
-        var smtp = this._account.outgoing as Geary.Smtp.ClientService;
+        var smtp = this._account.outgoing as Gale.Smtp.ClientService;
         if (smtp != null) {
             while (!this.ids.is_empty && !this.sending.is_cancelled()) {
                 var last = this.ids.size - 1;
@@ -384,7 +384,7 @@ public class MailMerge.Folder : Geary.AbstractLocalFolder {
                     this.email.unset(id);
                     this.composed.unset(id);
                     this._properties.set_total(last);
-                    notify_email_removed(Geary.Collection.single(id));
+                    notify_email_removed(Gale.Collection.single(id));
 
                     // Rate limit to ~30/minute for now
                     GLib.Timeout.add_seconds(2, this.send_loop.callback);

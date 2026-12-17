@@ -7,7 +7,7 @@
       <placeholder/>
     </child>
     <style>
-      <class name="geary_email"/>
+      <class name="gale_email"/>
     </style>
   </template>
   <object class="GtkBox" id="actions">
@@ -68,7 +68,7 @@
     <property name="hexpand">True</property>
     <property name="orientation">vertical</property>
     <style>
-      <class name="geary-submessages"/>
+      <class name="gale-submessages"/>
     </style>
   </object>
 </interface>

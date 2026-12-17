@@ -11,21 +11,21 @@
  * one is present, which is why these elements are MessageData but not the elements within the
  * lists (Flag, Attribute).
  *
- * Also note that Imap.MessageData requires {@link Geary.MessageData.AbstractMessageData}.
+ * Also note that Imap.MessageData requires {@link Gale.MessageData.AbstractMessageData}.
  *
  * TODO: Add an abstract to_parameter() method that can be used to serialize the message data.
  */
 
-public interface Geary.Imap.MessageData : Geary.MessageData.AbstractMessageData {
+public interface Gale.Imap.MessageData : Gale.MessageData.AbstractMessageData {
 }
 
-public class Geary.Imap.RFC822Size : Geary.MessageData.Int64MessageData, Geary.Imap.MessageData {
+public class Gale.Imap.RFC822Size : Gale.MessageData.Int64MessageData, Gale.Imap.MessageData {
     public RFC822Size(int64 value) {
         base (value);
     }
 }
 
-public class Geary.Imap.RFC822Header : Geary.RFC822.Header, Geary.Imap.MessageData {
+public class Gale.Imap.RFC822Header : Gale.RFC822.Header, Gale.Imap.MessageData {
     public RFC822Header(Memory.Buffer buffer)
         throws ImapError {
         try {
@@ -36,13 +36,13 @@ public class Geary.Imap.RFC822Header : Geary.RFC822.Header, Geary.Imap.MessageDa
     }
 }
 
-public class Geary.Imap.RFC822Text : Geary.RFC822.Text, Geary.Imap.MessageData {
+public class Gale.Imap.RFC822Text : Gale.RFC822.Text, Gale.Imap.MessageData {
     public RFC822Text(Memory.Buffer buffer) {
         base (buffer);
     }
 }
 
-public class Geary.Imap.RFC822Full : Geary.RFC822.Full, Geary.Imap.MessageData {
+public class Gale.Imap.RFC822Full : Gale.RFC822.Full, Gale.Imap.MessageData {
     public RFC822Full(Memory.Buffer buffer) {
         base (buffer);
     }

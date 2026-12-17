@@ -8,7 +8,7 @@
 /**
  * A Gmail label, as returned by `users.labels.list`.
  */
-internal class Geary.GmailApi.Label : BaseObject {
+internal class Gale.GmailApi.Label : BaseObject {
 
     public const string INBOX = "INBOX";
     public const string SENT = "SENT";
@@ -142,9 +142,9 @@ internal class Geary.GmailApi.Label : BaseObject {
 }
 
 /**
- * Mapping between Gmail labels and Geary concepts.
+ * Mapping between Gmail labels and Gale concepts.
  */
-namespace Geary.GmailApi.Labels {
+namespace Gale.GmailApi.Labels {
 
     /** Returns the folder name for materialised system labels. */
     internal string? system_folder_name(string label_id) {
@@ -173,7 +173,7 @@ namespace Geary.GmailApi.Labels {
     }
 
     /** Returns the special use for a label id. */
-    internal Geary.Folder.SpecialUse special_use_for(string label_id) {
+    internal Gale.Folder.SpecialUse special_use_for(string label_id) {
         switch (label_id) {
         case Label.INBOX:
             return INBOX;
@@ -347,7 +347,7 @@ namespace Geary.GmailApi.Labels {
         return result;
     }
 
-    /** Returns Geary email flags for a message's labels. */
+    /** Returns Gale email flags for a message's labels. */
     internal Imap.EmailFlags flags_for(Gee.Collection<string> label_ids) {
         var flags = new Gee.ArrayList<Imap.MessageFlag>();
         if (!(Label.UNREAD in label_ids)) {
@@ -363,25 +363,25 @@ namespace Geary.GmailApi.Labels {
     }
 
     /**
-     * Converts Geary flag changes to Gmail label changes.
+     * Converts Gale flag changes to Gmail label changes.
      */
-    internal void labels_for_flag_change(Geary.EmailFlags? to_add,
-                                         Geary.EmailFlags? to_remove,
+    internal void labels_for_flag_change(Gale.EmailFlags? to_add,
+                                         Gale.EmailFlags? to_remove,
                                          Gee.Collection<string> add_labels,
                                          Gee.Collection<string> remove_labels) {
         if (to_add != null) {
-            if (to_add.contains(Geary.EmailFlags.UNREAD)) {
+            if (to_add.contains(Gale.EmailFlags.UNREAD)) {
                 add_labels.add(Label.UNREAD);
             }
-            if (to_add.contains(Geary.EmailFlags.FLAGGED)) {
+            if (to_add.contains(Gale.EmailFlags.FLAGGED)) {
                 add_labels.add(Label.STARRED);
             }
         }
         if (to_remove != null) {
-            if (to_remove.contains(Geary.EmailFlags.UNREAD)) {
+            if (to_remove.contains(Gale.EmailFlags.UNREAD)) {
                 remove_labels.add(Label.UNREAD);
             }
-            if (to_remove.contains(Geary.EmailFlags.FLAGGED)) {
+            if (to_remove.contains(Gale.EmailFlags.FLAGGED)) {
                 remove_labels.add(Label.STARRED);
             }
         }

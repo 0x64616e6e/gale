@@ -87,7 +87,7 @@
                 </property>
                 <style>
                   <class name="flat"/>
-                  <class name="geary-contact-action"/>
+                  <class name="gale-contact-action"/>
                 </style>
               </object>
             </child>
@@ -102,7 +102,7 @@
                 </property>
                 <style>
                   <class name="flat"/>
-                  <class name="geary-contact-action"/>
+                  <class name="gale-contact-action"/>
                 </style>
               </object>
             </child>
@@ -120,7 +120,7 @@
                 </property>
                 <style>
                   <class name="flat"/>
-                  <class name="geary-contact-action"/>
+                  <class name="gale-contact-action"/>
                 </style>
               </object>
             </child>
@@ -135,7 +135,7 @@
                 </property>
                 <style>
                   <class name="flat"/>
-                  <class name="geary-contact-action"/>
+                  <class name="gale-contact-action"/>
                 </style>
               </object>
             </child>
@@ -150,7 +150,7 @@
                 </property>
                 <style>
                   <class name="flat"/>
-                  <class name="geary-contact-action"/>
+                  <class name="gale-contact-action"/>
                 </style>
               </object>
             </child>
@@ -264,7 +264,7 @@
       </object>
     </child>
     <style>
-      <class name="geary-contact-popover"/>
+      <class name="gale-contact-popover"/>
     </style>
   </template>
 </interface>

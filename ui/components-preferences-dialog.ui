@@ -49,7 +49,7 @@
               <object class="AdwSwitchRow" id="startup_notifications_row">
                 <!-- Translators: Preferences label -->
                 <property name="title" translatable="yes">_Watch for New Mail When Closed</property>
-                <property name="subtitle" translatable="yes">Geary will keep running after all windows are closed</property>
+                <property name="subtitle" translatable="yes">Gale will keep running after all windows are closed</property>
                 <property name="use-underline">True</property>
               </object>
             </child>

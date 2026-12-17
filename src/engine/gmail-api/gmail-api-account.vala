@@ -11,7 +11,7 @@
  * Gmail labels are presented as folders, stored locally using the
  * standard {@link ImapDB.Account} database.
  */
-internal class Geary.GmailApi.Account : Geary.Account,
+internal class Gale.GmailApi.Account : Gale.Account,
     AccountSupport.InboxCategories, AccountSupport.Labels,
     AccountSupport.SendAs {
 
@@ -42,8 +42,8 @@ internal class Geary.GmailApi.Account : Geary.Account,
         new Gee.HashMap<FolderPath,Folder>();
     private Gee.Map<string,Folder> label_folders =
         new Gee.HashMap<string,Folder>();
-    private Gee.Map<FolderPath,Geary.Folder> local_folders =
-        new Gee.HashMap<FolderPath,Geary.Folder>();
+    private Gee.Map<FolderPath,Gale.Folder> local_folders =
+        new Gee.HashMap<FolderPath,Gale.Folder>();
     private Gee.Map<InboxCategory,CategoryFolder> category_folders =
         new Gee.HashMap<InboxCategory,CategoryFolder>();
 
@@ -71,7 +71,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
         }
         if (oauth != null) {
             // GOA's own OAuth client cannot access the Gmail API, so
-            // use Geary's when one is configured
+            // use Gale's built-in one, or the user's own
             client.token_source = new OAuthTokenSource(
                 oauth,
                 new SecretTokenStore(oauth.client_id),
@@ -265,15 +265,15 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override Geary.Folder get_folder(FolderPath path)
+    public override Gale.Folder get_folder(FolderPath path)
         throws EngineError.NOT_FOUND {
-        Geary.Folder? folder = this.api_folders.get(path);
+        Gale.Folder? folder = this.api_folders.get(path);
         if (folder == null) {
             folder = this.local_folders.get(path);
         }
         if (folder == null) {
             // Not listed, but email may be moved or copied from them
-            folder = Geary.traverse<CategoryFolder>(
+            folder = Gale.traverse<CategoryFolder>(
                 this.category_folders.values
             ).first_matching((f) => f.path.equal_to(path));
         }
@@ -286,18 +286,18 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override Gee.Collection<Geary.Folder> list_folders() {
-        var all = new Gee.HashSet<Geary.Folder>();
+    public override Gee.Collection<Gale.Folder> list_folders() {
+        var all = new Gee.HashSet<Gale.Folder>();
         all.add_all(this.api_folders.values);
         all.add_all(this.local_folders.values);
         return all;
     }
 
     /** {@inheritDoc} */
-    public override Gee.Collection<Geary.Folder> list_matching_folders(FolderPath? parent)
+    public override Gee.Collection<Gale.Folder> list_matching_folders(FolderPath? parent)
         throws EngineError.NOT_FOUND {
-        var matching = new Gee.ArrayList<Geary.Folder>();
-        var all = new Gee.HashMap<FolderPath,Geary.Folder>();
+        var matching = new Gee.ArrayList<Gale.Folder>();
+        var all = new Gee.HashMap<FolderPath,Gale.Folder>();
         all.set_all(this.api_folders);
         all.set_all(this.local_folders);
         foreach (var folder in all.values) {
@@ -312,12 +312,12 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override async Geary.Folder get_required_special_folder_async(
-        Geary.Folder.SpecialUse special,
+    public override async Gale.Folder get_required_special_folder_async(
+        Gale.Folder.SpecialUse special,
         GLib.Cancellable? cancellable
     ) throws GLib.Error {
         check_open();
-        Geary.Folder? folder = get_special_folder(special);
+        Gale.Folder? folder = get_special_folder(special);
         if (folder == null) {
             throw new EngineError.NOT_FOUND(
                 "Special folder not found: %s", special.to_string()
@@ -327,9 +327,9 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override async Geary.Folder create_personal_folder(
+    public override async Gale.Folder create_personal_folder(
         string name,
-        Geary.Folder.SpecialUse use = NONE,
+        Gale.Folder.SpecialUse use = NONE,
         GLib.Cancellable? cancellable = null
     ) throws GLib.Error {
         throw new EngineError.UNSUPPORTED(
@@ -338,7 +338,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override void register_local_folder(Geary.Folder local)
+    public override void register_local_folder(Gale.Folder local)
         throws GLib.Error {
         var path = local.path;
         if (this.local_folders.has_key(path)) {
@@ -358,7 +358,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override void deregister_local_folder(Geary.Folder local)
+    public override void deregister_local_folder(Gale.Folder local)
         throws GLib.Error {
         var path = local.path;
         if (!this.local_folders.has_key(path)) {
@@ -381,12 +381,12 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override async Gee.MultiMap<Geary.Email,Geary.FolderPath?>?
-        local_search_message_id_async(Geary.RFC822.MessageID message_id,
-                                      Geary.Email.Field requested_fields,
+    public override async Gee.MultiMap<Gale.Email,Gale.FolderPath?>?
+        local_search_message_id_async(Gale.RFC822.MessageID message_id,
+                                      Gale.Email.Field requested_fields,
                                       bool partial_ok,
-                                      Gee.Collection<Geary.FolderPath?>? folder_blacklist,
-                                      Geary.EmailFlags? flag_blacklist,
+                                      Gee.Collection<Gale.FolderPath?>? folder_blacklist,
+                                      Gale.EmailFlags? flag_blacklist,
                                       GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         return yield this.local.search_message_id_async(
@@ -396,8 +396,8 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override async Geary.Email local_fetch_email_async(Geary.EmailIdentifier email_id,
-                                                              Geary.Email.Field required_fields,
+    public override async Gale.Email local_fetch_email_async(Gale.EmailIdentifier email_id,
+                                                              Gale.Email.Field required_fields,
                                                               GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         return yield this.local.fetch_email_async(
@@ -406,7 +406,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override async Gee.List<Geary.Email> list_local_email_async(
+    public override async Gee.List<Gale.Email> list_local_email_async(
         Gee.Collection<EmailIdentifier> ids,
         Email.Field required_fields,
         GLib.Cancellable? cancellable = null
@@ -417,12 +417,12 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
-    public override async Gee.Collection<Geary.EmailIdentifier>?
-        local_search_async(Geary.SearchQuery query,
+    public override async Gee.Collection<Gale.EmailIdentifier>?
+        local_search_async(Gale.SearchQuery query,
                            int limit = 100,
                            int offset = 0,
-                           Gee.Collection<Geary.FolderPath?>? folder_blacklist = null,
-                           Gee.Collection<Geary.EmailIdentifier>? search_ids = null,
+                           Gee.Collection<Gale.FolderPath?>? folder_blacklist = null,
+                           Gee.Collection<Gale.EmailIdentifier>? search_ids = null,
                            GLib.Cancellable? cancellable = null)
         throws GLib.Error {
         if (offset < 0) {
@@ -435,8 +435,8 @@ internal class Geary.GmailApi.Account : Geary.Account,
 
     /** {@inheritDoc} */
     public override async Gee.Set<string>? get_search_matches_async(
-        Geary.SearchQuery query,
-        Gee.Collection<Geary.EmailIdentifier> ids,
+        Gale.SearchQuery query,
+        Gee.Collection<Gale.EmailIdentifier> ids,
         GLib.Cancellable? cancellable = null
     ) throws GLib.Error {
         return yield this.local.get_search_matches_async(
@@ -446,7 +446,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
 
     /** {@inheritDoc} */
     public override async Gee.MultiMap<EmailIdentifier,FolderPath>?
-        get_containing_folders_async(Gee.Collection<Geary.EmailIdentifier> ids,
+        get_containing_folders_async(Gee.Collection<Gale.EmailIdentifier> ids,
                                      GLib.Cancellable? cancellable)
         throws GLib.Error {
         var map = new Gee.HashMultiMap<EmailIdentifier,FolderPath>();
@@ -468,7 +468,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
         if (this.local.db.want_background_vacuum) {
             yield this.local.db.run_gc(
                 ALLOW_VACUUM,
-                new Gee.ArrayList<Geary.ClientService>.wrap({ this.api, this.sender }),
+                new Gee.ArrayList<Gale.ClientService>.wrap({ this.api, this.sender }),
                 cancellable
             );
         }
@@ -476,11 +476,11 @@ internal class Geary.GmailApi.Account : Geary.Account,
 
     /** {@inheritDoc} */
     protected override void
-        notify_folders_available_unavailable(Gee.BidirSortedSet<Geary.Folder>? available,
-                                             Gee.BidirSortedSet<Geary.Folder>? unavailable) {
+        notify_folders_available_unavailable(Gee.BidirSortedSet<Gale.Folder>? available,
+                                             Gee.BidirSortedSet<Gale.Folder>? unavailable) {
         base.notify_folders_available_unavailable(available, unavailable);
         if (available != null) {
-            foreach (Geary.Folder folder in available) {
+            foreach (Gale.Folder folder in available) {
                 folder.email_appended.connect(notify_email_appended);
                 folder.email_inserted.connect(notify_email_inserted);
                 folder.email_removed.connect(notify_email_removed);
@@ -490,7 +490,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
             }
         }
         if (unavailable != null) {
-            foreach (Geary.Folder folder in unavailable) {
+            foreach (Gale.Folder folder in unavailable) {
                 folder.email_appended.disconnect(notify_email_appended);
                 folder.email_inserted.disconnect(notify_email_inserted);
                 folder.email_removed.disconnect(notify_email_removed);
@@ -570,7 +570,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
         check_open();
         string stripped = name.strip();
         foreach (string part in stripped.split("/")) {
-            if (Geary.String.is_empty_or_whitespace(part)) {
+            if (Gale.String.is_empty_or_whitespace(part)) {
                 throw new EngineError.BAD_PARAMETERS(
                     "Not a valid label name: \"%s\"", name
                 );
@@ -769,7 +769,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
      * that no longer exist. Labels are saved locally so folders are
      * available offline. Returns folders that were added.
      */
-    internal async Gee.Collection<Geary.Folder> update_labels(Gee.Collection<Label> labels,
+    internal async Gee.Collection<Gale.Folder> update_labels(Gee.Collection<Label> labels,
                                       GLib.Cancellable? cancellable)
         throws GLib.Error {
         var wanted = new Gee.HashMap<FolderPath,Label>();
@@ -778,7 +778,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
         }
 
         // Remove folders for labels that have gone or been renamed
-        var removed = new Gee.TreeSet<Geary.Folder>(Geary.Account.folder_path_comparator);
+        var removed = new Gee.TreeSet<Gale.Folder>(Gale.Account.folder_path_comparator);
         foreach (var folder in this.api_folders.values) {
             Label? label = wanted.get(folder.path);
             if ((label == null && folder.label_id != null) ||
@@ -809,7 +809,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
         }
 
         // Add folders for new labels, and for parents of nested labels
-        var added = new Gee.TreeSet<Geary.Folder>(Geary.Account.folder_path_comparator);
+        var added = new Gee.TreeSet<Gale.Folder>(Gale.Account.folder_path_comparator);
         var paths = new Gee.TreeSet<FolderPath>((a, b) => a.compare_to(b));
         foreach (var path in wanted.keys) {
             for (FolderPath? p = path; p != null && !p.is_root; p = p.parent) {
@@ -993,7 +993,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
         if (label == null) {
             return new Folder(this, local_folder, null, NONE);
         }
-        Geary.Folder.SpecialUse use = Labels.special_use_for(label.id);
+        Gale.Folder.SpecialUse use = Labels.special_use_for(label.id);
         switch (label.id) {
         case Label.DRAFT:
             return new DraftsFolder(this, local_folder);
@@ -1014,7 +1014,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
         }
     }
 
-    private ImapDB.EmailIdentifier check_id(Geary.EmailIdentifier id)
+    private ImapDB.EmailIdentifier check_id(Gale.EmailIdentifier id)
         throws EngineError {
         ImapDB.EmailIdentifier? imapdb_id = id as ImapDB.EmailIdentifier;
         if (imapdb_id == null) {
@@ -1026,9 +1026,9 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     private Gee.Collection<ImapDB.EmailIdentifier> check_ids(
-        Gee.Collection<Geary.EmailIdentifier> ids
+        Gee.Collection<Gale.EmailIdentifier> ids
     ) throws EngineError {
-        foreach (Geary.EmailIdentifier id in ids) {
+        foreach (Gale.EmailIdentifier id in ids) {
             if (!(id is ImapDB.EmailIdentifier)) {
                 throw new EngineError.BAD_PARAMETERS(
                     "EmailIdentifier %s not from ImapDB folder", id.to_string()

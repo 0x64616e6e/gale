@@ -169,7 +169,7 @@ public class ConversationWebView : Components.WebView {
             });
 
         controller.search(
-            Geary.Collection.first(terms),
+            Gale.Collection.first(terms),
             WebKit.FindOptions.CASE_INSENSITIVE |
             WebKit.FindOptions.WRAP_AROUND,
             MAX_FIND_MATCHES

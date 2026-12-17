@@ -12,13 +12,13 @@ console_dependencies = [
   engine_dep,
 ]
 
-console_resources = gnome.compile_resources('org.gnome.GearyConsole',
-  files('org.gnome.GearyConsole.gresource.xml'),
+console_resources = gnome.compile_resources('io.github.dragosboca.GaleConsole',
+  files('io.github.dragosboca.GaleConsole.gresource.xml'),
 )
 
-console = executable('geary-console',
+console = executable('gale-console',
   [ console_sources, console_resources ],
   dependencies: console_dependencies,
-  vala_args: geary_vala_args,
-  c_args: geary_c_args,
+  vala_args: gale_vala_args,
+  c_args: gale_c_args,
 )

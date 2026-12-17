@@ -8,13 +8,13 @@
 class Composer.PageStateTest : Components.WebViewTestCase<Composer.WebView> {
 
     public const string COMPLETE_BODY_TEMPLATE =
-        """<div id="geary-body" dir="auto">%s<div><br></div><div><br></div></div><div id="geary-signature" dir="auto"></div>""";
+        """<div id="gale-body" dir="auto">%s<div><br></div><div><br></div></div><div id="gale-signature" dir="auto"></div>""";
     public const string DIRTY_BODY_TEMPLATE =
         """
-<div id="geary-body" dir="auto" contenteditable="true">%s<div><br></div><div><br></div></div>
-<div id="geary-signature" class="geary-no-display" dir="auto" contenteditable="true"></div>
+<div id="gale-body" dir="auto" contenteditable="true">%s<div><br></div><div><br></div></div>
+<div id="gale-signature" class="gale-no-display" dir="auto" contenteditable="true"></div>
 """;
-    public const string CLEAN_BODY_TEMPLATE = """<div id="geary-body" dir="auto">%s<div><br></div><div><br></div></div>""";
+    public const string CLEAN_BODY_TEMPLATE = """<div id="gale-body" dir="auto">%s<div><br></div><div><br></div></div>""";
 
     public PageStateTest() {
         base("Composer.PageStateTest");
@@ -61,7 +61,7 @@ class Composer.PageStateTest : Components.WebViewTestCase<Composer.WebView> {
     }
 
     public void html_to_text_with_quote() throws Error {
-        unichar q_marker = Geary.RFC822.Utils.QUOTE_MARKER;
+        unichar q_marker = Gale.RFC822.Utils.QUOTE_MARKER;
         load_body_fixture("<p>pre</p> <blockquote><p>quote</p></blockquote> <p>post</p>");
         try {
             assert(
@@ -81,7 +81,7 @@ class Composer.PageStateTest : Components.WebViewTestCase<Composer.WebView> {
     }
 
     public void html_to_text_with_nested_quote() throws Error {
-        unichar q_marker = Geary.RFC822.Utils.QUOTE_MARKER;
+        unichar q_marker = Gale.RFC822.Utils.QUOTE_MARKER;
         load_body_fixture("<p>pre</p> <blockquote><p>quote1</p> <blockquote><p>quote2</p></blockquote></blockquote> <p>post</p>");
         try {
             assert(
@@ -152,7 +152,7 @@ class Composer.PageStateTest : Components.WebViewTestCase<Composer.WebView> {
         load_body_fixture("""<span id="test">some text</span>""");
         try {
             run_javascript(@"SelectionUtil.selectNode(document.getElementById('test'))");
-            run_javascript(@"geary.indentLine()");
+            run_javascript(@"gale.indentLine()");
             assert(
                 Util.JS.to_int32(
                     run_javascript(@"document.querySelectorAll('blockquote[type=cite]').length")
@@ -188,25 +188,25 @@ some text
         try {
             assert(
                 Util.JS.to_bool(
-                    run_javascript(@"geary.containsAttachmentKeyword(\"some\", \"subject text\");")
+                    run_javascript(@"gale.containsAttachmentKeyword(\"some\", \"subject text\");")
 
                 )
             );
             assert(
                 Util.JS.to_bool(
-                    run_javascript(@"geary.containsAttachmentKeyword(\"subject\", \"subject text\");")
+                    run_javascript(@"gale.containsAttachmentKeyword(\"subject\", \"subject text\");")
 
                 )
             );
             assert(
                 !Util.JS.to_bool(
-                    run_javascript(@"geary.containsAttachmentKeyword(\"innerquote\", \"subject text\");")
+                    run_javascript(@"gale.containsAttachmentKeyword(\"innerquote\", \"subject text\");")
 
                 )
             );
             assert(
                 !Util.JS.to_bool(
-                    run_javascript(@"geary.containsAttachmentKeyword(\"outerquote\", \"subject text\");")
+                    run_javascript(@"gale.containsAttachmentKeyword(\"outerquote\", \"subject text\");")
 
                 )
             );
@@ -249,7 +249,7 @@ unknown://example6.com
 I can send email through smtp.gmail.com:587 or through <a href="https://www.gmail.com/">https://www.gmail.com/</a>
 """;
 
-        run_javascript("geary.cleanContent();");
+        run_javascript("gale.cleanContent();");
         string result = Util.JS.to_string(
             run_javascript("window.document.body.innerHTML;")
 
@@ -262,7 +262,7 @@ I can send email through smtp.gmail.com:587 or through <a href="https://www.gmai
         load_body_fixture(html);
         try {
             string result = Util.JS.to_string(
-                run_javascript(@"window.geary.getHtml();")
+                run_javascript(@"window.gale.getHtml();")
             );
             assert(result == CLEAN_BODY_TEMPLATE.printf(html));
         } catch (Util.JS.Error err) {
@@ -279,7 +279,7 @@ I can send email through smtp.gmail.com:587 or through <a href="https://www.gmai
         try {
             assert(
                 Util.JS.to_string(
-                    run_javascript(@"window.geary.getText();")
+                    run_javascript(@"window.gale.getText();")
 
                 ) == "para\n\n\n\n"
             );
@@ -410,14 +410,14 @@ I can send email through smtp.gmail.com:587 or through <a href="https://www.gmai
         try {
             run_javascript("window.getSelection().removeAllRanges()");
             assert_true(Util.JS.to_bool(
-                run_javascript("geary.getSelectionBounds().length == 0")
+                run_javascript("gale.getSelectionBounds().length == 0")
             ));
             foreach (var id in new string[] { "text", "empty" }) {
                 run_javascript(
                     @"window.getSelection().setPosition(document.getElementById('$id'), 0)"
                 );
                 assert_true(Util.JS.to_bool(run_javascript(
-                    "geary.getSelectionBounds().length == 4 && geary.getSelectionBounds()[3] > 0"
+                    "gale.getSelectionBounds().length == 4 && gale.getSelectionBounds()[3] > 0"
                 )));
             }
         } catch (Util.JS.Error err) {

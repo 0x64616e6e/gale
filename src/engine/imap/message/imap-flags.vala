@@ -8,8 +8,8 @@
  * A generic collection of {@link Flags}.
  */
 
-public abstract class Geary.Imap.Flags : Geary.MessageData.AbstractMessageData, Geary.Imap.MessageData,
-    Gee.Hashable<Geary.Imap.Flags> {
+public abstract class Gale.Imap.Flags : Gale.MessageData.AbstractMessageData, Gale.Imap.MessageData,
+    Gee.Hashable<Gale.Imap.Flags> {
     public int size { get { return list.size; } }
 
     protected Gee.Set<Flag> list;
@@ -54,14 +54,14 @@ public abstract class Geary.Imap.Flags : Geary.MessageData.AbstractMessageData, 
         return listp;
     }
 
-    public bool equal_to(Geary.Imap.Flags other) {
+    public bool equal_to(Gale.Imap.Flags other) {
         if (this == other)
             return true;
 
         if (other.size != size)
             return false;
 
-        return Geary.traverse<Flag>(list).all(f => other.contains(f));
+        return Gale.traverse<Flag>(list).all(f => other.contains(f));
     }
 
     public override string to_string() {

@@ -8,7 +8,7 @@
 /**
  * A standard info bar widget with status message and description.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/components-info-bar.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/components-info-bar.ui")]
 public class Components.InfoBar : Gtk.Box {
     public const int RESPONSE_CLOSE = -7;
 
@@ -53,7 +53,7 @@ public class Components.InfoBar : Gtk.Box {
     [GtkChild] private unowned Gtk.Button close_button;
 
     static construct {
-        set_css_name("geary-info-bar");
+        set_css_name("gale-info-bar");
     }
 
     /**
@@ -85,7 +85,7 @@ public class Components.InfoBar : Gtk.Box {
         attrs.change(Pango.attr_weight_new(BOLD));
         this.status.attributes = attrs;
 
-        if (!Geary.String.is_empty_or_whitespace(description)) {
+        if (!Gale.String.is_empty_or_whitespace(description)) {
             // There is both a status and a description, so they
             // should be vertical-aligned next to each other in the
             // centre

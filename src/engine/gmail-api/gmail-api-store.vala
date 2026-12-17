@@ -12,7 +12,7 @@
  * account's database, mapping Gmail message ids to local message
  * rows, and storing sync state such as the last history id.
  */
-internal class Geary.GmailApi.Store : BaseObject {
+internal class Gale.GmailApi.Store : BaseObject {
 
     /** State key for the last synchronised history id. */
     public const string HISTORY_ID = "history_id";
@@ -179,8 +179,8 @@ internal class Geary.GmailApi.Store : BaseObject {
                     SELECT message_id FROM GmailApiMessageTable
                 )
             """);
-            preview.bind_int(0, Geary.Email.Field.PREVIEW);
-            preview.bind_int(1, Geary.Email.Field.BODY);
+            preview.bind_int(0, Gale.Email.Field.PREVIEW);
+            preview.bind_int(1, Gale.Email.Field.BODY);
             preview.exec(cancellable);
 
             Db.Statement set = cx.prepare(

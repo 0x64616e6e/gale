@@ -9,7 +9,7 @@
  * A fake Google OAuth token endpoint, plus a Gmail profile endpoint
  * that accepts only the most recently issued access token.
  */
-private class Geary.GmailApi.FakeGoogle : GLib.Object {
+private class Gale.GmailApi.FakeGoogle : GLib.Object {
 
     public const string CODE = "fake-auth-code";
 
@@ -167,7 +167,7 @@ private class Geary.GmailApi.FakeGoogle : GLib.Object {
  * Records the sign-in request and then follows the redirect back to
  * the loopback server with the configured response.
  */
-private class Geary.GmailApi.FakeBrowser : GLib.Object {
+private class Gale.GmailApi.FakeBrowser : GLib.Object {
 
     public FakeGoogle google;
     public int opened = 0;
@@ -229,7 +229,7 @@ private class Geary.GmailApi.FakeBrowser : GLib.Object {
 }
 
 
-class Geary.GmailApi.OAuthTest : TestCase {
+class Gale.GmailApi.OAuthTest : TestCase {
 
     private const string KEY = "account_1";
 
@@ -240,13 +240,14 @@ class Geary.GmailApi.OAuthTest : TestCase {
 
 
     public OAuthTest() {
-        base("Geary.GmailApi.OAuthTest");
+        base("Gale.GmailApi.OAuthTest");
         add_test("pkce_challenge", pkce_challenge_test);
         add_test("random_string", random_string);
         add_test("browser_command", browser_command);
         add_test("id_token_email", id_token_email_test);
         add_test("client_from_json", client_from_json);
         add_test("client_from_json_invalid", client_from_json_invalid);
+        add_test("client_from_build_config", client_from_build_config);
         add_test("sign_in", sign_in);
         add_test("sign_in_request", sign_in_request);
         add_test("cached_token", cached_token);
@@ -291,11 +292,11 @@ class Geary.GmailApi.OAuthTest : TestCase {
     }
 
     public void browser_command() throws GLib.Error {
-        string dir = GLib.DirUtils.make_tmp("geary-oauth-browser-XXXXXX");
+        string dir = GLib.DirUtils.make_tmp("gale-oauth-browser-XXXXXX");
         string out_path = GLib.Path.build_filename(dir, "out");
         GLib.Environment.set_variable(
-            "GEARY_OAUTH_BROWSER",
-            "sh -c 'printf \"%s %s\" \"$GEARY_OAUTH_LOGIN_HINT\" \"$1\" > " +
+            "GALE_OAUTH_BROWSER",
+            "sh -c 'printf \"%s %s\" \"$GALE_OAUTH_LOGIN_HINT\" \"$1\" > " +
             out_path + "' sh",
             true
         );
@@ -304,7 +305,7 @@ class Geary.GmailApi.OAuthTest : TestCase {
                 "https://example.com/auth?a=1&b=2", "someone@example.com"
             );
         } finally {
-            GLib.Environment.unset_variable("GEARY_OAUTH_BROWSER");
+            GLib.Environment.unset_variable("GALE_OAUTH_BROWSER");
         }
         string contents = "";
         for (int i = 0; i < 100 && contents == ""; i++) {
@@ -363,6 +364,26 @@ class Geary.GmailApi.OAuthTest : TestCase {
         assert_equal(
             OAuthClient.default_file().get_basename(), "google-oauth-client.json"
         );
+    }
+
+    public void client_from_build_config() throws GLib.Error {
+        assert_null(OAuthClient.from_build_config("", ""));
+        assert_null(OAuthClient.from_build_config("  ", "s3cret"));
+
+        OAuthClient? client = OAuthClient.from_build_config(
+            " 123.apps.googleusercontent.com ", "s3cret"
+        );
+        assert_non_null(client);
+        assert_equal(client.client_id, "123.apps.googleusercontent.com");
+        assert_equal(client.client_secret, "s3cret");
+        assert_equal(client.auth_uri, OAuthClient.DEFAULT_AUTH_URI);
+        assert_equal(client.token_uri, OAuthClient.DEFAULT_TOKEN_URI);
+
+        client = OAuthClient.from_build_config(
+            "123.apps.googleusercontent.com", ""
+        );
+        assert_non_null(client);
+        assert_null(client.client_secret);
     }
 
     public void client_from_json_invalid() throws GLib.Error {

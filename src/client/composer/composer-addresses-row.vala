@@ -10,7 +10,7 @@
  * A widget that allows a user to create a list of email addresses
  * (for example a "CC" row).
  */
-public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
+public class Composer.AddressesRow : Adw.EntryRow, Gale.BaseInterface {
 
 
     private const uint SEARCH_TIMEOUT_MSEC = 100;
@@ -24,21 +24,21 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
      *
      * Manually setting this property will override any text that was there before.
      */
-    public Geary.RFC822.MailboxAddresses addresses {
+    public Gale.RFC822.MailboxAddresses addresses {
         get { return this._addresses; }
         set {
             this.text = value.to_full_display();
             this.undo.reset();
         }
     }
-    private Geary.RFC822.MailboxAddresses _addresses = new Geary.RFC822.MailboxAddresses();
+    private Gale.RFC822.MailboxAddresses _addresses = new Gale.RFC822.MailboxAddresses();
 
     /** Determines if the entry contains only valid email addresses (and is not empty) */
     public bool is_valid { get; private set; default = false; }
 
     /** Determines if nothing has been entered. */
     public bool is_empty {
-        get { return Geary.String.is_empty_or_whitespace(this.text); }
+        get { return Gale.String.is_empty_or_whitespace(this.text); }
     }
 
     /** Contacts to suggest addresses from, if any. */
@@ -46,7 +46,7 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
 
     private Components.EntryUndo undo;
     private AddressSuggestionPopover popover;
-    private Geary.TimeoutManager search_timer;
+    private Gale.TimeoutManager search_timer;
     private GLib.Cancellable? search_cancellable = null;
     private bool is_inserting = false;
 
@@ -55,7 +55,7 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
         base_ref();
 
         this.undo = new Components.EntryUndo(this);
-        this.search_timer = new Geary.TimeoutManager.milliseconds(
+        this.search_timer = new Gale.TimeoutManager.milliseconds(
             SEARCH_TIMEOUT_MSEC, on_search_timeout
         );
 
@@ -174,7 +174,7 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
         return get_chars(start, get_position()).replace("\"", "").strip();
     }
 
-    private void insert_address_at_cursor(Geary.RFC822.MailboxAddress mailbox) {
+    private void insert_address_at_cursor(Gale.RFC822.MailboxAddress mailbox) {
         int start, end;
         find_current_address(out start, out end);
 
@@ -243,19 +243,19 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
     }
 
     private void on_changed() {
-        var addresses = new Geary.RFC822.MailboxAddresses();
+        var addresses = new Gale.RFC822.MailboxAddresses();
         if (!this.is_empty) {
             try {
-                addresses = new Geary.RFC822.MailboxAddresses.from_rfc822_string(
+                addresses = new Gale.RFC822.MailboxAddresses.from_rfc822_string(
                     this.text
                 );
-            } catch (Geary.RFC822.Error err) {
+            } catch (Gale.RFC822.Error err) {
                 // Leave the list empty, and hence not valid
             }
         }
 
         bool is_valid = !addresses.is_empty;
-        foreach (Geary.RFC822.MailboxAddress address in addresses) {
+        foreach (Gale.RFC822.MailboxAddress address in addresses) {
             if (!address.is_valid()) {
                 is_valid = false;
                 break;
@@ -392,13 +392,13 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
  */
 public class ContactAddressItem : GLib.Object {
     public Application.Contact contact { get; construct set; }
-    public Geary.RFC822.MailboxAddress address { get; construct set; }
+    public Gale.RFC822.MailboxAddress address { get; construct set; }
 
     /** The text that was searched for, as entered by the user. */
     public string query { get; construct set; }
 
     public ContactAddressItem(Application.Contact contact,
-                              Geary.RFC822.MailboxAddress address,
+                              Gale.RFC822.MailboxAddress address,
                               string query) {
         Object(contact: contact, address: address, query: query);
     }
@@ -414,8 +414,8 @@ public class ContactAddressItem : GLib.Object {
 public class AddressSuggestionPopover : Gtk.Popover {
 
     // Minimum visibility for the contact to appear in autocompletion.
-    private const Geary.Contact.Importance VISIBILITY_THRESHOLD =
-        Geary.Contact.Importance.RECEIVED_FROM;
+    private const Gale.Contact.Importance VISIBILITY_THRESHOLD =
+        Gale.Contact.Importance.RECEIVED_FROM;
     private const uint MAX_RESULTS = 20;
 
     private GLib.ListStore model;
@@ -426,7 +426,7 @@ public class AddressSuggestionPopover : Gtk.Popover {
     /**
      * Fired when the user has selected an address suggestion
      */
-    public signal void selected_address(Geary.RFC822.MailboxAddress address);
+    public signal void selected_address(Gale.RFC822.MailboxAddress address);
 
     construct {
         this.autohide = false;
@@ -495,7 +495,7 @@ public class AddressSuggestionPopover : Gtk.Popover {
             if (results != null) {
                 foreach (Application.Contact contact in results) {
                     for (uint i = 0; i < contact.email_addresses.get_n_items(); i++) {
-                        var addr = (Geary.RFC822.MailboxAddress) contact.email_addresses.get_item(i);
+                        var addr = (Gale.RFC822.MailboxAddress) contact.email_addresses.get_item(i);
                         this.model.append(
                             new ContactAddressItem(contact, addr, query)
                         );
@@ -587,7 +587,7 @@ private class AddressSuggestionRow : Gtk.Box {
 
     public void update(ContactAddressItem item) {
         string? name = item.contact.display_name;
-        if (Geary.String.is_empty_or_whitespace(name) ||
+        if (Gale.String.is_empty_or_whitespace(name) ||
             name == item.address.address ||
             item.address.is_spoofed()) {
             name = null;

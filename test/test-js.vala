@@ -28,12 +28,12 @@ int main(string[] args) {
     Gtk.Settings.get_default().gtk_xft_dpi = 96 * 1024;
     Test.init(ref args);
 
-    Geary.RFC822.init();
-    Geary.HTML.init();
-    Geary.Logging.init();
+    Gale.RFC822.init();
+    Gale.HTML.init();
+    Gale.Logging.init();
     if (GLib.Test.verbose()) {
-        GLib.Log.set_writer_func(Geary.Logging.default_log_writer);
-        Geary.Logging.log_to(GLib.stdout);
+        GLib.Log.set_writer_func(Gale.Logging.default_log_writer);
+        Gale.Logging.log_to(GLib.stdout);
     }
 
     /*

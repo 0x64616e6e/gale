@@ -9,7 +9,7 @@
 /**
  * Collects application state related to a single folder.
  */
-public class Application.FolderContext : Geary.BaseObject,
+public class Application.FolderContext : Gale.BaseObject,
     Gee.Comparable<FolderContext> {
 
 
@@ -24,7 +24,7 @@ public class Application.FolderContext : Geary.BaseObject,
     }
 
     /** The account for this context. */
-    public Geary.Folder folder { get; private set; }
+    public Gale.Folder folder { get; private set; }
 
     /** Returns the human-readable name of the folder */
     public string display_name { get; set; }
@@ -36,7 +36,7 @@ public class Application.FolderContext : Geary.BaseObject,
     public EmailCount displayed_count { get; set; }
 
 
-    public FolderContext(Geary.Folder folder) {
+    public FolderContext(Gale.Folder folder) {
         this.folder = folder;
         this.folder.use_changed.connect(() => update());
         update();
@@ -50,7 +50,7 @@ public class Application.FolderContext : Geary.BaseObject,
         var service_provider = this.folder.account.information.service_provider;
 
         switch (service_provider) {
-        case Geary.ServiceProvider.GMAIL:
+        case Gale.ServiceProvider.GMAIL:
             return "tag-symbolic";
         default:
             return "folder-symbolic";

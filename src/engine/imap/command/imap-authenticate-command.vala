@@ -10,7 +10,7 @@
  *
  * See [[http://tools.ietf.org/html/rfc3501#section-6.2.2]]
  */
-public class Geary.Imap.AuthenticateCommand : Command {
+public class Gale.Imap.AuthenticateCommand : Command {
 
 
     public const string NAME = "authenticate";
@@ -23,7 +23,7 @@ public class Geary.Imap.AuthenticateCommand : Command {
 
     private LiteralParameter? response_literal = null;
     private bool serialised = false;
-    private Geary.Nonblocking.Spinlock error_lock;
+    private Gale.Nonblocking.Spinlock error_lock;
     private GLib.Cancellable error_cancellable = new GLib.Cancellable();
 
 
@@ -32,7 +32,7 @@ public class Geary.Imap.AuthenticateCommand : Command {
                                 GLib.Cancellable? should_send) {
         base(NAME, { method, data }, should_send);
         this.method = method;
-        this.error_lock = new Geary.Nonblocking.Spinlock(this.error_cancellable);
+        this.error_lock = new Gale.Nonblocking.Spinlock(this.error_cancellable);
     }
 
     public AuthenticateCommand.oauth2(string user,
@@ -105,7 +105,7 @@ public class Geary.Imap.AuthenticateCommand : Command {
             // zero-length response the server will respond with an IMAP
             // error.
             this.response_literal = new LiteralParameter(
-                Geary.Memory.EmptyBuffer.instance
+                Gale.Memory.EmptyBuffer.instance
             );
             // Notify serialisation to continue
             this.error_lock.blind_notify();

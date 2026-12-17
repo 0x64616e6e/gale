@@ -12,7 +12,7 @@
  * added by signing in to Google. The servers of other accounts are
  * looked up, and {@link EditorAddServersPane} does the rest.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_add_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_add_pane.ui")]
 internal class Accounts.EditorAddPane : Accounts.EditorPane {
 
 
@@ -41,7 +41,7 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
 
     // The provider as chosen by the user, even if the address turns
     // out to be from a different one
-    private Geary.ServiceProvider provider;
+    private Gale.ServiceProvider provider;
 
     [GtkChild] private unowned Gtk.Button cancel_button;
     [GtkChild] private unowned Gtk.Button next_button;
@@ -72,7 +72,7 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
     }
 
 
-    internal EditorAddPane(Editor editor, Geary.ServiceProvider provider) {
+    internal EditorAddPane(Editor editor, Gale.ServiceProvider provider) {
         this.editor = editor;
         this.provider = provider;
 
@@ -81,7 +81,7 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
             this.details_group.description =
                 // Translators: Explains what will happen when adding a
                 // Gmail account
-                _("Google will ask you to sign in and to allow access to your mail. This happens in your web browser, so Geary never sees your password.");
+                _("Google will ask you to sign in and to allow access to your mail. This happens in your web browser, so Gale never sees your password.");
             // Translators: Button label for signing in to Google when
             // adding a Gmail account
             this.next_button.label = _("_Sign In");
@@ -110,7 +110,7 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
         GLib.Cancellable cancellable = this.op_cancellable;
         string address = this.email_row.text.strip();
 
-        Geary.ServiceProvider provider = this.provider;
+        Gale.ServiceProvider provider = this.provider;
         AutoConfigValues? config = null;
         if (provider == OTHER && is_gmail_address(address)) {
             provider = GMAIL;
@@ -170,11 +170,11 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
         this.spinner.visible = false;
 
         string? name = this.name_row.visible ? this.name_row.text.strip() : null;
-        Geary.AccountInformation account = yield accounts.new_orphan_account(
-            GMAIL, new Geary.RFC822.MailboxAddress(name, address), cancellable
+        Gale.AccountInformation account = yield accounts.new_orphan_account(
+            GMAIL, new Gale.RFC822.MailboxAddress(name, address), cancellable
         );
         account.use_gmail_api = true;
-        account.incoming.credentials = new Geary.Credentials(PASSWORD, address);
+        account.incoming.credentials = new Gale.Credentials(PASSWORD, address);
 
         string? message = null;
         try {
@@ -183,15 +183,15 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
             );
         } catch (GLib.Error err) {
             debug("Failed to sign in to Gmail: %s", err.message);
-            if (err is Geary.GmailApi.ApiError.AUTHENTICATION_FAILED) {
+            if (err is Gale.GmailApi.ApiError.AUTHENTICATION_FAILED) {
                 // Translators: In-app notification label. The string
                 // substitution is an email address.
                 message = _("Sign in as %s and allow access to Gmail").printf(
                     address
                 );
-            } else if (err is Geary.GmailApi.ApiError.BAD_REQUEST) {
+            } else if (err is Gale.GmailApi.ApiError.BAD_REQUEST) {
                 // Translators: In-app notification label
-                message = _("Google does not allow Geary to access Gmail");
+                message = _("Google does not allow Gale to access Gmail");
             } else {
                 // Translators: In-app notification label
                 message = _("Could not connect, check your network");
@@ -207,7 +207,7 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
                 // generic error creating an account
                 message = _("An unexpected problem occurred");
                 try {
-                    yield Geary.Engine.sign_out_of_gmail(account, null);
+                    yield Gale.Engine.sign_out_of_gmail(account, null);
                 } catch (GLib.Error sign_out_err) {
                     debug("Failed to sign out: %s", sign_out_err.message);
                 }
@@ -227,7 +227,7 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
         }
     }
 
-    private async bool add_goa_account(Geary.ServiceProvider provider,
+    private async bool add_goa_account(Gale.ServiceProvider provider,
                                        GLib.Cancellable cancellable) {
         try {
             yield this.editor.accounts.add_goa_account(provider, cancellable);
@@ -239,13 +239,13 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
         }
     }
 
-    private void show_servers_pane(Geary.ServiceProvider provider,
+    private void show_servers_pane(Gale.ServiceProvider provider,
                                    string address,
                                    AutoConfigValues? config) {
         string name = this.name_row.visible
             ? this.name_row.text.strip()
             : this.editor.accounts.get_account_name() ?? "";
-        var mailbox = new Geary.RFC822.MailboxAddress(name, address);
+        var mailbox = new Gale.RFC822.MailboxAddress(name, address);
         if (this.servers_pane == null ||
             this.servers_pane.mailbox.address != address ||
             this.servers_pane.provider != provider ||

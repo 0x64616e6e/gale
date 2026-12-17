@@ -10,7 +10,7 @@
  *
  * If the servers are already known, only a password is asked for.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_add_servers_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_add_servers_pane.ui")]
 internal class Accounts.EditorAddServersPane : EditorPane {
 
 
@@ -29,9 +29,9 @@ internal class Accounts.EditorAddServersPane : EditorPane {
     protected override weak Accounts.Editor editor { get; set; }
 
     /** The primary sender of the new account. */
-    internal Geary.RFC822.MailboxAddress mailbox { get; internal set; }
+    internal Gale.RFC822.MailboxAddress mailbox { get; internal set; }
 
-    internal Geary.ServiceProvider provider { get; private set; }
+    internal Gale.ServiceProvider provider { get; private set; }
 
     [GtkChild] private unowned Gtk.Button cancel_button;
     [GtkChild] private unowned Gtk.Button create_button;
@@ -54,17 +54,17 @@ internal class Accounts.EditorAddServersPane : EditorPane {
      * If `config` is null the servers could not be looked up.
      */
     internal EditorAddServersPane(Editor editor,
-                                  Geary.ServiceProvider provider,
-                                  Geary.RFC822.MailboxAddress mailbox,
+                                  Gale.ServiceProvider provider,
+                                  Gale.RFC822.MailboxAddress mailbox,
                                   AutoConfigValues? config) {
         this.editor = editor;
         this.provider = provider;
         this.mailbox = mailbox;
 
         // These have the servers already set for known providers
-        var imap = new Geary.ServiceInformation(Geary.Protocol.IMAP, provider);
-        var smtp = new Geary.ServiceInformation(Geary.Protocol.SMTP, provider);
-        imap.credentials = new Geary.Credentials(PASSWORD, mailbox.address);
+        var imap = new Gale.ServiceInformation(Gale.Protocol.IMAP, provider);
+        var smtp = new Gale.ServiceInformation(Gale.Protocol.SMTP, provider);
+        imap.credentials = new Gale.Credentials(PASSWORD, mailbox.address);
 
         bool is_known = true;
         if (provider == OTHER && config != null) {
@@ -130,14 +130,14 @@ internal class Accounts.EditorAddServersPane : EditorPane {
         this.sending.commit();
         this.is_operation_running = true;
 
-        Geary.AccountInformation account =
+        Gale.AccountInformation account =
             yield this.editor.accounts.new_orphan_account(
                 this.provider, this.mailbox, cancellable
             );
-        account.incoming = new Geary.ServiceInformation.copy(
+        account.incoming = new Gale.ServiceInformation.copy(
             this.receiving.service
         );
-        account.outgoing = new Geary.ServiceInformation.copy(
+        account.outgoing = new Gale.ServiceInformation.copy(
             this.sending.service
         );
         account.untrusted_host.connect(on_untrusted_host);
@@ -147,11 +147,11 @@ internal class Accounts.EditorAddServersPane : EditorPane {
         string? message = null;
         bool is_valid = false;
 
-        Geary.Engine engine = this.editor.application.engine;
+        Gale.Engine engine = this.editor.application.engine;
         try {
             yield engine.validate_imap(account, account.incoming, cancellable);
             is_valid = true;
-        } catch (Geary.ImapError.UNAUTHENTICATED err) {
+        } catch (Gale.ImapError.UNAUTHENTICATED err) {
             debug("Error authenticating IMAP service: %s", err.message);
             to_focus = this.receiving;
             message = (this.provider == OTHER)
@@ -168,7 +168,7 @@ internal class Accounts.EditorAddServersPane : EditorPane {
             debug("IMAP validation was cancelled: %s", err.message);
         } catch (GLib.Error err) {
             debug("Error validating IMAP service: %s",
-                  new Geary.ErrorContext(err).format_full_error());
+                  new Gale.ErrorContext(err).format_full_error());
             if (this.provider == OTHER) {
                 to_focus = this.receiving;
                 focus_login = false;
@@ -191,7 +191,7 @@ internal class Accounts.EditorAddServersPane : EditorPane {
                     cancellable
                 );
                 is_valid = true;
-            } catch (Geary.SmtpError.AUTHENTICATION_FAILED err) {
+            } catch (Gale.SmtpError.AUTHENTICATION_FAILED err) {
                 debug("Error authenticating SMTP service: %s", err.message);
                 // There was an SMTP auth error, but IMAP already
                 // succeeded, so the user probably needs to
@@ -210,7 +210,7 @@ internal class Accounts.EditorAddServersPane : EditorPane {
                 debug("SMTP validation was cancelled: %s", err.message);
             } catch (GLib.Error err) {
                 debug("Error validating SMTP service: %s",
-                      new Geary.ErrorContext(err).format_full_error());
+                      new Gale.ErrorContext(err).format_full_error());
                 to_focus = this.sending;
                 focus_login = false;
                 // Translators: In-app notification label
@@ -287,9 +287,9 @@ internal class Accounts.EditorAddServersPane : EditorPane {
         update_create_button();
     }
 
-    private void on_untrusted_host(Geary.AccountInformation account,
-                                   Geary.ServiceInformation service,
-                                   Geary.Endpoint endpoint,
+    private void on_untrusted_host(Gale.AccountInformation account,
+                                   Gale.ServiceInformation service,
+                                   Gale.Endpoint endpoint,
                                    GLib.TlsConnection cx) {
         this.editor.prompt_pin_certificate.begin(
             account, service, endpoint, this.op_cancellable,

@@ -5,7 +5,7 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-class Geary.Logging.SourceTest : TestCase {
+class Gale.Logging.SourceTest : TestCase {
 
 
     private class TestSource : GLib.Object, Logging.Source {
@@ -27,7 +27,7 @@ class Geary.Logging.SourceTest : TestCase {
 
 
     public SourceTest() {
-        base("Geary.Logging.SourceTest");
+        base("Gale.Logging.SourceTest");
         add_test("logging_parent_returns_parent",
                  logging_parent_returns_parent);
         add_test("logging_parent_null_after_parent_destroyed",

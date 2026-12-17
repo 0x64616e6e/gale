@@ -7,20 +7,20 @@
     <link type="next" xref="bugs" />
   </info>
 
-  <title>Contribute to Geary</title>
+  <title>Contribute to Gale</title>
 
-  <p>Want to help improve Geary? There are a number of ways you can
+  <p>Want to help improve Gale? There are a number of ways you can
   contribute:</p>
 
   <list>
     <item><p><link
-    href="https://gitlab.gnome.org/GNOME/geary/-/wikis/Reporting-Bugs-and-Requesting-Features">Bug
+    href="https://github.com/dragosboca/gale/issues">Bug
     reporting</link>—report new bugs or request new features</p></item>
-    <item><p><link href="https://gitlab.gnome.org/GNOME/geary/-/wikis/Translating">Translating</link>—translate Geary’s user interface and user manual into new languages</p></item>
-    <item><p><link href="https://gitlab.gnome.org/GNOME/geary/-/wikis/Development">Development</link>—fix bugs and add new features</p></item>
+    <item><p><link href="https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md">Translating</link>—translate Gale’s user interface and user manual into new languages</p></item>
+    <item><p><link href="https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md">Development</link>—fix bugs and add new features</p></item>
   </list>
 
-  <p>See <link href="https://gitlab.gnome.org/GNOME/geary/-/wikis">the
+  <p>See <link href="https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md">the
   wiki</link> for more information and options for contributing
-  financially to Geary's development.</p>
+  financially to Gale's development.</p>
 </page>

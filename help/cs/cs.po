@@ -1,11 +1,11 @@
-# Czech translation for geary.
+# Czech translation for gale.
 # Copyright (C) 2014 geary's COPYRIGHT HOLDER
-# This file is distributed under the same license as the geary package.
+# This file is distributed under the same license as the gale package.
 # Marek Černocký <marek@manet.cz>, 2014, 2015, 2016, 2017, 2018, 2019.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: geary\n"
+"Project-Id-Version: gale\n"
 "POT-Creation-Date: 2020-06-25 02:39+0000\n"
 "PO-Revision-Date: 2019-10-01 17:41+0200\n"
 "Last-Translator: Marek Černocký <marek@manet.cz>\n"
@@ -36,13 +36,13 @@ msgstr "Editor účtů"
 #: C/accounts.page:15
 msgid ""
 "Your email accounts can be added, updated, and removed using the "
-"<em>accounts editor</em>. To open it, click Geary’s application menu button "
+"<em>accounts editor</em>. To open it, click Gale’s application menu button "
 "in the main window above the folder list, then click <gui>Accounts</gui> in "
 "the pop-up menu."
 msgstr ""
 "Poštovní účty můžete přidávat, měnit a odebírat pomocí <em>editoru účtů</"
 "em>. Když jej chcete otevřít, zmáčkněte tlačítko nabídky v hlavním okně "
-"aplikace Geary na seznamem složek a vyberte v rozbalené nabídce položku "
+"aplikace Gale na seznamem složek a vyberte v rozbalené nabídce položku "
 "<gui>Účty</gui>."
 
 #. (itstool) path: section/p
@@ -67,15 +67,15 @@ msgstr "Přidávání účtů"
 #. (itstool) path: section/p
 #: C/accounts.page:31
 msgid ""
-"Geary will automatically use any email accounts you have added via the "
+"Gale will automatically use any email accounts you have added via the "
 "<app>Online Accounts</app> panel of <app>GNOME Settings</app>. If you do not "
 "have any accounts added to <app>Online Accounts</app>, you will be prompted "
-"to add an account the first time you run Geary."
+"to add an account the first time you run Gale."
 msgstr ""
-"Geary bude automaticky používat libovolný poštovní účet, který jste přidali "
+"Gale bude automaticky používat libovolný poštovní účet, který jste přidali "
 "přes panel <app>Účty on-line</app> v <app>Nastaveních GNOME</app>. Pokud v "
 "<app>Účtech on-line</app> žádný účet přidaný nemáte, budete na přidání účtu "
-"dotázáni při prvním spuštění aplikace Geary."
+"dotázáni při prvním spuštění aplikace Gale."
 
 #. (itstool) path: section/p
 #: C/accounts.page:37
@@ -85,14 +85,14 @@ msgid ""
 "providers supported by <app>Online Accounts</app>, <app>GNOME Settings</app> "
 "will be opened and you will be asked for your account information there. For "
 "other email providers, you will be asked for your account information by "
-"Geary. Once entered, click <gui>Create</gui> and the account information "
+"Gale. Once entered, click <gui>Create</gui> and the account information "
 "will be checked and then added."
 msgstr ""
 "Když chcete přidat další účet, otevřete editor účtů a pak zvolte v seznamu v "
 "dolní části okna příslušného poskytovatele e-mailu. Pro poskytovatele "
 "podporované v <app>Účtech on-line</app> bude otevřeno <app>Nastaveních "
 "GNOME</app> a k zadání údajů budete vyzváni tam. Pro ostatní poskytovatele e-"
-"mailu budete na údaje dotázáni přímo aplikací Geary. Až je zadáte, zmáčkněte "
+"mailu budete na údaje dotázáni přímo aplikací Gale. Až je zadáte, zmáčkněte "
 "<gui>Vytvořit</gui> a údaje budou zkontrolovány a přidány."
 
 #. (itstool) path: section/title
@@ -104,12 +104,12 @@ msgstr "Změna stávajících účtů"
 #: C/accounts.page:50
 msgid ""
 "To update existing accounts, open the accounts editor and choose the account "
-"you wish to update. Geary will display settings for the account. From there, "
+"you wish to update. Gale will display settings for the account. From there, "
 "you can add and remove additional sender email addresses, edit your email "
 "signature, and various other settings."
 msgstr ""
 "Když chcete změnit stávající účet, otevřete editor účtů a vyberte požadovaný "
-"účet. Geary zobrazí jeho nastavení a vy pak můžete přidávat a odebírat "
+"účet. Gale zobrazí jeho nastavení a vy pak můžete přidávat a odebírat "
 "dodatečné e-mailové adresy odesilatele, upravovat podpis e-mailu a měnit "
 "různá jiná nastavení."
 
@@ -117,11 +117,11 @@ msgstr ""
 #: C/accounts.page:56
 msgid ""
 "The <gui>Download mail</gui> setting allows you to configure how much mail "
-"Geary will download and store locally. Geary can only use locally available "
+"Gale will download and store locally. Gale can only use locally available "
 "mail when displaying and searching for conversations."
 msgstr ""
-"Nastavení <gui>Stahovat e-maily</gui> umožňuje určit, kolik zpráv bude Geary "
-"stahovat a uchovávat místně. Jen místně uložené zprávy může Geary zobrazovat "
+"Nastavení <gui>Stahovat e-maily</gui> umožňuje určit, kolik zpráv bude Gale "
+"stahovat a uchovávat místně. Jen místně uložené zprávy může Gale zobrazovat "
 "a vyhledávat pro konverzace."
 
 #. (itstool) path: section/p
@@ -130,7 +130,7 @@ msgid ""
 "To edit the server settings for the account, scroll to the bottom of the "
 "window and click <gui>Server Settings</gui>. The server settings will be "
 "displayed and you can click to edit them. Once done, click <gui>Apply</gui> "
-"and Geary will check the settings, then update the account. Note that "
+"and Gale will check the settings, then update the account. Note that "
 "accounts added via the <app>Online Accounts</app> panel of <app>GNOME "
 "Settings</app> cannot have their server name, security, login, or password "
 "settings changed."
@@ -138,7 +138,7 @@ msgstr ""
 "Když chcete upravit nastavení serveru pro daný účet, posuňte se do spodní "
 "části okna a zmáčkněte <gui>Nastavení serveru</gui>. Zobrazí se nastavení "
 "serveru a klikáním je můžete měnit. Až máte vše podle požadavku, zmáčkněte "
-"<gui>Použít</gui> a Geary nastavení zkontroluje a po té aktualizuje účet. "
+"<gui>Použít</gui> a Gale nastavení zkontroluje a po té aktualizuje účet. "
 "Upozorňujeme, že u účtů přidaných přes panel <app>Účty on-line</app> v "
 "<app>Nastaveních GNOME</app> nelze měnit jejich název, zabezpečení, "
 "přihlašovací jméno a heslo."
@@ -159,13 +159,13 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/accounts.page:75
 msgid ""
-"The <gui>Save sent email on server</gui> checkbox controls whether Geary "
+"The <gui>Save sent email on server</gui> checkbox controls whether Gale "
 "will save copies of email that have been sent to the <gui>Sent</gui> folder. "
 "If de-selected, you will no be able to see any email messages you have sent, "
 "unless your server automatically saves them for you."
 msgstr ""
 "Zaškrtávací políčko <gui>Ukládat odeslané zprávy na serveru</gui> řídí, "
-"jestli Geary bude ukládat kopie zpráv, které odešly, do složky "
+"jestli Gale bude ukládat kopie zpráv, které odešly, do složky "
 "<gui>Odeslané</gui>. Pokud políčko není zaškrtnuté, nebudete si moci "
 "prohlížet zprávy, které jste odeslali, ledaže je automaticky ukládá server."
 
@@ -189,16 +189,16 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/accounts.page:90
 msgid ""
-"To remove an account added via Geary, open the accounts editor and choose "
-"the account you wish to remove. Geary will display settings for the account. "
+"To remove an account added via Gale, open the accounts editor and choose "
+"the account you wish to remove. Gale will display settings for the account. "
 "Scroll to the bottom of the window and click <gui>Remove Account</gui>. You "
 "will be prompted to confirm removing the account. Once confirmed, if you "
 "change your mind you can still undo removing the account by clicking "
 "<gui>Undo</gui> in the popup notification, or by typing <keyseq><key>Ctrl</"
 "key><key>U</key></keyseq>."
 msgstr ""
-"Když chcete odebrat účet přidaný přímo v Geary, otevřete editor účtů a "
-"zvolte účet, jenž si přejete odebrat. Geary zobrazí jeho nastavení. Posuňte "
+"Když chcete odebrat účet přidaný přímo v Gale, otevřete editor účtů a "
+"zvolte účet, jenž si přejete odebrat. Gale zobrazí jeho nastavení. Posuňte "
 "se do spodní části okna a zmáčkněte <gui>Odebrat účet</gui>."
 
 #. (itstool) path: page/title
@@ -209,13 +209,13 @@ msgstr "Archivování, vyhazování a mazání zpráv"
 #. (itstool) path: page/p
 #: C/archive.page:10
 msgid ""
-"Geary lets you archive messages if your server supports it. Clicking the "
+"Gale lets you archive messages if your server supports it. Clicking the "
 "<gui style=\"button\">Archive</gui> toolbar button moves the conversation "
 "from the current folder to the <gui>Archive</gui> folder for most email "
 "services, or to <gui>All Mail</gui> for GMail. Archiving helps keep your "
 "email organised by moving old and replied-to email out of the way."
 msgstr ""
-"Geary vám dává možnost si zprávy archivovat, pokud to podporuje server. "
+"Gale vám dává možnost si zprávy archivovat, pokud to podporuje server. "
 "Kliknutím na tlačítko <gui style=\"button\">Archivovat</gui> na nástrojové "
 "liště přesunete konverzaci z aktuální složky do složky <gui>Archiv</gui> (u "
 "většiny poštovních služeb) nebo <gui>Všechny zprávy</gui> (GMAil). "
@@ -277,8 +277,8 @@ msgstr ""
 
 #. (itstool) path: page/title
 #: C/bugs.page:10
-msgid "Need help with Geary?"
-msgstr "Potřebujete s Geary pomoct?"
+msgid "Need help with Gale?"
+msgstr "Potřebujete s Gale pomoct?"
 
 #. (itstool) path: section/title
 #: C/bugs.page:13
@@ -288,12 +288,12 @@ msgstr "Získání podpory"
 #. (itstool) path: section/p
 #: C/bugs.page:15
 msgid ""
-"If you are having trouble using Geary, please <link href=\"https://wiki."
-"gnome.org/Apps/Geary/Contact\">get in touch</link> with the Geary community "
+"If you are having trouble using Gale, please <link href=\"https://wiki."
+"gnome.org/Apps/Gale/Contact\">get in touch</link> with the Gale community "
 "about the problem."
 msgstr ""
-"Pokud máte s používáním Geary problémy, <link href=\"https://wiki.gnome.org/"
-"Apps/Geary/Contact\">dejte o tom prosím vědět</link> komunitě okolo Geary."
+"Pokud máte s používáním Gale problémy, <link href=\"https://wiki.gnome.org/"
+"Apps/Gale/Contact\">dejte o tom prosím vědět</link> komunitě okolo Gale."
 
 #. (itstool) path: section/title
 #: C/bugs.page:21
@@ -303,12 +303,12 @@ msgstr "Hlášení chyb"
 #. (itstool) path: section/p
 #: C/bugs.page:23
 msgid ""
-"If you suspect you have found a bug in Geary, please follow the <link href="
-"\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">bug reporting "
+"If you suspect you have found a bug in Gale, please follow the <link href="
+"\"https://github.com/dragosboca/gale/issues\">bug reporting "
 "guidelines</link> so the problem can be diagnosed and fixed."
 msgstr ""
-"Jestliže předpokládáte, že jste v Geary našli chybu, postupujte prosím podle "
-"<link href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">návodu k "
+"Jestliže předpokládáte, že jste v Gale našli chybu, postupujte prosím podle "
+"<link href=\"https://github.com/dragosboca/gale/issues\">návodu k "
 "hlášení chyb</link>, aby bylo možné problém diagnostikovat a opravit."
 
 #. (itstool) path: section/p
@@ -322,9 +322,9 @@ msgstr ""
 
 #. (itstool) path: item/p
 #: C/bugs.page:32
-msgid "Geary version and installation method (Package? Flathub? Source code?)"
+msgid "Gale version and installation method (Package? Flathub? Source code?)"
 msgstr ""
-"Verze aplikace Geary a způsob její instalace (distribuční balíček, Flathub, "
+"Verze aplikace Gale a způsob její instalace (distribuční balíček, Flathub, "
 "zdrojový kód, …)"
 
 #. (itstool) path: item/p
@@ -361,69 +361,69 @@ msgstr "Co jste očekávali, že se má stát"
 #. (itstool) path: section/p
 #: C/bugs.page:44
 msgid ""
-"Log files can be accessed via the Geary Inspector, press <keyseq><key>Alt</"
+"Log files can be accessed via the Gale Inspector, press <keyseq><key>Alt</"
 "key><key>I</key></keyseq> to open it, select and save any relevant log "
 "files, and attach them to the bug report."
 msgstr ""
-"K souborům se záznamy se dostanete pomocí Inspektora Geary. Otevřete jej "
+"K souborům se záznamy se dostanete pomocí Inspektora Gale. Otevřete jej "
 "zmáčknutím <keyseq><key>Alt</key><key>I</key></keyseq>, vyberte a uložte "
 "příslušný soubor se záznamy a připojte jej k hlášení chyby."
 
 #. (itstool) path: page/title
 #: C/contributing.page:10
-msgid "Contribute to Geary"
-msgstr "Přispívání do Geary"
+msgid "Contribute to Gale"
+msgstr "Přispívání do Gale"
 
 #. (itstool) path: page/p
 #: C/contributing.page:12
 msgid ""
-"Want to help improve Geary? There are a number of ways you can contribute:"
+"Want to help improve Gale? There are a number of ways you can contribute:"
 msgstr ""
-"Chcete pomáhat vylepšovat aplikaci Geary? Zde je několik způsobů, jak můžete "
+"Chcete pomáhat vylepšovat aplikaci Gale? Zde je několik způsobů, jak můžete "
 "přispět:"
 
 #. (itstool) path: item/p
 #: C/contributing.page:16
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">Bug "
+"<link href=\"https://github.com/dragosboca/gale/issues\">Bug "
 "reporting</link>—report new bugs or request new features"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/ReportingABug\">Hlášení chyb</"
+"<link href=\"https://github.com/dragosboca/gale/issues\">Hlášení chyb</"
 "link> — hlaste nové chyby nebo navrhujte novou funkcionalitu"
 
 #. (itstool) path: item/p
 #: C/contributing.page:19
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Translating\">Translating</"
-"link>—translate Geary’s user interface and user manual into new languages"
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Translating</"
+"link>—translate Gale’s user interface and user manual into new languages"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Translating\">Překládání</"
-"link> — překládejte uživatelské rozhraní aplikace Geary a její uživatelskou "
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Překládání</"
+"link> — překládejte uživatelské rozhraní aplikace Gale a její uživatelskou "
 "příručku do svého rodného jazyka"
 
 #. (itstool) path: item/p
 #: C/contributing.page:20
 msgid ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Development\">Development</"
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Development</"
 "link>—fix bugs and add new features"
 msgstr ""
-"<link href=\"https://wiki.gnome.org/Apps/Geary/Development\">Programátorský "
+"<link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">Programátorský "
 "vývoj</link> — opravujte chyby a přidávejte nové funkce"
 
 #. (itstool) path: page/p
 #: C/contributing.page:23
 msgid ""
-"See <link href=\"https://wiki.gnome.org/Apps/Geary/Contribute\">the wiki</"
+"See <link href=\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">the wiki</"
 "link> for more information and options for contributing financially to "
-"Geary's development."
+"Gale's development."
 msgstr ""
-"Více informací a možností finančního přispívání na vývoj Geary viz <link href="
-"\"https://wiki.gnome.org/Apps/Geary/Contribute\">wiki</link>"
+"Více informací a možností finančního přispívání na vývoj Gale viz <link href="
+"\"https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md\">wiki</link>"
 
 #. (itstool) path: page/title
 #: C/index.page:6
-msgid "<_:media-1/> <span>Geary</span>"
-msgstr "<_:media-1/> <span>Geary</span>"
+msgid "<_:media-1/> <span>Gale</span>"
+msgstr "<_:media-1/> <span>Gale</span>"
 
 #. (itstool) path: section/title
 #: C/index.page:12
@@ -432,8 +432,8 @@ msgstr "Úvod"
 
 #. (itstool) path: section/title
 #: C/index.page:16
-msgid "Using Geary"
-msgstr "Používání Geary"
+msgid "Using Gale"
+msgstr "Používání Gale"
 
 #. (itstool) path: section/title
 #: C/index.page:20
@@ -453,12 +453,12 @@ msgstr "Přidělení štítku konverzaci"
 #. (itstool) path: section/p
 #: C/label.page:13
 msgid ""
-"Geary lets you apply one or more <em>labels</em> to each conversation. Geary "
+"Gale lets you apply one or more <em>labels</em> to each conversation. Gale "
 "labels correspond to labels in Gmail, or ordinary folders in other mail "
 "services."
 msgstr ""
-"Geary umožňuje každé konverzaci přidělit jeden nebo i více <em>štítků</em>. "
-"Štítky jsou u Geary to stejné jako štítky u Gmailu nebo běžné složky u "
+"Gale umožňuje každé konverzaci přidělit jeden nebo i více <em>štítků</em>. "
+"Štítky jsou u Gale to stejné jako štítky u Gmailu nebo běžné složky u "
 "jiných poštovních služeb."
 
 #. (itstool) path: section/p
@@ -530,28 +530,28 @@ msgstr "Omezení"
 #. (itstool) path: page/p
 #: C/limits.page:11
 msgid ""
-"Geary is still in early development. Geary supports IMAP and has been tested "
+"Gale is still in early development. Gale supports IMAP and has been tested "
 "with Gmail, Yahoo, and the free Dovecot mail server. Experimental support "
-"for Outlook.com is provided. Geary may not yet work well with some IMAP "
-"servers. At this time Geary is still missing numerous features including "
+"for Outlook.com is provided. Gale may not yet work well with some IMAP "
+"servers. At this time Gale is still missing numerous features including "
 "offline mode."
 msgstr ""
-"Geary je prozatím ve stádiu ranného vývoje. Podporuje IMAP a byl testován "
+"Gale je prozatím ve stádiu ranného vývoje. Podporuje IMAP a byl testován "
 "vůči poštovním serverům Gmail, Yahoo a svobodnému Dovecotu. Pokusně je "
 "poskytována podpora pro Outlook.com. S některými jinými servery IMAP nemusí "
-"Geary pracovat úplně správně. V současnosti schází také řada různých funkcí, "
+"Gale pracovat úplně správně. V současnosti schází také řada různých funkcí, "
 "včetně práce při odpojení od sítě."
 
 #. (itstool) path: page/p
 #: C/limits.page:17
 msgid ""
-"To learn more about the features we're working on and the future of Geary, "
-"please visit Geary's <link href=\"https://wiki.gnome.org/Apps/Geary\">wiki "
+"To learn more about the features we're working on and the future of Gale, "
+"please visit Gale's <link href=\"https://github.com/dragosboca/gale\">wiki "
 "page</link>."
 msgstr ""
 "Jestli se chcete dozvědět více od funkcích, na kterých se pracuje a o "
-"budoucnosti Geary, navštivte <link href=\"https://wiki.gnome.org/Apps/Geary"
-"\">wikistránku</link> projektu Geary."
+"budoucnosti Gale, navštivte <link href=\"https://github.com/dragosboca/gale"
+"\">wikistránku</link> projektu Gale."
 
 #. (itstool) path: page/title
 #. (itstool) path: section/title
@@ -562,11 +562,11 @@ msgstr "Přehled"
 #. (itstool) path: page/p
 #: C/overview.page:11
 msgid ""
-"Geary is an email application built around conversations, for the GNOME 3 "
+"Gale is an email application built around conversations, for the GNOME 3 "
 "desktop. It allows you to read, find and send email with a straightforward, "
 "modern interface."
 msgstr ""
-"Geary je e-mailová aplikace pro uživatelské prostředí GNOME, postavená na "
+"Gale je e-mailová aplikace pro uživatelské prostředí GNOME, postavená na "
 "konverzacích. Umožňuje číst, vyhledávat a posílat e-maily přímočarým "
 "způsobem a v moderním rozhraní."
 
@@ -582,10 +582,10 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/overview.page:18
 msgid ""
-"The main Geary window is divided into several areas: The folder list, the "
+"The main Gale window is divided into several areas: The folder list, the "
 "conversation list, and the conversation viewer."
 msgstr ""
-"Hlavní okno Geary je rozděleno na několik částí: seznam složek, seznam "
+"Hlavní okno Gale je rozděleno na několik částí: seznam složek, seznam "
 "konverzací a zobrazení konverzací."
 
 #. (itstool) path: section/title
@@ -597,11 +597,11 @@ msgstr "Seznam složek"
 #: C/overview.page:24
 msgid ""
 "The <em>folder list</em> displays all <em>folders</em> and <em>labels</em> "
-"for your email accounts. Geary uses the term <em>label</em> for any folder "
+"for your email accounts. Gale uses the term <em>label</em> for any folder "
 "that you have created to organize your email messages."
 msgstr ""
 "<em>Seznam složek</em> zobrazuje všechny <em>složky</em> a <em>štítky</em> "
-"ve vašem poštovním účtu. Geary používá výraz <em>štítek</em> pro libovolnou "
+"ve vašem poštovním účtu. Gale používá výraz <em>štítek</em> pro libovolnou "
 "složku, kterou jste vytvořili za účelem roztřídění svých zpráv. "
 
 #. (itstool) path: section/p
@@ -631,38 +631,38 @@ msgstr ""
 #: C/overview.page:40
 msgid ""
 "Each sender’s name appears bold if there are unread messages from that "
-"sender. If a conversation has more than one message, Geary displays a count "
+"sender. If a conversation has more than one message, Gale displays a count "
 "of messages in the conversation."
 msgstr ""
 "Jméno každého odesilatele, od kterého máte nějakou nepřečtenou zprávu, se "
-"zobrazí tučně. Pokud je v konverzaci více než jedna zpráva, zobrazí Geary "
+"zobrazí tučně. Pokud je v konverzaci více než jedna zpráva, zobrazí Gale "
 "počet zpráv v konverzaci."
 
 #. (itstool) path: section/p
 #: C/overview.page:44
 msgid ""
-"Geary does not automatically download all messages in all of your mail "
-"folders. When you first visit your Inbox or any other folder, Geary "
+"Gale does not automatically download all messages in all of your mail "
+"folders. When you first visit your Inbox or any other folder, Gale "
 "downloads the most recent messages in that folder. To see more messages, "
-"simply scroll down the conversation list and Geary will fetch more messages "
+"simply scroll down the conversation list and Gale will fetch more messages "
 "automatically."
 msgstr ""
-"Geary automaticky nestahuje všechny zprávy ve všech vašich poštovních "
+"Gale automaticky nestahuje všechny zprávy ve všech vašich poštovních "
 "složkách. Když poprvé navštívíte svoji složku s doručenou poštou (nebo "
-"nějakou jinou), Geary stáhne nejnovější zprávy ve složce. Abyste viděli více "
+"nějakou jinou), Gale stáhne nejnovější zprávy ve složce. Abyste viděli více "
 "zpráv, stačí se v seznamu konverzace posouvat dolů a další zprávy se boudou "
 "automaticky získávat."
 
 #. (itstool) path: section/p
 #: C/overview.page:50
 msgid ""
-"Some commands in Geary can act on a group of conversations. To select "
+"Some commands in Gale can act on a group of conversations. To select "
 "multiple conversations, hold down the <key>Ctrl</key> key and click each "
 "conversation in turn in the conversation list. Alternatively, click the "
 "first conversation in a range, then hold down <key>Shift</key> and click the "
 "last conversation."
 msgstr ""
-"Některé příkazy lze v Geary použít na skupinu konverzací. Abyste označili "
+"Některé příkazy lze v Gale použít na skupinu konverzací. Abyste označili "
 "více konverzací, držte zmáčknutou klávesu <key>Ctrl</key> a postupně v "
 "seznamu konverzací klikněte na každou konverzaci, kterou chcete vybrat. "
 "Případně můžete označit celý blok tak, že kliknete na první konverzaci, "
@@ -685,11 +685,11 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/overview.page:63
 msgid ""
-"When you view a conversation, Geary collapses messages that you’ve already "
+"When you view a conversation, Gale collapses messages that you’ve already "
 "read. Click collapsed messages to expand them. Click an expanded message’s "
 "header to collapse it."
 msgstr ""
-"Když si zobrazíte konverzaci, Geary sbalí zprávy, které jste již četli. "
+"Když si zobrazíte konverzaci, Gale sbalí zprávy, které jste již četli. "
 "Kliknutím na sbalené zprávy je rozbalíte. Kliknutím na hlavičku rozbalené "
 "zprávy je sbalíte."
 
@@ -723,12 +723,12 @@ msgstr ""
 msgid ""
 "Click the star button present on each message to mark or un-mark a message "
 "as being starred. Staring a message will mark the whole conversation as "
-"starred, and Geary will display the first starred message in a conversation "
+"starred, and Gale will display the first starred message in a conversation "
 "when returning to it."
 msgstr ""
 "Kliknutím na hvězdičku u jednotlivých zpráv je označíte, případně zrušíte "
 "jejich označení, jako s hvězdičkou. Zpráva s hvězdičkou způsobí, že je celá "
-"konverzace s hvězdičkou a při návratu do konverzace Geary zobrazí právě "
+"konverzace s hvězdičkou a při návratu do konverzace Gale zobrazí právě "
 "první zprávu s hvězdičkou."
 
 #. (itstool) path: section/p
@@ -762,13 +762,13 @@ msgstr "Předvolby"
 #. (itstool) path: page/p
 #: C/preferences.page:12
 msgid ""
-"Geary allows you to customise how it works via its <gui style=\"group"
+"Gale allows you to customise how it works via its <gui style=\"group"
 "\">Preferences</gui> window. To open the window, select <gui style=\"menuitem"
 "\">Preferences</gui> from the application menu on the main window's toolbar. "
 "You can change the following options:"
 msgstr ""
 "Pomocí okna <gui style=\"group\">Předvolby</gui> si můžete přizpůsobit, jak "
-"má pošťák Geary fungovat. <gui style=\"menuitem\">Předvolby</gui> otevřete "
+"má pošťák Gale fungovat. <gui style=\"menuitem\">Předvolby</gui> otevřete "
 "pomocí nabídky aplikace v záhlavní liště. Měnit můžete následující věci:"
 
 #. (itstool) path: item/title
@@ -779,12 +779,12 @@ msgstr "<gui>Automaticky vybrat další zprávu</gui>"
 #. (itstool) path: item/p
 #: C/preferences.page:20
 msgid ""
-"When this option is enabled, Geary automatically selects the latest message "
+"When this option is enabled, Gale automatically selects the latest message "
 "in a folder when you enter the folder. In addition, after archiving a "
-"message, Geary automatically selects an adjacent message."
+"message, Gale automatically selects an adjacent message."
 msgstr ""
-"Když je tato volba zapnutá, Geary, po té co vstoupíte do složky, automaticky "
-"vybere nejnovější zprávu. Navíc po archivaci zprávy, vybere Geary "
+"Když je tato volba zapnutá, Gale, po té co vstoupíte do složky, automaticky "
+"vybere nejnovější zprávu. Navíc po archivaci zprávy, vybere Gale "
 "automaticky sousední zprávu."
 
 #. (itstool) path: item/title
@@ -841,11 +841,11 @@ msgstr "<gui>Sledovat novou poštu při zavřené aplikaci</gui>"
 #. (itstool) path: item/p
 #: C/preferences.page:45
 msgid ""
-"Geary will watch your accounts for new mail even when the main window is not "
+"Gale will watch your accounts for new mail even when the main window is not "
 "open. To do this, it will silently start when you log in to your computer, "
 "and it will continue to run after you close all windows."
 msgstr ""
-"Geary bude sledovat vaše účty ohledně nové pošty, i když není otevřeno "
+"Gale bude sledovat vaše účty ohledně nové pošty, i když není otevřeno "
 "hlavní okno. Aby to mohl dělat, bude tiše spuštěn jakmile se přihlásíte k "
 "počítači a bude pokračovat v běhu i po té, co zavřete všechna okna."
 
@@ -857,12 +857,12 @@ msgstr "Hledání"
 #. (itstool) path: page/p
 #: C/search.page:12
 msgid ""
-"Geary supports a per-account full text search. To start a search, select a "
+"Gale supports a per-account full text search. To start a search, select a "
 "folder associated with the account you'd like to search against. Then click "
 "the search box in the toolbar (or press <keyseq><key>Ctrl</key><key>S</key></"
 "keyseq>) and start typing. Results will appear after a brief delay."
 msgstr ""
-"Geary podporuje vyhledávání v úplně všech textech v jednotlivých účtech. "
+"Gale podporuje vyhledávání v úplně všech textech v jednotlivých účtech. "
 "Když chcete vyhledávat, vyberte složku patřící k účtu, ve kterém si přejete "
 "hledat. Pak klikněte na vyhledávací pole na nástrojové liště (nebo zmáčkněte "
 "<keyseq><key>Ctrl</key><key>S</key></keyseq>) a začněte psát. Po chvilce se "
@@ -880,12 +880,12 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/search.page:19
 msgid ""
-"Keywords that match your search are highlighted in the message view. Geary "
+"Keywords that match your search are highlighted in the message view. Gale "
 "will match different forms of the same word, for example searching for \"walk"
 "\" will also match \"walking\" and \"walked.\""
 msgstr ""
 "Klíčová slova, která vyhovují vašemu hledání, se v zobrazení zprávy "
-"zvýrazní. Geary umí rozpoznat i různé varianty téhož slova, například při "
+"zvýrazní. Gale umí rozpoznat i různé varianty téhož slova, například při "
 "hledání „oběd“ bude vyhovovat i „obědvat“ a „obědový“."
 
 #. (itstool) path: section/title
@@ -895,8 +895,8 @@ msgstr "Operátory vyhledávání"
 
 #. (itstool) path: section/p
 #: C/search.page:24
-msgid "Geary supports the following operators to limit the scope of searches:"
-msgstr "Geary podporuje následující operátory omezující rozsah vyhledávání:"
+msgid "Gale supports the following operators to limit the scope of searches:"
+msgstr "Gale podporuje následující operátory omezující rozsah vyhledávání:"
 
 #. (itstool) path: td/p
 #: C/search.page:27
@@ -1030,12 +1030,12 @@ msgstr "Klávesové zkratky"
 #. (itstool) path: section/p
 #: C/shortcuts.page:14
 msgid ""
-"Geary has keyboard shortcuts for most common operations. Use the built-in "
+"Gale has keyboard shortcuts for most common operations. Use the built-in "
 "help to discover the full list. To open the shortcuts help, select <gui "
 "style=\"menuitem\">Keyboard Shortcuts</gui> from the application menu on the "
 "main window's toolbar, or using the keyboard shortcuts listed below."
 msgstr ""
-"Geary má pro nejpoužívanější operace klávesové zkratky. Jejich seznam "
+"Gale má pro nejpoužívanější operace klávesové zkratky. Jejich seznam "
 "najdete v zabudované nápovědě. Tu otevřete pomocí <gui style=\"menuitem\">"
 "Klávesové zkratky</gui> v nabídce aplikace na nástrojové liště hlavního okna, "
 "nebo pomocí níže uvedené klávesové zkratky."
@@ -1044,10 +1044,10 @@ msgstr ""
 #: C/shortcuts.page:20
 msgid ""
 "The following keyboard shortcuts can be used to access on-line help from "
-"Geary:"
+"Gale:"
 msgstr ""
 "Následující klávesové zkratky můžete použít pro přístup k nápovědě on-line z "
-"aplikace Geary:"
+"aplikace Gale:"
 
 #. (itstool) path: td/p
 #: C/shortcuts.page:24
@@ -1134,11 +1134,11 @@ msgstr "Označování zpráv, jako přečtené nebo nepřečtené"
 #. (itstool) path: section/p
 #: C/star.page:19
 msgid ""
-"Geary marks messages as read automatically as you read them. To manually "
+"Gale marks messages as read automatically as you read them. To manually "
 "toggle a conversation as read or unread, click the circle icon in the "
 "conversation list."
 msgstr ""
-"Geary označuje zprávy automaticky jako přečtené, když si je přečtete. Když "
+"Gale označuje zprávy automaticky jako přečtené, když si je přečtete. Když "
 "chcete zprávu jako přečtenou či nepřečtenou označit ručně, klikněte na ikonu "
 "kolečka v seznamu konverzace."
 
@@ -1200,13 +1200,13 @@ msgstr "Zrušení odesílání"
 #. (itstool) path: note/p
 #: C/write.page:24
 msgid ""
-"When sending an email, Geary will wait 5 seconds before delivering the "
+"When sending an email, Gale will wait 5 seconds before delivering the "
 "message. During this time, you will be able to click <gui style=\"button"
 "\">Undo</gui> on the pop-up notification that appears or type "
 "<keyseq><key>Ctrl</key><key>Z</key></keyseq> to re-open the email, and make "
 "more changes to it."
 msgstr ""
-"Při odesílání e-mailu Geary čeká 5 sekund před tím, než zprávu skutečně "
+"Při odesílání e-mailu Gale čeká 5 sekund před tím, než zprávu skutečně "
 "doručí. Během této doby máte šanci odeslání zastavit kliknutím na <gui style="
 "\"button\">Zpět</gui> ve vyskakovacím upozornění, které se objeví, nebo "
 "zmáčknutím <keyseq><key>Ctrl</key><key>Z</key></keyseq>. Zpráva se znovu "
@@ -1235,12 +1235,12 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/write.page:41
 msgid ""
-"When entering an email address into any of these fields, Geary will provide "
+"When entering an email address into any of these fields, Gale will provide "
 "suggestions from your desktop address book and from previously sent and "
 "received email messages. To choose one of these suggestions, simply click on "
 "it."
 msgstr ""
-"Když zadáváte e-mailovou adresu do některého z těchto polí, Geary vám bude "
+"Když zadáváte e-mailovou adresu do některého z těchto polí, Gale vám bude "
 "nabízet návrhy z vašeho adresáře a z dříve odeslaných a přijatých e-mailových "
 "zpráv. Pokud se pro některý z návrhů rozhodnete, stačí na něj kliknout."
 
@@ -1293,12 +1293,12 @@ msgstr "Formátování textu, obrázky a přílohy"
 #. (itstool) path: section/p
 #: C/write.page:68
 msgid ""
-"Geary's email composer lets you use text styles such as <em>bold</em> and "
+"Gale's email composer lets you use text styles such as <em>bold</em> and "
 "<em>italic</em>, indent text to quote it, and links to web pages. Simply "
 "select the text and click the appropriate button on the formatting toolbar "
 "at the bottom of the composer area."
 msgstr ""
-"V Geary v editoru zpráv můžete používat různé styly textu, jako <em>tučný"
+"V Gale v editoru zpráv můžete používat různé styly textu, jako <em>tučný"
 "</em> nebo <em>kurzíva</em>, odsazení citací a odkazy na webové stránky. "
 "Stačí text vybrat a pak kliknout na příslušné tlačítko na nástrojové liště v "
 "dolní části editoru."
@@ -1376,12 +1376,12 @@ msgstr "Kontrola pravopisu"
 #. (itstool) path: section/p
 #: C/write.page:106
 msgid ""
-"Geary supports spell-checking your composed email in one or more languages, "
+"Gale supports spell-checking your composed email in one or more languages, "
 "as you type. To enable spell-checking, first ensure your computer has spell-"
 "check dictionaries installed for the desired languages. Consult your "
 "computer's help to determine how to install dictionaries if not present."
 msgstr ""
-"Geary podporuje kontrolu pravopisu během psaní e-mailu v jednom či více "
+"Gale podporuje kontrolu pravopisu během psaní e-mailu v jednom či více "
 "jazycích. Když ji chcete zapnout, nejprve si ověřte, že máte v počítači "
 "nainstalované slovníky pro kontrolu pravopisu v požadovaných jazycích. Pokud "
 "je nemáte, najdete v nápovědě svého systému, jak slovníky nainstalovat."
@@ -1413,7 +1413,7 @@ msgstr "Ukládání konceptů a obnovování zahozených zpráv"
 #. (itstool) path: section/p
 #: C/write.page:125
 msgid ""
-"For mail servers that support drafts, Geary will automatically save the "
+"For mail servers that support drafts, Gale will automatically save the "
 "message as you type on the server after a short delay."
 msgstr ""
 "Na poštovních serverech, které podporují koncepty, ukládá Gerary zprávy "
@@ -1432,8 +1432,8 @@ msgstr ""
 
 #. (itstool) path: section/p
 #: C/write.page:133
-msgid "Geary will delete the draft when you send the message."
-msgstr "Po odeslání zprávy Geary koncept smaže."
+msgid "Gale will delete the draft when you send the message."
+msgstr "Po odeslání zprávy Gale koncept smaže."
 
 #. (itstool) path: note/p
 #: C/write.page:136
@@ -1459,18 +1459,18 @@ msgstr "Čistě textové zprávy"
 #. (itstool) path: section/p
 #: C/write.page:148
 msgid ""
-"Geary can also send plain text messages. Press the <gui style=\"button"
+"Gale can also send plain text messages. Press the <gui style=\"button"
 "\">More options</gui> button at the end of the bottom toolbar, then choose "
 "\"Rich Text\" or \"Plain Text\". Plain text mode is useful when sending "
 "email to mailing lists that prohibit rich text (HTML) messages, or when "
-"sending email to people that do no use modern clients like Geary."
+"sending email to people that do no use modern clients like Gale."
 msgstr ""
-"Geary může odesílat také zprávy v podobě prostého textu. Zmáčkněte tlačítko "
+"Gale může odesílat také zprávy v podobě prostého textu. Zmáčkněte tlačítko "
 "<gui style=\"button\">Další volby</gui> na konci dolní nástrojové lišty a pak "
 "si vyberte mezi „Formátovaným textem“ nebo „Prostým textem“. Prostý text se "
 "hodí, když posíláte e-mail do poštovní konference, které často zprávy s "
 "formátovaným textem (HTML) zakazují, nebo když posíláte zprávy lidem, kteří "
-"nemají takový moderní poštovní program, jako je Geary."
+"nemají takový moderní poštovní program, jako je Gale."
 
 #. (itstool) path: section/p
 #: C/write.page:155

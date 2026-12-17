@@ -12,7 +12,7 @@
  * GNOME Shell clock show, including those of GNOME Online Accounts,
  * so events added or changed here show up there.
  */
-internal class Calendar.Store : Geary.BaseObject {
+internal class Calendar.Store : Gale.BaseObject {
 
 
     /**
@@ -30,11 +30,11 @@ internal class Calendar.Store : Geary.BaseObject {
     private static Store? instance = null;
     // Created on first use: static field initialisers only run once
     // the class has been initialised, which get_default() precedes.
-    private static Geary.Nonblocking.Mutex? instance_lock = null;
+    private static Gale.Nonblocking.Mutex? instance_lock = null;
 
 
     /** A calendar that can hold events. */
-    public class Source : Geary.BaseObject {
+    public class Source : Gale.BaseObject {
 
         /** The calendar's name, e.g. "Work". */
         public string display_name {
@@ -88,7 +88,7 @@ internal class Calendar.Store : Geary.BaseObject {
 
 
     /** An existing event that overlaps with an invitation. */
-    public class Conflict : Geary.BaseObject {
+    public class Conflict : Gale.BaseObject {
 
         /** The calendar the event is in. */
         public Source calendar { get; private set; }
@@ -110,7 +110,7 @@ internal class Calendar.Store : Geary.BaseObject {
     public static async Store get_default(GLib.Cancellable? cancellable)
         throws GLib.Error {
         if (instance_lock == null) {
-            instance_lock = new Geary.Nonblocking.Mutex();
+            instance_lock = new Gale.Nonblocking.Mutex();
         }
         int token = yield instance_lock.claim_async(cancellable);
         GLib.Error? error = null;
@@ -202,7 +202,7 @@ internal class Calendar.Store : Geary.BaseObject {
      */
     public Source? choose_calendar(
         Gee.Collection<Source> calendars,
-        Gee.Collection<Geary.RFC822.MailboxAddress> addresses
+        Gee.Collection<Gale.RFC822.MailboxAddress> addresses
     ) {
         Source? account_calendar = null;
         foreach (var calendar in calendars) {
@@ -272,7 +272,7 @@ internal class Calendar.Store : Geary.BaseObject {
     public async Gee.List<Conflict> find_conflicts(
         Gee.Collection<Source> calendars,
         Invitation invitation,
-        Gee.Collection<Geary.RFC822.MailboxAddress> addresses,
+        Gee.Collection<Gale.RFC822.MailboxAddress> addresses,
         GLib.Cancellable? cancellable
     ) throws GLib.Error {
         var conflicts = new Gee.ArrayList<Conflict>();
@@ -486,7 +486,7 @@ internal class Calendar.Store : Geary.BaseObject {
 
     private static bool is_declined(
         ICal.Component event,
-        Gee.Collection<Geary.RFC822.MailboxAddress> addresses
+        Gee.Collection<Gale.RFC822.MailboxAddress> addresses
     ) {
         for (var property = event.get_first_property(ATTENDEE_PROPERTY);
              property != null;

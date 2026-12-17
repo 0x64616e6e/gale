@@ -10,10 +10,10 @@
 /**
  * A conversation list row displaying an email summary
  */
-[GtkTemplate (ui = "/org/gnome/Geary/conversation-list-row.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/conversation-list-row.ui")]
 internal class ConversationList.Row : Gtk.ListBoxRow {
 
-    private Gee.List<Geary.RFC822.MailboxAddress>? user_accounts  {
+    private Gee.List<Gale.RFC822.MailboxAddress>? user_accounts  {
         owned get {
             return conversation.base_folder.account.information.sender_mailboxes;
         }
@@ -29,17 +29,17 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
 
     [GtkChild] unowned Gtk.CheckButton selected_button;
 
-    internal Geary.App.Conversation conversation;
+    internal Gale.App.Conversation conversation;
     private Application.Configuration config;
     private DateTime? recv_time;
 
     internal signal void toggle_flag(ConversationList.Row row,
-                                     Geary.NamedFlag flag);
+                                     Gale.NamedFlag flag);
     internal signal void toggle_selection(ConversationList.Row row,
                                           bool active);
 
     internal Row(Application.Configuration config,
-                 Geary.App.Conversation conversation,
+                 Gale.App.Conversation conversation,
                  bool selection_mode_enabled) {
         this.config = config;
         this.conversation = conversation;
@@ -57,8 +57,8 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
     }
 
     internal void update() {
-        Geary.Email? last_email = conversation.get_latest_recv_email(
-            Geary.App.Conversation.Location.ANYWHERE
+        Gale.Email? last_email = conversation.get_latest_recv_email(
+            Gale.App.Conversation.Location.ANYWHERE
         );
 
         if (last_email != null) {
@@ -144,7 +144,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
         this.state_flags_changed.connect(update_button);
     }
 
-    private void update_flags(Geary.Email? email) {
+    private void update_flags(Gale.Email? email) {
         if (conversation.is_unread()) {
             add_css_class("unread");
         } else {
@@ -160,19 +160,19 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
 
     private string get_participants() {
         var participants = new Gee.ArrayList<Participant>();
-        var addresses = new Geary.RFC822.MailboxAddresses();
-        Gee.List<Geary.Email> emails = conversation.get_emails(
-                          Geary.App.Conversation.Ordering.RECV_DATE_ASCENDING);
+        var addresses = new Gale.RFC822.MailboxAddresses();
+        Gee.List<Gale.Email> emails = conversation.get_emails(
+                          Gale.App.Conversation.Ordering.RECV_DATE_ASCENDING);
         bool is_outgoing = conversation.base_folder.used_as.is_outgoing();
-        foreach (Geary.Email message in emails) {
-            Geary.RFC822.MailboxAddresses? addrs =
+        foreach (Gale.Email message in emails) {
+            Gale.RFC822.MailboxAddresses? addrs =
                 is_outgoing
                 ? message.to
                 : message.from;
             addresses = addresses.merge_list(addrs);
         }
 
-        Gee.List<Geary.RFC822.MailboxAddress> list = Geary.traverse(
+        Gee.List<Gale.RFC822.MailboxAddress> list = Gale.traverse(
             addresses.get_all()
         ).filter((address) => {
             // In sent, we only want to show "Me"
@@ -186,7 +186,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
             return true;
         }).to_array_list();
 
-        foreach (Geary.RFC822.MailboxAddress address in list) {
+        foreach (Gale.RFC822.MailboxAddress address in list) {
             Participant participant_display = new Participant(address);
             int existing_index = participants.index_of(participant_display);
             if (existing_index < 0) {

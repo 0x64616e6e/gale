@@ -114,7 +114,7 @@
                                  whole window wider -->
                             <property name="hscrollbar_policy">automatic</property>
                             <style>
-                              <class name="geary-conversation-scroller"/>
+                              <class name="gale-conversation-scroller"/>
                             </style>
                           </object>
                         </child>

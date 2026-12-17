@@ -21,7 +21,7 @@ public class Composer.Embed : Adw.Bin, Container {
 
 
     static construct {
-        set_css_name("geary-composer-embed");
+        set_css_name("gale-composer-embed");
     }
 
 
@@ -31,7 +31,7 @@ public class Composer.Embed : Adw.Bin, Container {
     }
 
     /** The email this composer was originally a reply to. */
-    public Geary.Email referred { get; private set; }
+    public Gale.Email referred { get; private set; }
 
     /** {@inheritDoc} */
     internal Widget composer { get; set; }
@@ -44,7 +44,7 @@ public class Composer.Embed : Adw.Bin, Container {
     public signal void vanished();
 
 
-    public Embed(Geary.Email referred,
+    public Embed(Gale.Email referred,
                  Widget composer,
                  Gtk.ScrolledWindow outer_scroller) {
         this.referred = referred;
@@ -61,7 +61,7 @@ public class Composer.Embed : Adw.Bin, Container {
 
         this.outer_scroller = outer_scroller;
 
-        add_css_class("geary-composer-embed");
+        add_css_class("gale-composer-embed");
         this.halign = Gtk.Align.FILL;
         this.vexpand = true;
         this.vexpand_set = true;

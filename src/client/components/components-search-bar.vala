@@ -22,13 +22,13 @@ public class SearchBar : Adw.Bin {
     }
 
     private Components.EntryUndo search_undo;
-    private Geary.Account? current_account = null;
-    private Geary.Engine engine;
+    private Gale.Account? current_account = null;
+    private Gale.Engine engine;
 
     public signal void search_text_changed(string search_text);
 
 
-    public SearchBar(Geary.Engine engine) {
+    public SearchBar(Gale.Engine engine) {
         var bar = new Gtk.SearchBar();
         this.search_bar = bar;
         this.child = bar;
@@ -69,7 +69,7 @@ public class SearchBar : Adw.Bin {
         this.entry.grab_focus();
     }
 
-    public void set_account(Geary.Account? account) {
+    public void set_account(Gale.Account? account) {
         if (current_account != null) {
             current_account.information.changed.disconnect(
                 on_information_changed

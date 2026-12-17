@@ -5,10 +5,10 @@
  */
 
 /**
- * Adapts a progress spinner to automatically display progress of a Geary.ProgressMonitor.
+ * Adapts a progress spinner to automatically display progress of a Gale.ProgressMonitor.
  */
 public class MonitoredSpinner : Adw.Bin {
-    private Geary.ProgressMonitor? monitor = null;
+    private Gale.ProgressMonitor? monitor = null;
 
     private Adw.Spinner spinner;
 
@@ -17,7 +17,7 @@ public class MonitoredSpinner : Adw.Bin {
         this.child = spinner;
     }
 
-    public void set_progress_monitor(Geary.ProgressMonitor? monitor) {
+    public void set_progress_monitor(Gale.ProgressMonitor? monitor) {
         if (monitor != null) {
             this.monitor = monitor;
             monitor.start.connect(on_start);

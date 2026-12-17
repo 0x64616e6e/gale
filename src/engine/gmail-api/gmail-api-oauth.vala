@@ -14,15 +14,18 @@
  * OAuth client, using the installed-app flow: PKCE, a loopback
  * redirect to 127.0.0.1 on a random port, and the system browser.
  *
- * The client ID and secret are not compiled in: they are read at
- * runtime from `$XDG_CONFIG_HOME/geary/google-oauth-client.json`,
- * the JSON file the Google Cloud console offers for download.
+ * The client is read at runtime from
+ * `$XDG_CONFIG_HOME/gale/google-oauth-client.json`, the JSON file
+ * the Google Cloud console offers for download, if that exists.
+ * Otherwise the client given at build time by the
+ * `google_oauth_client_id` and `google_oauth_client_secret` meson
+ * options is used, if any. Neither is committed to the source tree.
  * Refresh tokens are kept in the session keyring via libsecret.
  *
  * None of the tokens, nor the client secret, are ever logged.
  */
 
-namespace Geary.GmailApi {
+namespace Gale.GmailApi {
 
     /** File name of the OAuth client configuration. */
     internal const string OAUTH_CLIENT_FILE = "google-oauth-client.json";
@@ -145,7 +148,7 @@ namespace Geary.GmailApi {
 /**
  * A Google OAuth client configuration ("Desktop app" client).
  */
-internal class Geary.GmailApi.OAuthClient : GLib.Object {
+internal class Gale.GmailApi.OAuthClient : GLib.Object {
 
     public const string DEFAULT_AUTH_URI =
         "https://accounts.google.com/o/oauth2/v2/auth";
@@ -153,17 +156,52 @@ internal class Geary.GmailApi.OAuthClient : GLib.Object {
         "https://oauth2.googleapis.com/token";
 
 
-    /** Returns the location of the client configuration file. */
+    /**
+     * Returns the location of the client configuration file.
+     *
+     * This is `$XDG_CONFIG_HOME/gale/google-oauth-client.json`. If
+     * that does not exist but the same file does under `geary/`,
+     * where builds from before the fork was renamed read it from,
+     * that one is returned instead.
+     */
     public static GLib.File default_file() {
-        return GLib.File.new_for_path(
+        GLib.File config = GLib.File.new_for_path(
             GLib.Environment.get_user_config_dir()
-        ).get_child("geary").get_child(OAUTH_CLIENT_FILE);
+        );
+        GLib.File file = config.get_child("gale").get_child(OAUTH_CLIENT_FILE);
+        if (!file.query_exists()) {
+            GLib.File legacy =
+                config.get_child("geary").get_child(OAUTH_CLIENT_FILE);
+            if (legacy.query_exists()) {
+                file = legacy;
+            }
+        }
+        return file;
     }
 
     /**
-     * Loads the client configuration from the default location.
+     * Determines if an OAuth client is available.
      *
-     * Returns null if the file does not exist.
+     * This is the case if the client configuration file exists, or
+     * a client was given at build time.
+     */
+    public static bool is_configured() {
+        return (
+            default_file().query_exists() ||
+            from_build_config(
+                Config.GOOGLE_OAUTH_CLIENT_ID,
+                Config.GOOGLE_OAUTH_CLIENT_SECRET
+            ) != null
+        );
+    }
+
+    /**
+     * Loads the client configuration.
+     *
+     * The client in the configuration file at {@link default_file}
+     * is used if the file exists, so that users can use their own
+     * Cloud project. Otherwise the client given at build time is
+     * used. Returns null if there is neither.
      */
     public static OAuthClient? load_default() throws GLib.Error {
         GLib.File file = default_file();
@@ -171,9 +209,32 @@ internal class Geary.GmailApi.OAuthClient : GLib.Object {
         try {
             file.load_contents(null, out contents, null);
         } catch (GLib.IOError.NOT_FOUND err) {
-            return null;
+            return from_build_config(
+                Config.GOOGLE_OAUTH_CLIENT_ID,
+                Config.GOOGLE_OAUTH_CLIENT_SECRET
+            );
         }
         return from_json((string) contents);
+    }
+
+    /**
+     * Returns the client given by the build-time meson options.
+     *
+     * Returns null if no client ID was given.
+     */
+    internal static OAuthClient? from_build_config(string client_id,
+                                                   string client_secret) {
+        string id = client_id.strip();
+        if (id == "") {
+            return null;
+        }
+        string secret = client_secret.strip();
+        return new OAuthClient(
+            id,
+            (secret != "") ? secret : null,
+            DEFAULT_AUTH_URI,
+            DEFAULT_TOKEN_URI
+        );
     }
 
     /**
@@ -250,7 +311,7 @@ internal class Geary.GmailApi.OAuthClient : GLib.Object {
 
 
 /** Persistent storage for OAuth refresh tokens. */
-internal interface Geary.GmailApi.RefreshTokenStore : GLib.Object {
+internal interface Gale.GmailApi.RefreshTokenStore : GLib.Object {
 
     public abstract async string? load(string key,
                                        GLib.Cancellable? cancellable)
@@ -269,13 +330,23 @@ internal interface Geary.GmailApi.RefreshTokenStore : GLib.Object {
 
 
 /** Stores refresh tokens in the session keyring. */
-internal class Geary.GmailApi.SecretTokenStore :
+internal class Gale.GmailApi.SecretTokenStore :
     GLib.Object, RefreshTokenStore {
 
     private const string ATTR_ACCOUNT = "account";
     private const string ATTR_CLIENT = "client";
 
     private static Secret.Schema schema = new Secret.Schema(
+        "io.github.dragosboca.Gale.GmailApi.RefreshToken",
+        Secret.SchemaFlags.NONE,
+        ATTR_ACCOUNT, Secret.SchemaAttributeType.STRING,
+        ATTR_CLIENT, Secret.SchemaAttributeType.STRING
+    );
+
+    // Refresh tokens stored by Geary builds of the Gmail API
+    // backend, before the fork was renamed to Gale. They are copied
+    // to Gale's own schema on first use.
+    private static Secret.Schema geary_schema = new Secret.Schema(
         "org.gnome.Geary.GmailApi.RefreshToken",
         Secret.SchemaFlags.NONE,
         ATTR_ACCOUNT, Secret.SchemaAttributeType.STRING,
@@ -291,9 +362,21 @@ internal class Geary.GmailApi.SecretTokenStore :
 
     public async string? load(string key, GLib.Cancellable? cancellable)
         throws GLib.Error {
-        return yield Secret.password_lookupv(
+        string? token = yield Secret.password_lookupv(
             schema, attrs(key), cancellable
         );
+        if (token == null) {
+            token = yield Secret.password_lookupv(
+                geary_schema, attrs(key), cancellable
+            );
+            if (token != null) {
+                yield save(key, token, cancellable);
+                yield Secret.password_clearv(
+                    geary_schema, attrs(key), cancellable
+                );
+            }
+        }
+        return token;
     }
 
     public async void save(string key,
@@ -302,7 +385,7 @@ internal class Geary.GmailApi.SecretTokenStore :
         throws GLib.Error {
         yield Secret.password_storev(
             schema, attrs(key), Secret.COLLECTION_DEFAULT,
-            "Geary Gmail API sign-in (%s)".printf(key),
+            "Gale Gmail API sign-in (%s)".printf(key),
             token, cancellable
         );
     }
@@ -323,7 +406,7 @@ internal class Geary.GmailApi.SecretTokenStore :
 
 
 /** Stores refresh tokens in memory only, for testing. */
-internal class Geary.GmailApi.MemoryTokenStore :
+internal class Gale.GmailApi.MemoryTokenStore :
     GLib.Object, RefreshTokenStore {
 
     public Gee.Map<string,string> tokens =
@@ -350,7 +433,7 @@ internal class Geary.GmailApi.MemoryTokenStore :
 
 
 /** Provides OAuth2 access tokens for the Gmail API. */
-internal interface Geary.GmailApi.TokenSource : GLib.Object {
+internal interface Gale.GmailApi.TokenSource : GLib.Object {
 
     /**
      * Returns a valid access token.
@@ -372,7 +455,7 @@ internal interface Geary.GmailApi.TokenSource : GLib.Object {
  * This is the GNOME Online Accounts path: GOA refreshes tokens
  * itself whenever they are requested.
  */
-internal class Geary.GmailApi.MediatorTokenSource :
+internal class Gale.GmailApi.MediatorTokenSource :
     GLib.Object, TokenSource {
 
     private AccountInformation account;
@@ -411,7 +494,7 @@ internal class Geary.GmailApi.MediatorTokenSource :
 
 
 /**
- * Obtains access tokens using Geary's own Google OAuth client.
+ * Obtains access tokens using Gale's own Google OAuth client.
  *
  * Access tokens are cached until shortly before they expire, then
  * refreshed using the stored refresh token. If there is no refresh
@@ -419,7 +502,7 @@ internal class Geary.GmailApi.MediatorTokenSource :
  * sign-in is (re-)run in the system browser. Only one request for a
  * token is processed at a time.
  */
-internal class Geary.GmailApi.OAuthTokenSource :
+internal class Gale.GmailApi.OAuthTokenSource :
     GLib.Object, TokenSource, Logging.Source {
 
     /** Opens a URI in the user's web browser. */
@@ -477,7 +560,7 @@ internal class Geary.GmailApi.OAuthTokenSource :
         this.login_hint = login_hint;
         this.session = new Soup.Session();
         this.session.timeout = TIMEOUT_SEC;
-        this.session.user_agent = "Geary/" + Config.VERSION;
+        this.session.user_agent = "Gale/" + Config.VERSION;
         this.launcher = (uri) => {
             launch_browser(uri, this.login_hint);
         };
@@ -486,24 +569,24 @@ internal class Geary.GmailApi.OAuthTokenSource :
     /**
      * Opens the sign-in page in the user's browser.
      *
-     * If the `GEARY_OAUTH_BROWSER` environment variable is set, it is
+     * If the `GALE_OAUTH_BROWSER` environment variable is set, it is
      * parsed as a shell-style command line and run with the URL as
      * its final argument (for example to use a specific browser
      * profile). The account's address, if known, is passed to it in
-     * the `GEARY_OAUTH_LOGIN_HINT` environment variable, so it can
+     * the `GALE_OAUTH_LOGIN_HINT` environment variable, so it can
      * pick e.g. the browser profile signed in to that account.
      * Otherwise the default browser is used.
      */
     public static void launch_browser(string uri, string? login_hint = null)
         throws GLib.Error {
-        string? command = GLib.Environment.get_variable("GEARY_OAUTH_BROWSER");
+        string? command = GLib.Environment.get_variable("GALE_OAUTH_BROWSER");
         if (!String.is_empty_or_whitespace(command)) {
             string[] argv;
             GLib.Shell.parse_argv(command, out argv);
             argv += uri;
             string[] envp = GLib.Environ.get();
             envp = GLib.Environ.set_variable(
-                envp, "GEARY_OAUTH_LOGIN_HINT", login_hint ?? "", true
+                envp, "GALE_OAUTH_LOGIN_HINT", login_hint ?? "", true
             );
             GLib.Process.spawn_async(
                 null, argv, envp, GLib.SpawnFlags.SEARCH_PATH, null, null
@@ -596,7 +679,7 @@ internal class Geary.GmailApi.OAuthTokenSource :
         string verifier = oauth_random_string(48);
         string state = oauth_random_string(16);
 
-        var server = new Soup.Server("server-header", "Geary");
+        var server = new Soup.Server("server-header", "Gale");
         server.listen_local(0, Soup.ServerListenOptions.IPV4_ONLY);
         string redirect_uri = "http://127.0.0.1:%d/".printf(
             server.get_uris().data.get_port()
@@ -630,7 +713,7 @@ internal class Geary.GmailApi.OAuthTokenSource :
                 respond(
                     msg,
                     (code != null)
-                    ? "Signed in. You can close this window and return to Geary."
+                    ? "Signed in. You can close this window and return to Gale."
                     : "Sign-in was cancelled. You can close this window."
                 );
                 GLib.Idle.add(sign_in.callback);
@@ -732,7 +815,7 @@ internal class Geary.GmailApi.OAuthTokenSource :
                 if (email != null &&
                     email.casefold() != this.login_hint.casefold()) {
                     throw new ApiError.AUTHENTICATION_FAILED(
-                        "Signed in to a different Google account than this Geary account"
+                        "Signed in to a different Google account than this Gale account"
                     );
                 }
             }
@@ -871,7 +954,7 @@ internal class Geary.GmailApi.OAuthTokenSource :
     private static void respond(Soup.ServerMessage msg, string text) {
         string html = (
             "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
-            "<title>Geary</title></head><body style=\"font-family: sans-serif\">" +
+            "<title>Gale</title></head><body style=\"font-family: sans-serif\">" +
             "<p>%s</p></body></html>"
         ).printf(GLib.Markup.escape_text(text));
         msg.set_response("text/html", Soup.MemoryUse.COPY, html.data);

@@ -1,6 +1,6 @@
-# Brazilian Portuguese translation for geary.
+# Brazilian Portuguese translation for gale.
 # Copyright 2021 Software Freedom Conservancy Inc.
-# This file is distributed under the same license as the geary package.
+# This file is distributed under the same license as the gale package.
 #
 # ** Translators (Transifex):
 # leonardolemos <leonardolemos@live.com>, 2012
@@ -26,7 +26,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: geary\n"
+"Project-Id-Version: gale\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/geary/issues/\n"
 "POT-Creation-Date: 2025-12-15 00:46+0000\n"
 "PO-Revision-Date: 2025-12-15 14:20-0300\n"
@@ -40,43 +40,43 @@ msgstr ""
 "X-Generator: Gtranslator 49.0\n"
 "X-Project-Style: gnome\n"
 "X-DL-Team: pt_BR\n"
-"X-DL-Module: geary\n"
+"X-DL-Module: gale\n"
 "X-DL-Branch: main\n"
 "X-DL-Domain: po\n"
 "X-DL-State: Translating\n"
 
-#: desktop/geary-attach.contract.desktop.in:2
+#: desktop/gale-attach.contract.desktop.in:2
 msgid "Send by email"
 msgstr "Enviar por e-mail"
 
-#: desktop/geary-attach.contract.desktop.in:5
-msgid "Send files using Geary"
-msgstr "Envie arquivos usando Geary"
+#: desktop/gale-attach.contract.desktop.in:5
+msgid "Send files using Gale"
+msgstr "Envie arquivos usando Gale"
 
 #. Translators: The application name
-#: desktop/geary-autostart.desktop.in.in:2
-#: desktop/org.gnome.Geary.desktop.in.in:2
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:11
+#: desktop/gale-autostart.desktop.in.in:2
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:2
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:11
 #: src/client/accounts/accounts-editor-servers-pane.vala:551
 #: src/client/application/application-main-window.vala:710
-msgid "Geary"
-msgstr "Geary"
+msgid "Gale"
+msgstr "Gale"
 
-#: desktop/geary-autostart.desktop.in.in:3
-#: desktop/org.gnome.Geary.desktop.in.in:3
+#: desktop/gale-autostart.desktop.in.in:3
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:3
 msgid "Email"
 msgstr "E-mail"
 
 #. Translators: The application's summary / tagline
-#: desktop/geary-autostart.desktop.in.in:4
-#: desktop/org.gnome.Geary.desktop.in.in:4
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:15
+#: desktop/gale-autostart.desktop.in.in:4
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:4
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:15
 #: src/client/application/application-client.vala:18
 msgid "Send and receive email"
 msgstr "Envie e receba e-mail"
 
 #. Translators: These are desktop search terms. Do not translate semicolons, end line with a semicolon.
-#: desktop/geary-autostart.desktop.in.in:6
+#: desktop/gale-autostart.desktop.in.in:6
 msgid "Email;E-mail;Mail;"
 msgstr ""
 "Email;E-mail;email;emails;e-"
@@ -84,73 +84,73 @@ msgstr ""
 "eletrônico;"
 
 #. Translators: These are desktop search terms. Do not translate semicolons, end line with a semicolon.
-#: desktop/org.gnome.Geary.desktop.in.in:6
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:6
 msgid "Mail;E-mail;email;IMAP;GMail;Yahoo;Hotmail;Outlook;"
 msgstr "Correio;E-mail;email;IMAP;GMail;Yahoo;Hotmail;Outlook;"
 
-#: desktop/org.gnome.Geary.desktop.in.in:23
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:23
 msgid "Compose Message"
 msgstr "Escrever mensagem"
 
-#: desktop/org.gnome.Geary.desktop.in.in:27
+#: desktop/io.github.dragosboca.Gale.desktop.in.in:27
 msgid "New Window"
 msgstr "Nova janela"
 
-#: desktop/org.gnome.Geary.gschema.xml:8
+#: desktop/io.github.dragosboca.Gale.gschema.xml:8
 msgid "Maximize window"
 msgstr "Maximizar janela"
 
-#: desktop/org.gnome.Geary.gschema.xml:9
+#: desktop/io.github.dragosboca.Gale.gschema.xml:9
 msgid "True if the application window is maximized, false otherwise."
 msgstr ""
 "Verdadeiro se a janela do aplicativo está maximizada; do contrário, falso."
 
-#: desktop/org.gnome.Geary.gschema.xml:14
+#: desktop/io.github.dragosboca.Gale.gschema.xml:14
 msgid "Width of window"
 msgstr "Largura da janela"
 
-#: desktop/org.gnome.Geary.gschema.xml:15
+#: desktop/io.github.dragosboca.Gale.gschema.xml:15
 msgid "The last recorded width of the application window."
 msgstr "A última largura registrada da janela do aplicativo."
 
-#: desktop/org.gnome.Geary.gschema.xml:20
+#: desktop/io.github.dragosboca.Gale.gschema.xml:20
 msgid "Height of window"
 msgstr "Altura da janela"
 
-#: desktop/org.gnome.Geary.gschema.xml:21
+#: desktop/io.github.dragosboca.Gale.gschema.xml:21
 msgid "The last recorded height of the application window."
 msgstr "A última altura registrada da janela do aplicativo."
 
-#: desktop/org.gnome.Geary.gschema.xml:26
+#: desktop/io.github.dragosboca.Gale.gschema.xml:26
 msgid "Show/hide formatting toolbar"
 msgstr "Mostrar/ocultar barra de ferramenta de formatação"
 
-#: desktop/org.gnome.Geary.gschema.xml:27
+#: desktop/io.github.dragosboca.Gale.gschema.xml:27
 msgid "True if the formatting toolbar in the composer is shown."
 msgstr ""
 "Verdadeiro se a barra de ferramenta de formatação é mostrada no compositor."
 
-#: desktop/org.gnome.Geary.gschema.xml:32
+#: desktop/io.github.dragosboca.Gale.gschema.xml:32
 msgid "Autoselect next message"
 msgstr "Autosselecionar a próxima mensagem"
 
-#: desktop/org.gnome.Geary.gschema.xml:33
+#: desktop/io.github.dragosboca.Gale.gschema.xml:33
 msgid "True if we should autoselect the next available conversation."
 msgstr "Verdadeiro se devemos autosselecionar a próxima conversa disponível."
 
-#: desktop/org.gnome.Geary.gschema.xml:38
+#: desktop/io.github.dragosboca.Gale.gschema.xml:38
 msgid "Display message previews"
 msgstr "Exibir visualizações de mensagens"
 
-#: desktop/org.gnome.Geary.gschema.xml:39
+#: desktop/io.github.dragosboca.Gale.gschema.xml:39
 msgid "True if we should display a short preview of each message."
 msgstr "Verdadeiro se devemos exibir uma visualização curta de cada mensagem."
 
-#: desktop/org.gnome.Geary.gschema.xml:44
+#: desktop/io.github.dragosboca.Gale.gschema.xml:44
 msgid "Override colors in HTML emails"
 msgstr "Sobrepor cores em e-mails HTML"
 
-#: desktop/org.gnome.Geary.gschema.xml:45
+#: desktop/io.github.dragosboca.Gale.gschema.xml:45
 msgid ""
 "Overrides the original colors in HTML messages to integrate better with the "
 "app theme."
@@ -158,19 +158,19 @@ msgstr ""
 "Sobrepor a cor original em mensagens HTML para melhor integração com tema do "
 "aplicativo."
 
-#: desktop/org.gnome.Geary.gschema.xml:50
+#: desktop/io.github.dragosboca.Gale.gschema.xml:50
 msgid "Move messages by default"
 msgstr "Mover mensagens por padrão"
 
-#: desktop/org.gnome.Geary.gschema.xml:51
+#: desktop/io.github.dragosboca.Gale.gschema.xml:51
 msgid "When tagging a message, move it to destination folder."
 msgstr "Ao marcar uma mensagem, mova-a para a pasta de destino."
 
-#: desktop/org.gnome.Geary.gschema.xml:56
+#: desktop/io.github.dragosboca.Gale.gschema.xml:56
 msgid "Use single key shortcuts"
 msgstr "Usar atalhos de tecla única"
 
-#: desktop/org.gnome.Geary.gschema.xml:57
+#: desktop/io.github.dragosboca.Gale.gschema.xml:57
 msgid ""
 "Enables shortcuts for email actions that do not require pressing <Ctrl> to "
 "emulate those used by Gmail."
@@ -178,11 +178,11 @@ msgstr ""
 "Habilita atalhos de teclado para ações de e-mail que não exigem pressionar "
 "<Ctrl> para emular aqueles usados pelo Gmail."
 
-#: desktop/org.gnome.Geary.gschema.xml:64
+#: desktop/io.github.dragosboca.Gale.gschema.xml:64
 msgid "Languages that shall be used in the spell checker"
 msgstr "Idiomas que devem ser usados na verificação ortográfica"
 
-#: desktop/org.gnome.Geary.gschema.xml:65
+#: desktop/io.github.dragosboca.Gale.gschema.xml:65
 msgid ""
 "A list of POSIX locales, with the empty list disabling spell checking and "
 "the null list using desktop languages by default."
@@ -190,12 +190,12 @@ msgstr ""
 "Uma lista de localidades POSIX, com a lista vazia desabilitando verificação "
 "ortográfica e a lista nula usando idiomas de desktop por padrão."
 
-#: desktop/org.gnome.Geary.gschema.xml:72
+#: desktop/io.github.dragosboca.Gale.gschema.xml:72
 msgid "Languages that are displayed in the spell checker popover"
 msgstr ""
 "Idiomas que são exibidos na janela sobreposta de verificação ortográfica"
 
-#: desktop/org.gnome.Geary.gschema.xml:73
+#: desktop/io.github.dragosboca.Gale.gschema.xml:73
 msgid ""
 "List of languages that are always displayed in the popover of the spell "
 "checker."
@@ -203,69 +203,69 @@ msgstr ""
 "Lista de idiomas que sempre são exibidos na janela sobreposta da verificação "
 "ortográfica."
 
-#: desktop/org.gnome.Geary.gschema.xml:78
+#: desktop/io.github.dragosboca.Gale.gschema.xml:78
 msgid "Run application in background on logon and when closed"
 msgstr "Executa o aplicativo em segundo plano ao iniciar sessão e ao fechar"
 
-#: desktop/org.gnome.Geary.gschema.xml:79
+#: desktop/io.github.dragosboca.Gale.gschema.xml:79
 msgid "True to run application in background."
 msgstr "Verdadeiro para executar o aplicativo em segundo plano."
 
-#: desktop/org.gnome.Geary.gschema.xml:84
+#: desktop/io.github.dragosboca.Gale.gschema.xml:84
 msgid "Ask when opening an attachment"
 msgstr "Perguntar ao abrir um anexo"
 
-#: desktop/org.gnome.Geary.gschema.xml:85
+#: desktop/io.github.dragosboca.Gale.gschema.xml:85
 msgid "True to ask when opening an attachment."
 msgstr "Verdadeiro para perguntar ao abrir um anexo."
 
-#: desktop/org.gnome.Geary.gschema.xml:90
+#: desktop/io.github.dragosboca.Gale.gschema.xml:90
 msgid "Whether to compose emails in HTML"
 msgstr "Se deve compor e-mails em HTML"
 
-#: desktop/org.gnome.Geary.gschema.xml:91
+#: desktop/io.github.dragosboca.Gale.gschema.xml:91
 msgid "True to compose emails in HTML; false for plain text."
 msgstr "Verdadeiro para compor e-mails em HTML; falso para texto simples."
 
-#: desktop/org.gnome.Geary.gschema.xml:96
+#: desktop/io.github.dragosboca.Gale.gschema.xml:96
 msgid "Advisory strategy for full-text searching"
 msgstr "Estratégia consultiva para pesquisa de texto completo"
 
-#: desktop/org.gnome.Geary.gschema.xml:97
+#: desktop/io.github.dragosboca.Gale.gschema.xml:97
 msgid ""
 "Acceptable values are “exact”, “conservative”, “aggressive”, and “horizon”."
 msgstr ""
 "Valores aceitáveis são “exact”, “conservative”, “aggressive” e “horizon”."
 
-#: desktop/org.gnome.Geary.gschema.xml:102
+#: desktop/io.github.dragosboca.Gale.gschema.xml:102
 msgid "Zoom of conversation viewer"
 msgstr "Ampliação do visualizador de conversa"
 
-#: desktop/org.gnome.Geary.gschema.xml:103
+#: desktop/io.github.dragosboca.Gale.gschema.xml:103
 msgid "The zoom to apply on the conservation view."
 msgstr "A ampliação a ser aplicada no visualizador de conversa."
 
-#: desktop/org.gnome.Geary.gschema.xml:108
+#: desktop/io.github.dragosboca.Gale.gschema.xml:108
 msgid "Size of detached composer window"
 msgstr "Tamanho da janela do compositor destacada"
 
-#: desktop/org.gnome.Geary.gschema.xml:109
+#: desktop/io.github.dragosboca.Gale.gschema.xml:109
 msgid "The last recorded size of the detached composer window."
 msgstr "O último tamanho registrado da janela do compositor destacada."
 
-#: desktop/org.gnome.Geary.gschema.xml:114
+#: desktop/io.github.dragosboca.Gale.gschema.xml:114
 msgid "Allow images for these domains"
 msgstr "Permitir imagens destes domínios"
 
-#: desktop/org.gnome.Geary.gschema.xml:115
+#: desktop/io.github.dragosboca.Gale.gschema.xml:115
 msgid "Images from these domains will be trusted"
 msgstr "Imagens destes domínios serão confiáveis"
 
-#: desktop/org.gnome.Geary.gschema.xml:120
+#: desktop/io.github.dragosboca.Gale.gschema.xml:120
 msgid "Undo sending email delay"
 msgstr "Desfazer atraso de envio de e-mail"
 
-#: desktop/org.gnome.Geary.gschema.xml:121
+#: desktop/io.github.dragosboca.Gale.gschema.xml:121
 msgid ""
 "The number of seconds to wait before sending an email. Set to zero or less "
 "to disable."
@@ -273,11 +273,11 @@ msgstr ""
 "O número de segundos para aguardar antes de eenviar um e-mail. Defina para "
 "zero ou menos para desabilitar."
 
-#: desktop/org.gnome.Geary.gschema.xml:127
+#: desktop/io.github.dragosboca.Gale.gschema.xml:127
 msgid "Brief notification display time"
 msgstr "Tempo de exibição de notificação breve"
 
-#: desktop/org.gnome.Geary.gschema.xml:128
+#: desktop/io.github.dragosboca.Gale.gschema.xml:128
 msgid ""
 "The length of time in seconds for which brief notifications should be "
 "displayed."
@@ -285,19 +285,19 @@ msgstr ""
 "O comprimento de tempo, em segundos, pelo qual as notificações breves devem "
 "ser exibidas."
 
-#: desktop/org.gnome.Geary.gschema.xml:134
+#: desktop/io.github.dragosboca.Gale.gschema.xml:134
 msgid "List of optional plugins"
 msgstr "Lista de plugins opcionais"
 
-#: desktop/org.gnome.Geary.gschema.xml:135
+#: desktop/io.github.dragosboca.Gale.gschema.xml:135
 msgid "Plugins listed here will be loaded on startup."
 msgstr "Plugins listados aqui serão carregados na inicialização."
 
-#: desktop/org.gnome.Geary.gschema.xml:140
+#: desktop/io.github.dragosboca.Gale.gschema.xml:140
 msgid "Whether we migrated the old settings"
 msgstr "Se migramos as configurações antigas"
 
-#: desktop/org.gnome.Geary.gschema.xml:141
+#: desktop/io.github.dragosboca.Gale.gschema.xml:141
 msgid ""
 "False to check for the old “org.yorba.geary”-schema and copy its values."
 msgstr ""
@@ -305,21 +305,21 @@ msgstr ""
 "valores."
 
 #. Translators: The development team's name
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:13
-msgid "Geary Development Team"
-msgstr "Equipe de Desenvolvimento do Geary"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:13
+msgid "Gale Development Team"
+msgstr "Equipe de Desenvolvimento do Gale"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:17
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:17
 msgid ""
-"Geary is an email application built around conversations, for the GNOME "
+"Gale is an email application built around conversations, for the GNOME "
 "desktop. It allows you to read, find and send email with a straightforward, "
 "modern interface."
 msgstr ""
-"Geary é um aplicativo de e-mail construído em conversas, para o ambiente do "
+"Gale é um aplicativo de e-mail construído em conversas, para o ambiente do "
 "GNOME. Ele permite que você leia, localize e envie e-mail com uma interface "
 "simples e moderna."
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:22
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:22
 msgid ""
 "Conversations allow you to read a complete discussion without having to find "
 "and click from message to message."
@@ -327,44 +327,44 @@ msgstr ""
 "As conversas permitem que você leia uma discussão completa sem ter que "
 "procurar e clicar de mensagem em mensagem."
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:26
-msgid "Geary’s features include:"
-msgstr "Os recursos do Geary incluem:"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:26
+msgid "Gale’s features include:"
+msgstr "Os recursos do Gale incluem:"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:28
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:28
 msgid "Quick email account setup"
 msgstr "Configuração rápida de conta de e-mail"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:29
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:29
 msgid "Shows related messages together in conversations"
 msgstr "Mostrar mensagens relacionadas juntas, nas conversas"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:30
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:30
 msgid "Fast, full text and keyword search"
 msgstr "Pesquisa rápida, de texto completo e de palavra-chave"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:31
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:31
 msgid "Full-featured HTML and plain text message composer"
 msgstr "Compositor repleto de recursos para mensagens em HTML e texto simples"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:32
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:32
 msgid "Desktop notification of new mail"
 msgstr "Notificação na área de trabalho de novo e-mail"
 
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:33
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:33
 msgid "Compatible with GMail, Yahoo! Mail, Outlook.com and other IMAP servers"
 msgstr ""
 "Compatível com GMail, Yahoo! Mail, Outlook.com e outros servidores IMAP"
 
 #. Translators: A screenshot description.
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:50
-msgid "Geary displaying a conversation"
-msgstr "Geary exibindo uma conversa"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:50
+msgid "Gale displaying a conversation"
+msgstr "Gale exibindo uma conversa"
 
 #. Translators: A screenshot description.
-#: desktop/org.gnome.Geary.metainfo.xml.in.in:55
-msgid "Geary showing the rich text composer"
-msgstr "Geary mostrando um compositor de texto rico"
+#: desktop/io.github.dragosboca.Gale.metainfo.xml.in.in:55
+msgid "Gale showing the rich text composer"
+msgstr "Gale mostrando um compositor de texto rico"
 
 #. Translators: In-app notification label, when
 #. the app had a problem pinning an otherwise
@@ -522,10 +522,10 @@ msgstr "Remover conta: %s"
 
 #: src/client/accounts/accounts-editor-edit-pane.vala:221
 msgid ""
-"This will remove it from Geary and delete locally cached email data from "
+"This will remove it from Gale and delete locally cached email data from "
 "your computer. Nothing will be deleted from your service provider."
 msgstr ""
-"Isso irá removê-lo do Geary e deletar dados de e-mail armazenados localmente "
+"Isso irá removê-lo do Gale e deletar dados de e-mail armazenados localmente "
 "em seu computador. Nada será excluído do seu provedor de serviços."
 
 #: src/client/accounts/accounts-editor-edit-pane.vala:223
@@ -786,7 +786,7 @@ msgstr "Conta não atualizada: %s"
 
 #. Translators: This label describes the program that
 #. created the account, e.g. an SSO service like GOA, or
-#. locally by Geary.
+#. locally by Gale.
 #: src/client/accounts/accounts-editor-servers-pane.vala:536
 msgid "Account source"
 msgstr "Origem da conta"
@@ -926,13 +926,13 @@ msgstr "Mostra versão do programa"
 
 #. / Application runtime information label
 #: src/client/application/application-client.vala:243
-msgid "Geary version"
-msgstr "Versão do Geary"
+msgid "Gale version"
+msgstr "Versão do Gale"
 
 #. / Application runtime information label
 #: src/client/application/application-client.vala:245
-msgid "Geary revision"
-msgstr "Revisão do Geary"
+msgid "Gale revision"
+msgstr "Revisão do Gale"
 
 #. / Application runtime information label
 #: src/client/application/application-client.vala:247
@@ -979,8 +979,8 @@ msgid "Installation prefix"
 msgstr "Prefixo de lançamento"
 
 #: src/client/application/application-client.vala:544
-msgid "Visit the Geary web site"
-msgstr "Visite o website do Geary"
+msgid "Visit the Gale web site"
+msgstr "Visite o website do Gale"
 
 #: src/client/application/application-client.vala:545
 #, c-format
@@ -1121,7 +1121,7 @@ msgid ""
 "\n"
 "%s\n"
 "\n"
-"Geary can rebuild the database and re-synchronize with the server or exit.\n"
+"Gale can rebuild the database and re-synchronize with the server or exit.\n"
 "\n"
 "Rebuilding the database will destroy all local email and its attachments. "
 "<b>The mail on the your server will not be affected.</b>"
@@ -1132,7 +1132,7 @@ msgstr ""
 "\n"
 "%s\n"
 "\n"
-"O Geary pode reconstruir o banco de dados e sincronizar novamente com o "
+"O Gale pode reconstruir o banco de dados e sincronizar novamente com o "
 "servidor ou sair.\n"
 "\n"
 "Reconstruir o banco de dados irá destruir todos e-mails locais e seus "
@@ -1266,8 +1266,8 @@ msgid "Empty all email from your %s folder?"
 msgstr "Esvaziar todos os e-mails de sua pasta %s?"
 
 #: src/client/application/application-main-window.vala:1422
-msgid "This removes the email from Geary and your email server."
-msgstr "Isto remove o e-mail do Geary e do seu servidor de e-mail."
+msgid "This removes the email from Gale and your email server."
+msgstr "Isto remove o e-mail do Gale e do seu servidor de e-mail."
 
 #: src/client/application/application-main-window.vala:1423
 msgid "This cannot be undone."
@@ -1303,8 +1303,8 @@ msgid "%s (%d)"
 msgstr "%s (%d)"
 
 #: src/client/application/application-startup-manager.vala:78
-msgid "Geary wants to run in background"
-msgstr "Geary deseja executar em segundo plano"
+msgid "Gale wants to run in background"
+msgstr "Gale deseja executar em segundo plano"
 
 #. Translators: The first argument will be a
 #. description of the document type, the second will
@@ -1449,8 +1449,8 @@ msgstr "_Monitorar por um novo e-mail quando fechado"
 
 #. / Translators: Preferences tooltip
 #: src/client/components/components-preferences-window.vala:162
-msgid "Geary will keep running after all windows are closed"
-msgstr "Geary continuará em execução após todas as janelas estarem fechadas"
+msgid "Gale will keep running after all windows are closed"
+msgstr "Gale continuará em execução após todas as janelas estarem fechadas"
 
 #. / Translators: Preferences label
 #: src/client/components/components-preferences-window.vala:172
@@ -1497,16 +1497,16 @@ msgstr "Problema na conta"
 #. problem. String substitution is the account name.
 #: src/client/components/components-problem-report-info-bar.vala:40
 #, c-format
-msgid "Geary has encountered a problem with %s."
-msgstr "Geary encontrou um problema com %s."
+msgid "Gale has encountered a problem with %s."
+msgstr "Gale encontrou um problema com %s."
 
 #. Translators: Info bar sub-title for a generic
 #. account problem. String substitution is the
 #. account name.
 #: src/client/components/components-problem-report-info-bar.vala:53
 #, c-format
-msgid "Geary encountered a problem checking mail for %s."
-msgstr "Geary encontrou um problema ao verificar e-mails para %s."
+msgid "Gale encountered a problem checking mail for %s."
+msgstr "Gale encontrou um problema ao verificar e-mails para %s."
 
 #. Translators: Tooltip label for Retry button
 #: src/client/components/components-problem-report-info-bar.vala:57
@@ -1518,8 +1518,8 @@ msgstr "Tentar reconexão"
 #. account name
 #: src/client/components/components-problem-report-info-bar.vala:65
 #, c-format
-msgid "Geary encountered a problem sending email for %s."
-msgstr "Geary encontrou um problema ao enviar e-mail para %s."
+msgid "Gale encountered a problem sending email for %s."
+msgstr "Gale encontrou um problema ao enviar e-mail para %s."
 
 #. Translators: Tooltip label for Retry button
 #: src/client/components/components-problem-report-info-bar.vala:69
@@ -1529,8 +1529,8 @@ msgstr "Tentar novamente enviar mensagens enfileiradas"
 #. Translators: Info bar title for a generic application
 #. problem.
 #: src/client/components/components-problem-report-info-bar.vala:76
-msgid "Geary has encountered a problem"
-msgstr "Geary encontrou um problema"
+msgid "Gale has encountered a problem"
+msgstr "Gale encontrou um problema"
 
 #. Translators: Info bar sub-title for a generic
 #. application problem.
@@ -2064,22 +2064,22 @@ msgstr ""
 
 #: src/client/dialogs/certificate-warning-dialog.vala:56
 msgid ""
-"Selecting “Don’t Trust This Server” will cause Geary not to access this "
+"Selecting “Don’t Trust This Server” will cause Gale not to access this "
 "server."
 msgstr ""
-"Selecionar “Não confiar nesse servidor” vai resultar em o Geary não acessar "
+"Selecionar “Não confiar nesse servidor” vai resultar em o Gale não acessar "
 "a esse servidor."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:58
-msgid "Geary will not add or update this email account."
-msgstr "Geary não vai adicionar ou atualizar essa conta de e-mail."
+msgid "Gale will not add or update this email account."
+msgstr "Gale não vai adicionar ou atualizar essa conta de e-mail."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:63
 msgid ""
-"Selecting “Don’t Trust This Server” will cause Geary to stop accessing this "
+"Selecting “Don’t Trust This Server” will cause Gale to stop accessing this "
 "account."
 msgstr ""
-"Selecionar “Não confiar nesse servidor” vai resultar em o Geary parar de "
+"Selecionar “Não confiar nesse servidor” vai resultar em o Gale parar de "
 "acessar essa conta."
 
 #: src/client/dialogs/certificate-warning-dialog.vala:69
@@ -2131,8 +2131,8 @@ msgstr "Detalhes"
 #. strings, and Glade doesn't support the "larger" size attribute. See this bug report for
 #. details: https://bugzilla.gnome.org/show_bug.cgi?id=679006
 #: src/client/dialogs/password-dialog.vala:16
-msgid "Geary requires your email password to continue"
-msgstr "Geary requer sua senha de e-mail para continuar"
+msgid "Gale requires your email password to continue"
+msgstr "Gale requer sua senha de e-mail para continuar"
 
 #: src/client/folder-list/folder-list-account-branch.vala:53
 msgid "Folders"
@@ -2543,7 +2543,7 @@ msgstr "---------- Mensagem encaminhada ----------"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:605
 msgctxt "Search operator"
 msgid "attachment"
@@ -2556,7 +2556,7 @@ msgstr "anexo"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:618
 msgctxt "Search operator"
 msgid "bcc"
@@ -2569,7 +2569,7 @@ msgstr "cco"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:630
 msgctxt "Search operator"
 msgid "body"
@@ -2582,7 +2582,7 @@ msgstr "corpo"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:642
 msgctxt "Search operator"
 msgid "cc"
@@ -2595,7 +2595,7 @@ msgstr "cc"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:654
 msgctxt "Search operator"
 msgid "from"
@@ -2608,7 +2608,7 @@ msgstr "de"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:668
 msgctxt "Search operator"
 msgid "subject"
@@ -2621,7 +2621,7 @@ msgstr "assunto"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:680
 msgctxt "Search operator"
 msgid "to"
@@ -2634,7 +2634,7 @@ msgstr "para"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:691
 msgctxt "Search operator value - mail addressed to the user"
 msgid "me"
@@ -2647,7 +2647,7 @@ msgstr "eu"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:704
 msgctxt "Search operator value - mail sent by the user"
 msgid "me"
@@ -2662,7 +2662,7 @@ msgstr "eu"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:719
 msgctxt "Search operator"
 msgid "is"
@@ -2675,7 +2675,7 @@ msgstr "está"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:729
 msgctxt "'is:' search operator value"
 msgid "unread"
@@ -2688,7 +2688,7 @@ msgstr "não-lida"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:739
 msgctxt "'is:' search operator value"
 msgid "read"
@@ -2701,7 +2701,7 @@ msgstr "lida"
 #. / The translated string must be a single word (use '-', '_'
 #. / or similar to combine words into one), should be short,
 #. / and also match the translation in "search.page" of the
-#. / Geary User Guide.
+#. / Gale User Guide.
 #: src/client/util/util-email.vala:749
 msgctxt "'is:' search operator value"
 msgid "starred"
@@ -2885,8 +2885,8 @@ msgid "Settings"
 msgstr "Configurações"
 
 #: ui/accounts_editor_edit_pane.ui:228
-msgid "Remove this account from Geary"
-msgstr "Remove esta conta do Geary"
+msgid "Remove this account from Gale"
+msgstr "Remove esta conta do Gale"
 
 #. This is a button in the account settings to show server settings.
 #: ui/accounts_editor_edit_pane.ui:247 ui/accounts_editor_servers_pane.ui:7
@@ -2902,8 +2902,8 @@ msgid "To get started, add an email provider above."
 msgstr "Para começar, selecione um provedor de e-mail acima."
 
 #: ui/accounts_editor_list_pane.ui:88
-msgid "Welcome to Geary"
-msgstr "Seja bem-vindo ao Geary"
+msgid "Welcome to Gale"
+msgstr "Seja bem-vindo ao Gale"
 
 #: ui/accounts_editor_servers_pane.ui:42
 msgid "Apply"
@@ -3250,8 +3250,8 @@ msgid "_Keyboard Shortcuts"
 msgstr "Atalhos de _teclado"
 
 #: ui/components-menu-application.ui:25
-msgid "_About Geary"
-msgstr "_Sobre o Geary"
+msgid "_About Gale"
+msgstr "_Sobre o Gale"
 
 #: ui/components-menu-conversation.ui:25
 msgid "Toggle as _Junk"

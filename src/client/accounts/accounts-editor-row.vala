@@ -131,11 +131,11 @@ internal class Accounts.EditorRow : Adw.ActionRow {
         );
         drag.set_hotspot((int) hotspot.x, (int) hotspot.y);
 
-        add_css_class("geary-drag-source");
+        add_css_class("gale-drag-source");
     }
 
     private void on_drag_end(Gdk.Drag drag, bool delete_data) {
-        remove_css_class("geary-drag-source");
+        remove_css_class("gale-drag-source");
     }
 
     private Gdk.DragAction on_drop_enter(Gtk.DropTarget target,

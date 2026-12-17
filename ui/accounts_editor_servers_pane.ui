@@ -46,7 +46,7 @@
               <object class="AdwPreferencesGroup">
                 <child>
                   <object class="AdwActionRow" id="account_provider_row">
-                    <!-- Translators: This label describes the program that created the account, e.g. an SSO service like GOA, or locally by Geary -->
+                    <!-- Translators: This label describes the program that created the account, e.g. an SSO service like GOA, or locally by Gale -->
                     <property name="title" translatable="yes">Account Source</property>
                     <property name="subtitle" translatable="yes">GNOME Online Accounts</property>
                     <property name="tooltip-text" translatable="yes">Open in GNOME Online Accounts</property>

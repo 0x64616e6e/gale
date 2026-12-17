@@ -6,39 +6,39 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-.geary-overlay {
+.gale-overlay {
   background-color: @theme_base_color;
   padding: 2px 6px;
   border: 1px solid @borders;
   border-bottom: 0;
 }
-.geary-overlay:dir(ltr) {
+.gale-overlay:dir(ltr) {
   border-left: 0;
 }
-.geary-overlay:dir(rtl) {
+.gale-overlay:dir(rtl) {
   border-right: 0;
 }
 
 /* InfoBar (inset card style) */
 
-geary-info-bar {
+gale-info-bar {
   --info-bar-color: var(--accent-bg-color);
 }
 
-geary-info-bar.warning {
+gale-info-bar.warning {
   --info-bar-color: var(--warning-bg-color);
 }
 
-geary-info-bar.error {
+gale-info-bar.error {
   --info-bar-color: var(--error-bg-color);
 }
 
 /* The background says enough about the type, and the text must be readable */
-geary-info-bar, geary-info-bar.warning, geary-info-bar.error {
+gale-info-bar, gale-info-bar.warning, gale-info-bar.error {
   color: var(--window-fg-color);
 }
 
-geary-info-bar > revealer > box {
+gale-info-bar > revealer > box {
   margin: 6px 12px;
   padding: 9px 12px;
   border-radius: var(--card-radius, 12px);
@@ -101,12 +101,12 @@ row.conversation-list check {
   padding: 0;
 }
 
-.conversation-listbox *.geary-matched *.geary-match {
+.conversation-listbox *.gale-matched *.gale-match {
   color: var(--accent-fg-color);
   background: var(--accent-bg-color);
 }
 
-.conversation-listbox > row.geary-loading {
+.conversation-listbox > row.gale-loading {
   padding: 6px;
   background: none;
   box-shadow: none;
@@ -114,85 +114,85 @@ row.conversation-list check {
 
 /* ConversationMessage */
 
-.geary-message-summary {
+.gale-message-summary {
   border-top: 4px solid transparent;
   padding: 8px 12px 12px 12px;
   /* Fades out slowly when a message is marked as read */
   transition: border 4s;
 }
 
-.geary-unread .geary-message-summary {
+.gale-unread .gale-message-summary {
   border-color: var(--accent-bg-color);
   transition: border 0.25s;
 }
 
-.geary-headers label {
+.gale-headers label {
   padding: 1px;
 }
-.geary-headers label.geary-header:dir(ltr) {
+.gale-headers label.gale-header:dir(ltr) {
   padding-right: 6px;
 }
-.geary-headers label.geary-header:dir(rtl) {
+.gale-headers label.gale-header:dir(rtl) {
   padding-left: 6px;
 }
-.geary-headers flowboxchild {
+.gale-headers flowboxchild {
   padding: 1px;
   border-radius: 6px;
 }
-.geary-headers flowboxchild label {
+.gale-headers flowboxchild label {
   padding: 0;
 }
 
-.geary-headers label.geary-from {
+.gale-headers label.gale-from {
   font-weight: bold;
 }
 
-.geary-headers flowboxchild:hover {
+.gale-headers flowboxchild:hover {
   background: color-mix(in srgb, currentColor 7%, transparent);
 }
 
-.geary-headers flowboxchild:active,
-.geary-headers flowboxchild:checked {
+.gale-headers flowboxchild:active,
+.gale-headers flowboxchild:checked {
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
-.geary-submessages .geary-message {
+.gale-submessages .gale-message {
   border-top: 1px solid var(--border-color);
 }
 
-.geary-message .geary-placeholder-pane {
+.gale-message .gale-placeholder-pane {
   margin: 36px 16px;
 }
 
-.geary-message .geary-body-progress trough,
-.geary-message .geary-body-progress progress {
+.gale-message .gale-body-progress trough,
+.gale-message .gale-body-progress progress {
   min-height: 2px;
   border-radius: 0;
 }
 
-.geary-message .geary-body-progress trough {
+.gale-message .gale-body-progress trough {
   background: none;
 }
 
 /* ContactPopover */
 
-.geary-contact-popover .geary-contact-action > label {
+.gale-contact-popover .gale-contact-action > label {
   font-weight: normal;
 }
 
 /* Composer */
 
-geary-composer-box {
+gale-composer-box {
   border: none;
   border-radius: 0;
 }
 
-.geary-link-overlay {
+.gale-link-overlay {
   border-radius: 6px;
   padding: 3px 9px;
 }
 
-.geary-drop-overlay {
+.gale-drop-overlay {
   border: 2px dashed @accent_color;
   border-radius: 12px;
   background-color: alpha(@window_bg_color, 0.95);
@@ -201,35 +201,35 @@ geary-composer-box {
 
 /* AttachmentPane  */
 
-.geary-attachment-pane flowbox {
+.gale-attachment-pane flowbox {
   margin: 6px;
 }
 
 /* ConversationInvitationCard */
 
-.geary-invitation-card {
+.gale-invitation-card {
   margin: 12px;
   padding: 12px;
 }
 
-.geary-invitation-card .geary-invitation-link {
+.gale-invitation-card .gale-invitation-link {
   padding: 0;
   min-height: 0;
 }
 
 /* Accounts.Editor */
 
-row.geary-drag-source {
+row.gale-drag-source {
   opacity: 0.5;
 }
 
 /* FolderList.Tree / Sidebar */
 
-listview.geary-sidebar .sidebar-emphasized {
+listview.gale-sidebar .sidebar-emphasized {
   font-weight: bold;
 }
 
-listview.geary-sidebar .count-badge {
+listview.gale-sidebar .count-badge {
   background: alpha(currentColor, 0.15);
   color: inherit;
   padding: 1px 7px;
@@ -241,7 +241,7 @@ listview.geary-sidebar .count-badge {
 
 /* Inspector */
 
-.geary-inspector-log-viewer .sidebar row > box {
+.gale-inspector-log-viewer .sidebar row > box {
   border-spacing: 12px;
   padding: 3px 6px;
 }

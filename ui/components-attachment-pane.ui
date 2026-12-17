@@ -4,7 +4,7 @@
     <property name="orientation">vertical</property>
     <property name="name">box</property>
     <style>
-      <class name="geary-attachment-pane"/>
+      <class name="gale-attachment-pane"/>
     </style>
     <child>
       <object class="GtkSeparator"/>

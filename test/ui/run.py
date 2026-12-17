@@ -21,7 +21,7 @@ Steps run in order once the main window is up:
   deliver:JSON       deliver a new message (see fake_gmail.py)
   requests:REGEX     print API requests whose "METHOD path" match
   action:NAME        activate an application action over D-Bus, e.g. action:compose
-  cmd:SHELL          run a shell command (GEARY_FAKE_URL is set)
+  cmd:SHELL          run a shell command (GALE_FAKE_URL is set)
 
 The {IMAP} and {SMTP} placeholders in type: are replaced by the port
 numbers of fake_mail.py on localhost. Its autoconfig server knows any
@@ -191,35 +191,35 @@ def run(a, out, home, procs):
         GTK_A11Y="none", GDK_DISABLE="vulkan", GSK_RENDERER="cairo",
         LIBGL_ALWAYS_SOFTWARE="1", WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="1",
         WEBKIT_DISABLE_DMABUF_RENDERER="1",
-        GEARY_GMAIL_API_BASE_URL=url, GEARY_FAKE_URL=url,
-        GEARY_AUTOCONFIG_BASE_URI="http://127.0.0.1:%d/" % autoconfig,
-        GEARY_OAUTH_BROWSER="true" if a.no_sign_in else "curl -sSL -o /dev/null",
+        GALE_GMAIL_API_BASE_URL=url, GALE_FAKE_URL=url,
+        GALE_AUTOCONFIG_BASE_URI="http://127.0.0.1:%d/" % autoconfig,
+        GALE_OAUTH_BROWSER="true" if a.no_sign_in else "curl -sSL -o /dev/null",
         ADW_DEBUG_COLOR_SCHEME="prefer-dark" if a.dark else "prefer-light",
         ADW_DEBUG_HIGH_CONTRAST="1" if a.high_contrast else "0",
     )
     if a.rtl:
         env["GTK_DEBUG"] = ",".join(filter(None, [env.get("GTK_DEBUG"), "invert-text-dir"]))
-    app_id = "geary-development"
+    app_id = "gale-development"
     config = home / "config" / app_id
     config.mkdir(parents=True)
-    (home / "config" / "geary").mkdir()
-    (home / "config" / "geary" / "google-oauth-client.json").write_text(json.dumps({"installed": {
+    (home / "config" / "gale").mkdir()
+    (home / "config" / "gale" / "google-oauth-client.json").write_text(json.dumps({"installed": {
         "client_id": "fake", "client_secret": "fake",
         "auth_uri": url + "auth", "token_uri": url + "token"}}))
     for i, (name, address) in enumerate([("Robin Example", "robin@example.com"),
                                          ("Robin E.", "robin.home@example.org")][:a.accounts]):
         d = config / ("account_%02d" % (i + 1))
         d.mkdir()
-        (d / "geary.ini").write_text(ACCOUNT.format(
+        (d / "gale.ini").write_text(ACCOUNT.format(
             ordinal=i, days=a.days, label=["Work", "Home"][i], name=name, address=address))
     if a.imap:
         d = config / "account_09"
         d.mkdir()
-        (d / "geary.ini").write_text(IMAP_ACCOUNT.format(imap=imap, smtp=smtp))
+        (d / "gale.ini").write_text(IMAP_ACCOUNT.format(imap=imap, smtp=smtp))
     settings = home / "config" / "glib-2.0" / "settings"
     settings.mkdir(parents=True)
     (settings / "keyfile").write_text(
-        "[org/gnome/Geary]\n" + "".join(s + "\n" for s in a.setting))
+        "[io/github/dragosboca/Gale]\n" + "".join(s + "\n" for s in a.setting))
 
     # Not found otherwise since the app is not installed
     (home / "data").mkdir()
@@ -240,7 +240,7 @@ def run(a, out, home, procs):
                          daemon=True).start()
 
     log = open(out / "app.log", "w")
-    app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
+    app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "gale"), "-d"],
                            env=env, stdout=log, stderr=subprocess.STDOUT)
     procs.append(app)
 
@@ -317,8 +317,8 @@ def run(a, out, home, procs):
                 if re.search(arg, r["method"] + " " + r["path"]):
                     print(json.dumps(r))
         elif kind == "action":
-            subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Geary.Devel",
-                            "--object-path", "/org/gnome/Geary/Devel", "--method",
+            subprocess.run(["gdbus", "call", "--session", "--dest", "io.github.dragosboca.Gale.Devel",
+                            "--object-path", "/io/github/dragosboca/Gale/Devel", "--method",
                             "org.freedesktop.Application.ActivateAction", arg, "[]", "{}"],
                            env=env, stdout=subprocess.DEVNULL)
             time.sleep(0.8)

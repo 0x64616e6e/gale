@@ -1,5 +1,5 @@
 #
-# Geary CI config.
+# Gale CI config.
 #
 
 include:
@@ -14,7 +14,7 @@ include:
 
 
 variables:
-  FDO_UPSTREAM_REPO: gnome/geary
+  FDO_UPSTREAM_REPO: gnome/gale
 
   # ImapDB and other tests that touch the disk are super slow on CI
   # runners like gcc150.osuosl.org that use platter drives still.
@@ -48,7 +48,7 @@ build.container.fedora@x86_64:
     GIT_STRATEGY: none
     # Expiry sets fdo.expires on the image
     FDO_EXPIRES_AFTER: 8w
-    # Geary build dependencies (Fedora packages)
+    # Gale build dependencies (Fedora packages)
     FDO_DISTRIBUTION_PACKAGES: >-
       appstream
       dbus-daemon
@@ -105,7 +105,7 @@ build.container.fedora@x86_64:
 ##
 # Stage: Build
 #
-# This stage actually builds & tests Geary. It does so both in Fedora, and in Flatpak
+# This stage actually builds & tests Gale. It does so both in Fedora, and in Flatpak
 ##
 
 fedora:
@@ -130,12 +130,12 @@ fedora:
 flatpak:
   stage: build
   variables:
-    APP_ID: org.gnome.Geary.Devel
-    FLATPAK_MODULE: geary
-    MANIFEST_PATH: org.gnome.Geary.json
+    APP_ID: io.github.dragosboca.Gale.Devel
+    FLATPAK_MODULE: gale
+    MANIFEST_PATH: io.github.dragosboca.Gale.json
     RUNTIME_REPO: 'https://nightly.gnome.org/gnome-nightly.flatpakrepo'
     TEST_RUN_ARGS: $TEST_ARGS
-    BUNDLE: geary-dev.flatpak
+    BUNDLE: gale-dev.flatpak
   extends: .flatpak
 
 ##

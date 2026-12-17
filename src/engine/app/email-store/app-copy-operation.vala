@@ -4,19 +4,19 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-private class Geary.App.CopyOperation : Geary.App.AsyncFolderOperation {
-    public override Type folder_type { get { return typeof(Geary.FolderSupport.Copy); } }
+private class Gale.App.CopyOperation : Gale.App.AsyncFolderOperation {
+    public override Type folder_type { get { return typeof(Gale.FolderSupport.Copy); } }
 
-    public Geary.FolderPath destination;
+    public Gale.FolderPath destination;
 
-    public CopyOperation(Geary.FolderPath destination) {
+    public CopyOperation(Gale.FolderPath destination) {
         this.destination = destination;
     }
 
-    public override async Gee.Collection<Geary.EmailIdentifier> execute_async(
-        Geary.Folder folder, Gee.Collection<Geary.EmailIdentifier> ids,
+    public override async Gee.Collection<Gale.EmailIdentifier> execute_async(
+        Gale.Folder folder, Gee.Collection<Gale.EmailIdentifier> ids,
         Cancellable? cancellable) throws Error {
-        Geary.FolderSupport.Copy? copy = folder as Geary.FolderSupport.Copy;
+        Gale.FolderSupport.Copy? copy = folder as Gale.FolderSupport.Copy;
         assert(copy != null);
 
         yield copy.copy_email_async(

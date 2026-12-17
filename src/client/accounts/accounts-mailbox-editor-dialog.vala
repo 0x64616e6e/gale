@@ -9,7 +9,7 @@
  * A simple dialog that allows adding/editing Mailboxes (e.g. when configuring
  * sender addresses).
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts-mailbox-editor-dialog.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts-mailbox-editor-dialog.ui")]
 internal class Accounts.MailboxEditorDialog : Adw.Dialog {
 
 
@@ -18,8 +18,8 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
     [GtkChild] private unowned Adw.EntryRow address_row;
     [GtkChild] private unowned Adw.PreferencesGroup remove_group;
 
-    private Geary.AccountInformation account;
-    private Geary.RFC822.MailboxAddress? original = null;
+    private Gale.AccountInformation account;
+    private Gale.RFC822.MailboxAddress? original = null;
 
 
     // Must not be a construct property, the value from the template would
@@ -28,7 +28,7 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
 
 
     /** Fired when the user has added or changed the address. */
-    public signal void apply(Geary.RFC822.MailboxAddress mailbox);
+    public signal void apply(Gale.RFC822.MailboxAddress mailbox);
 
     /** Fired when the user wants to remove the address. */
     public signal void remove_address();
@@ -45,7 +45,7 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
      * @param account The account the mailbox will be added to
      * @param display_name A suggestion for the name
      */
-    public MailboxEditorDialog.for_new(Geary.AccountInformation account,
+    public MailboxEditorDialog.for_new(Gale.AccountInformation account,
                                        string? display_name) {
         this.account = account;
         // Translators: Dialog title for adding a sender address to an
@@ -56,8 +56,8 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
         this.focus_widget = this.address_row;
     }
 
-    public MailboxEditorDialog.for_existing(Geary.AccountInformation account,
-                                            Geary.RFC822.MailboxAddress mailbox) {
+    public MailboxEditorDialog.for_existing(Gale.AccountInformation account,
+                                            Gale.RFC822.MailboxAddress mailbox) {
         this.account = account;
         // Translators: Dialog title for editing a sender address of an
         // account
@@ -91,7 +91,7 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
     }
 
     private bool is_duplicate() {
-        var mailbox = new Geary.RFC822.MailboxAddress(
+        var mailbox = new Gale.RFC822.MailboxAddress(
             null, this.address_row.text.strip()
         );
         return (
@@ -113,7 +113,7 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
     [GtkCallback]
     private void on_apply_clicked() {
         apply(
-            new Geary.RFC822.MailboxAddress(
+            new Gale.RFC822.MailboxAddress(
                 this.name_row.text.strip(), this.address_row.text.strip()
             )
         );

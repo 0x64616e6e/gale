@@ -8,7 +8,7 @@
 /**
  * An account editor pane for choosing the kind of account to add.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts_editor_provider_pane.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts_editor_provider_pane.ui")]
 internal class Accounts.EditorProviderPane : EditorPane {
 
 
@@ -36,7 +36,7 @@ internal class Accounts.EditorProviderPane : EditorPane {
     }
 
     [GtkCallback]
-    private void on_provider_chosen(Geary.ServiceProvider provider) {
+    private void on_provider_chosen(Gale.ServiceProvider provider) {
         this.editor.push_pane(new EditorAddPane(this.editor, provider));
     }
 
@@ -46,12 +46,12 @@ internal class Accounts.EditorProviderPane : EditorPane {
 /**
  * Lists the kinds of accounts that can be added.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/accounts-provider-chooser.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/accounts-provider-chooser.ui")]
 internal class Accounts.ProviderChooser : Adw.PreferencesGroup {
 
 
     /** Fired when the user has chosen an email provider. */
-    public signal void provider_chosen(Geary.ServiceProvider provider);
+    public signal void provider_chosen(Gale.ServiceProvider provider);
 
 
     [GtkCallback]

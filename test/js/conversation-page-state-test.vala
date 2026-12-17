@@ -47,7 +47,7 @@ class ConversationPageStateTest : Components.WebViewTestCase<ConversationWebView
         // Pretend the view is higher than its content
         run_javascript("window.innerHeight = 10000");
         assert_within(
-            Util.JS.to_double(run_javascript("geary.getPreferredHeight()")),
+            Util.JS.to_double(run_javascript("gale.getPreferredHeight()")),
             expected,
             // Margins of overflowing content may not count
             20
@@ -55,15 +55,15 @@ class ConversationPageStateTest : Components.WebViewTestCase<ConversationWebView
 
         // Content that was missed must not be cut off
         run_javascript(
-            "geary.getContentHeight = () => 10; window.innerHeight = 20"
+            "gale.getContentHeight = () => 10; window.innerHeight = 20"
         );
         assert_equal<double?>(
-            Util.JS.to_double(run_javascript("geary.getPreferredHeight()")),
+            Util.JS.to_double(run_javascript("gale.getPreferredHeight()")),
             expected
         );
         run_javascript("window.innerHeight = 10000");
         assert_equal<double?>(
-            Util.JS.to_double(run_javascript("geary.getPreferredHeight()")),
+            Util.JS.to_double(run_javascript("gale.getPreferredHeight()")),
             expected
         );
     }

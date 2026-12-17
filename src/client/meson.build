@@ -1,9 +1,9 @@
-# Geary client
+# Gale client
 
-client_package_name = 'geary-client'
+client_package_name = 'gale-client'
 client_api_version = '.'.join([
-  geary_version.split('.')[0],
-  geary_version.split('.')[1]
+  gale_version.split('.')[0],
+  gale_version.split('.')[1]
 ])
 client_package = '@0@-@1@'.format(
   client_package_name,
@@ -189,7 +189,7 @@ client_build_dir = meson.current_build_dir()
 # Generate internal VAPI for unit testing. See Meson issue
 # https://github.com/mesonbuild/meson/issues/1781 for official
 # internal VAPI support.
-client_vala_args = geary_vala_args + client_calendar_vala_args
+client_vala_args = gale_vala_args + client_calendar_vala_args
 client_vala_args += [
   '--internal-header=@0@/@1@-internal.h'.format(
     client_build_dir, client_package_name
@@ -206,10 +206,10 @@ endif
 # Main client application library
 client_lib = shared_library(
   client_package,
-  client_vala_sources + geary_resources,
+  client_vala_sources + gale_resources,
   dependencies: client_dependencies,
   vala_args: client_vala_args,
-  c_args: geary_c_args,
+  c_args: gale_c_args,
   install: true,
   install_dir: client_lib_dir,
 )
@@ -220,14 +220,14 @@ client_lib = shared_library(
 client_internal_header_fixup = custom_target(
   'client_internal_header_fixup',
   output: [
-    'geary-client-internal.h',
-    'geary-client-internal.vapi',
+    'gale-client-internal.h',
+    'gale-client-internal.vapi',
   ],
   command: [
     find_program('sed'),
     '-ibak',
-    's/@0@.h/geary-client-internal.h/g'.format(client_package),
-    '@OUTDIR@/geary-client-internal.vapi',
+    's/@0@.h/gale-client-internal.h/g'.format(client_package),
+    '@OUTDIR@/gale-client-internal.vapi',
   ],
   depends: client_lib
 )

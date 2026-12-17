@@ -12,7 +12,7 @@
  * @see StatusCommand
  */
 
-public class Geary.Imap.StatusData : Object {
+public class Gale.Imap.StatusData : Object {
     // NOTE: This must be negative one; other values won't work well due to how the values are
     // decoded
     public const int UNSET = -1;
@@ -108,7 +108,7 @@ public class Geary.Imap.StatusData : Object {
                             // whatever is used by home.pl (dovecot?)
                             // sends UIDNEXT 0. Just ignore these
                             // since there nothing else that can be
-                            // done. See GNOME/geary#711
+                            // done. See GNOME/gale#711
                             if (valuep.as_int64() == 0) {
                                 warning("Ignoring bad UIDNEXT 0 from server");
                             } else {

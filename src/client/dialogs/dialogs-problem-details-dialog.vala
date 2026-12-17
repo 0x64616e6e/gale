@@ -8,7 +8,7 @@
 /**
  * Displays technical details when a problem has been reported.
  */
-[GtkTemplate (ui = "/org/gnome/Geary/problem-details-dialog.ui")]
+[GtkTemplate (ui = "/io/github/dragosboca/Gale/problem-details-dialog.ui")]
 public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
 
 
@@ -37,17 +37,17 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
     private Components.InspectorLogView log_pane;
     private Components.InspectorSystemView system_pane;
 
-    private Geary.ErrorContext error;
-    private Geary.AccountInformation? account;
-    private Geary.ServiceInformation? service;
+    private Gale.ErrorContext error;
+    private Gale.AccountInformation? account;
+    private Gale.ServiceInformation? service;
 
 
     public ProblemDetailsDialog(Application.Client application,
-                                Geary.ProblemReport report) {
-        Geary.AccountProblemReport? account_report =
-            report as Geary.AccountProblemReport;
-        Geary.ServiceProblemReport? service_report =
-            report as Geary.ServiceProblemReport;
+                                Gale.ProblemReport report) {
+        Gale.AccountProblemReport? account_report =
+            report as Gale.AccountProblemReport;
+        Gale.ServiceProblemReport? service_report =
+            report as Gale.ServiceProblemReport;
 
         this.error = report.error;
         this.account = (account_report != null) ? account_report.account : null;
@@ -188,7 +188,7 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
         }
 
         string clipboard_value = (string) bytes.get_data();
-        if (!Geary.String.is_empty(clipboard_value)) {
+        if (!Gale.String.is_empty(clipboard_value)) {
             get_clipboard().set_text(clipboard_value);
         }
     }
@@ -203,7 +203,7 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
         dialog.title = _("Save As");
         dialog.accept_label = _("_Save");
         dialog.initial_name = new DateTime.now_local().format(
-            "Geary Problem Report - %F %T.txt"
+            "Gale Problem Report - %F %T.txt"
         );
 
         try {

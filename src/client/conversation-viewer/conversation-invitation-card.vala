@@ -15,21 +15,21 @@
  * the organizer by itself, as Google Calendar does, an iMIP reply is
  * sent by email.
  */
-internal class ConversationInvitationCard : Adw.Bin, Geary.BaseInterface {
+internal class ConversationInvitationCard : Adw.Bin, Gale.BaseInterface {
 
 
-    private const string CARD_CLASS = "geary-invitation-card";
+    private const string CARD_CLASS = "gale-invitation-card";
     private const string SELECTED_CLASS = "suggested-action";
     private const int MAX_CONFLICTS_SHOWN = 2;
 
 
     private Calendar.Invitation invitation;
-    private Geary.Account account;
-    private Geary.Email email;
+    private Gale.Account account;
+    private Gale.Email email;
     private Application.Configuration config;
     private GLib.Cancellable cancellable;
 
-    private Gee.List<Geary.RFC822.MailboxAddress> addresses;
+    private Gee.List<Gale.RFC822.MailboxAddress> addresses;
     private Calendar.Invitation.Attendee? attendee = null;
     private Calendar.Invitation.Response response = NEEDS_ACTION;
 
@@ -68,8 +68,8 @@ internal class ConversationInvitationCard : Adw.Bin, Geary.BaseInterface {
 
 
     public ConversationInvitationCard(Calendar.Invitation invitation,
-                                      Geary.Account account,
-                                      Geary.Email email,
+                                      Gale.Account account,
+                                      Gale.Email email,
                                       Application.Configuration config,
                                       GLib.Cancellable cancellable) {
         base_ref();
@@ -174,7 +174,7 @@ internal class ConversationInvitationCard : Adw.Bin, Geary.BaseInterface {
         this.status.add_css_class("dimmed");
         this.join.halign = START;
         // Otherwise the button's padding looks like an indent
-        this.join.add_css_class("geary-invitation-link");
+        this.join.add_css_class("gale-invitation-link");
 
         this.responses.add_css_class("linked");
         this.responses.append(this.accept);
@@ -342,7 +342,7 @@ internal class ConversationInvitationCard : Adw.Bin, Geary.BaseInterface {
                 break;
             }
             names.add(
-                Geary.String.is_empty(conflict.summary)
+                Gale.String.is_empty(conflict.summary)
                 ? _("Untitled event")
                 : "“%s”".printf(conflict.summary)
             );
@@ -461,9 +461,9 @@ internal class ConversationInvitationCard : Adw.Bin, Geary.BaseInterface {
     /** Sends an iMIP reply to the organizer by email. */
     private async void send_reply(Calendar.Invitation.Response response)
         throws GLib.Error {
-        var smtp = this.account.outgoing as Geary.Smtp.ClientService;
+        var smtp = this.account.outgoing as Gale.Smtp.ClientService;
         if (smtp == null || this.invitation.organizer == null) {
-            throw new Geary.EngineError.UNSUPPORTED(
+            throw new Gale.EngineError.UNSUPPORTED(
                 _("A reply cannot be sent to the organizer")
             );
         }
@@ -507,14 +507,14 @@ internal class ConversationInvitationCard : Adw.Bin, Geary.BaseInterface {
             break;
         }
 
-        var reply = new Geary.ComposedEmail(
-            now, new Geary.RFC822.MailboxAddresses.single(from)
+        var reply = new Gale.ComposedEmail(
+            now, new Gale.RFC822.MailboxAddresses.single(from)
         ).set_to(
-            new Geary.RFC822.MailboxAddresses.single(this.invitation.organizer)
+            new Gale.RFC822.MailboxAddresses.single(this.invitation.organizer)
         ).set_subject(subject);
         if (this.email.message_id != null) {
             reply.set_in_reply_to(
-                new Geary.RFC822.MessageIDList.single(this.email.message_id)
+                new Gale.RFC822.MessageIDList.single(this.email.message_id)
             );
         }
         reply.body_text = body + "\n";
@@ -695,7 +695,7 @@ internal class ConversationInvitationCard : Adw.Bin, Geary.BaseInterface {
 
     private static void update_label(Gtk.Label label, string? text) {
         label.label = text ?? "";
-        label.visible = !Geary.String.is_empty(text);
+        label.visible = !Gale.String.is_empty(text);
     }
 
     private static void set_selected(Gtk.Widget button, bool selected) {

@@ -10,8 +10,8 @@ class Accounts.ServiceInformationWidgetTest : TestCase {
 
     private ServiceInformationWidget? widget = null;
     private Application.CommandStack? commands = null;
-    private Geary.ServiceInformation? imap = null;
-    private Geary.ServiceInformation? smtp = null;
+    private Gale.ServiceInformation? imap = null;
+    private Gale.ServiceInformation? smtp = null;
 
 
     public ServiceInformationWidgetTest() {
@@ -28,13 +28,13 @@ class Accounts.ServiceInformationWidgetTest : TestCase {
         this.commands = new Application.CommandStack();
 
         // Use addresses so no DNS lookups are needed
-        this.imap = new Geary.ServiceInformation(Geary.Protocol.IMAP, OTHER);
+        this.imap = new Gale.ServiceInformation(Gale.Protocol.IMAP, OTHER);
         this.imap.host = "127.0.0.1";
         this.imap.port = 993;
-        this.imap.credentials = new Geary.Credentials(
+        this.imap.credentials = new Gale.Credentials(
             PASSWORD, "test@example.com", "secret"
         );
-        this.smtp = new Geary.ServiceInformation(Geary.Protocol.SMTP, OTHER);
+        this.smtp = new Gale.ServiceInformation(Gale.Protocol.SMTP, OTHER);
         this.smtp.host = "127.0.0.1";
         this.smtp.port = 587;
     }
@@ -151,7 +151,7 @@ class Accounts.ServiceInformationWidgetTest : TestCase {
         assert_false(login.visible);
         assert_false(password.visible);
 
-        requirement.selected = Geary.Credentials.Requirement.CUSTOM;
+        requirement.selected = Gale.Credentials.Requirement.CUSTOM;
         assert_true(
             this.widget.service.credentials_requirement == CUSTOM
         );
@@ -160,7 +160,7 @@ class Accounts.ServiceInformationWidgetTest : TestCase {
         assert_true(password.visible);
         assert_false(this.widget.is_valid);
 
-        requirement.selected = Geary.Credentials.Requirement.NONE;
+        requirement.selected = Gale.Credentials.Requirement.NONE;
         assert_null(this.widget.service.credentials);
         assert_equal<uint?>(this.widget.service.port, 25);
         assert_true(this.widget.is_valid);
@@ -168,13 +168,13 @@ class Accounts.ServiceInformationWidgetTest : TestCase {
         undo();
         undo();
         assert_equal<uint?>(
-            requirement.selected, Geary.Credentials.Requirement.USE_INCOMING
+            requirement.selected, Gale.Credentials.Requirement.USE_INCOMING
         );
         assert_false(this.widget.has_changed);
     }
 
     public void read_only() throws GLib.Error {
-        this.imap.credentials = new Geary.Credentials(
+        this.imap.credentials = new Gale.Credentials(
             OAUTH2, "test@example.com", "token"
         );
         this.widget.edit(this.imap, this.commands, false);

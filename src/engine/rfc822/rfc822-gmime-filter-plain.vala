@@ -5,7 +5,7 @@
 */
 
 // Filter to mark quoted text in plain (non-flowed) text
-private class Geary.RFC822.FilterPlain : GMime.Filter {
+private class Gale.RFC822.FilterPlain : GMime.Filter {
     // Invariant: True iff we are either at the beginning of a line, or all characters seen so far
     // have been quote markers.
     private bool in_prefix;
@@ -38,7 +38,7 @@ private class Geary.RFC822.FilterPlain : GMime.Filter {
 
             if (in_prefix) {
                 if (c == '>') {
-                    outbuf[out_index++] = Geary.RFC822.Utils.QUOTE_MARKER;
+                    outbuf[out_index++] = Gale.RFC822.Utils.QUOTE_MARKER;
                     continue;
                 }
 

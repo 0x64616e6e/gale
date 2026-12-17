@@ -240,7 +240,7 @@ public class Sidebar.Tree : Adw.Bin {
 
         this.list_view = new Gtk.ListView(this.selection, factory);
         this.list_view.add_css_class("navigation-sidebar");
-        this.list_view.add_css_class("geary-sidebar");
+        this.list_view.add_css_class("gale-sidebar");
         this.list_view.activate.connect(on_list_activate);
 
         this.child = this.list_view;

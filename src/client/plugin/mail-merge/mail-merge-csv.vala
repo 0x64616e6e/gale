@@ -26,7 +26,7 @@ public errordomain MailMerge.Csv.DataError {
  * To use this class, simply construct an instance start calling
  * {@link read_record}.
  */
-public class MailMerge.Csv.Reader : Geary.BaseObject {
+public class MailMerge.Csv.Reader : Gale.BaseObject {
 
 
     // UTF byte prefixes indicating multi-byte codepoints
