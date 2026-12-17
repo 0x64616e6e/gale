@@ -61,6 +61,8 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     [GtkChild] private unowned Adw.StatusPage multiple_conversations_page;
     [GtkChild] private unowned Adw.Bin composer_page;
 
+    [GtkChild] private unowned Adw.WrapBox label_box;
+
     [GtkChild] private unowned Gtk.ScrolledWindow conversation_scroller;
 
     [GtkChild] internal unowned Gtk.SearchBar conversation_find_bar;
@@ -78,6 +80,13 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
 
     /* Emitted when a new conversation list was removed from this view. */
     public signal void conversation_removed(ConversationListBox list);
+
+    /** Emitted when the user activated one of the conversation's labels. */
+    public signal void label_activated(Geary.EmailLabel label);
+
+    /** Emitted when the user wants a label to be removed. */
+    public signal void label_removed(Geary.App.Conversation conversation,
+                                     Geary.EmailLabel label);
 
 
     static construct {
@@ -279,6 +288,9 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
         this.current_list = list;
         list.show();
 
+        list.conversation.labels_changed.connect(update_labels);
+        update_labels();
+
         // Manually create a Viewport with scroll_to_focus disabled so
         // changing focus (e.g. when an info bar closes) does not cause
         // jumpy scrolling when a row or its web_view is larger than the
@@ -305,6 +317,9 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
         if (this.current_list != null) {
             this.current_list.cancel_conversation_load();
             this.conversation_removed(this.current_list);
+            this.current_list.conversation.labels_changed.disconnect(
+                update_labels
+            );
             this.current_list = null;
         }
         return scrolled_child;
@@ -330,6 +345,72 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
             }
         }
         this.stack.set_visible_child(widget);
+    }
+
+    /** Updates the chips to match the current conversation's labels. */
+    private void update_labels() {
+        var labels = new Gee.ArrayList<Geary.EmailLabel>();
+        if (this.current_list != null) {
+            labels.add_all_iterator(
+                this.current_list.conversation.get_labels().filter(
+                    (label) => label.is_shown_on_email
+                )
+            );
+        }
+
+        // Keep existing chips, so that the focus isn't lost
+        var window = get_root() as Gtk.Window;
+        Gtk.Widget? focus = window != null ? window.get_focus() : null;
+        bool had_focus = false;
+        Gtk.Widget? to_focus = null;
+        var chips = new Gee.HashMap<Geary.EmailLabel,Components.LabelChip>();
+        Gtk.Widget? child = this.label_box.get_first_child();
+        while (child != null) {
+            Gtk.Widget? next = child.get_next_sibling();
+            var chip = (Components.LabelChip) child;
+            if (chip.label in labels) {
+                chip.update();
+                chips.set(chip.label, chip);
+                if (!had_focus || to_focus == null) {
+                    to_focus = chip;
+                }
+            } else {
+                if (focus != null && focus.is_ancestor(chip)) {
+                    had_focus = true;
+                    to_focus = next;
+                }
+                this.label_box.remove(chip);
+            }
+            child = next;
+        }
+
+        Components.LabelChip? previous = null;
+        foreach (var label in labels) {
+            var chip = chips.get(label);
+            if (chip == null) {
+                chip = new_label_chip(label);
+                this.label_box.insert_child_after(chip, previous);
+            } else {
+                this.label_box.reorder_child_after(chip, previous);
+            }
+            previous = chip;
+        }
+        this.label_box.visible = !labels.is_empty;
+
+        if (had_focus && this.current_list != null) {
+            (to_focus ?? this.current_list).child_focus(TAB_FORWARD);
+        }
+    }
+
+    private Components.LabelChip new_label_chip(Geary.EmailLabel label) {
+        var chip = new Components.LabelChip(label);
+        chip.activated.connect((chip) => label_activated(chip.label));
+        chip.removed.connect((chip) => {
+                if (this.current_list != null) {
+                    label_removed(this.current_list.conversation, chip.label);
+                }
+            });
+        return chip;
     }
 
     private void update_bottom_bar() {
