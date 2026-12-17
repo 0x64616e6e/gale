@@ -75,6 +75,30 @@ toastoverlay.narrow toast {
   border-radius: 6px;
 }
 
+inbox-category-bar {
+  padding: 0 6px 6px 6px;
+}
+
+/* Smaller than usual, for more of the names to fit */
+inbox-category-bar toggle-group > toggle {
+  min-width: 18px;
+  min-height: 24px;
+  padding: 3px 7px;
+}
+
+inbox-category-bar toggle-group > separator.vertical {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+inbox-category-bar label {
+  font-size: 0.82em;
+}
+
+inbox-category-bar label.count {
+  opacity: 0.7;
+}
+
 /* Conversation List */
 row.conversation-list {
   padding: 8px 10px;
@@ -112,6 +136,98 @@ row.conversation-list check {
   border-radius: 50%;
   padding: 2px;
   margin: 4px;
+}
+
+row.conversation-list label-strip {
+  font-size: 0.75em;
+}
+
+/* Placed over the first line and its padding, up to the second line */
+row.conversation-list row-actions {
+  margin: -5px -5px 0 0;
+  padding: 1px;
+  border-radius: 999px;
+  background: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent),
+              0 1px 3px 0 rgb(0 0 0 / 15%);
+}
+row.conversation-list row-actions:dir(rtl) {
+  margin: -5px 0 0 -5px;
+}
+
+row.conversation-list row-actions button {
+  min-width: 26px;
+  min-height: 24px;
+  padding: 0;
+  -gtk-icon-size: 16px;
+}
+
+/* Covers the row's padding as well */
+row.conversation-list swipe-backdrop {
+  margin: -8px -10px;
+  padding: 0 24px;
+  border-radius: 6px;
+  color: var(--window-fg-color);
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  transition: background 150ms, color 150ms;
+}
+
+row.conversation-list swipe-backdrop.archive.armed {
+  color: var(--success-fg-color);
+  background: var(--success-bg-color);
+}
+
+row.conversation-list swipe-backdrop.read.armed {
+  color: var(--accent-fg-color);
+  background: var(--accent-bg-color);
+}
+
+/* Labels, see Util.Label.get_color_classes() for the colours */
+
+.geary-label-chip {
+  --label-border-color: color-mix(in srgb, currentColor var(--border-opacity), transparent);
+  border-radius: 999px;
+  font-size: 0.85em;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--label-border-color);
+}
+
+.geary-label-chip.colored {
+  background: var(--label-bg-color);
+  color: var(--label-fg-color);
+}
+
+.geary-label-chip button {
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-weight: normal;
+}
+/* The accent colour may not be visible on that of the label */
+.geary-label-chip button:focus-visible {
+  outline-color: color-mix(in srgb, currentColor 80%, transparent);
+}
+.geary-label-chip button:first-child:dir(ltr),
+.geary-label-chip button:last-child:dir(rtl) {
+  padding-left: 10px;
+}
+.geary-label-chip button:last-child {
+  min-width: 12px;
+  -gtk-icon-size: 12px;
+}
+
+.geary-label-swatch {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 999px;
+  background: var(--label-bg-color);
+  color: var(--label-fg-color);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--window-fg-color) var(--border-opacity), transparent);
+}
+
+.geary-label-list > row.geary-match {
+  background: color-mix(in srgb, currentColor 7%, transparent);
 }
 
 /* ConversationListBox */

@@ -23,6 +23,14 @@ Steps run in order once the main window is up:
   action:NAME        activate an application action over D-Bus, e.g. action:compose
   network:off        take the app offline (network:on: online again)
   cmd:SHELL          run a shell command (GEARY_FAKE_URL is set)
+  restart:SECONDS    quit the app and start it again, then wait
+
+With --wayland the app runs in a private headless compositor that has a
+touchscreen and a touchpad, maximized since there is no way of resizing
+windows (use --display-size). Besides click, rclick, move, key, wait, shot,
+deliver, requests, action and cmd, it has these steps:
+  touch:X1,Y1,X2,Y2[,NAME]   drag a finger, saving NAME.png before letting go
+  pan:X,Y,DX,DY[,NAME]       scroll with two fingers on a touchpad
 
 The {IMAP} and {SMTP} placeholders in type: are replaced by the port
 numbers of fake_mail.py on localhost. Its autoconfig server knows any
@@ -125,12 +133,16 @@ def main():
     p.add_argument("--imap", action="store_true", help="add an IMAP account, see fake_mail.py")
     p.add_argument("--goa", action="store_true",
                    help="add a GNOME Online Accounts account, see fake_goa.py")
+    p.add_argument("--wayland", action="store_true",
+                   help="use a Wayland compositor with touch input")
     p.add_argument("--no-sign-in", action="store_true",
                    help="don't complete the sign-in to Google in the browser")
     p.add_argument("--setting", action="append", default=[], metavar="KEY=VALUE",
                    help="a GSettings key of the app, VALUE in GVariant text format")
     p.add_argument("--days", type=int, default=-1,
                    help="days of mail to download, default is everything")
+    p.add_argument("--more-mail", action="store_true",
+                   help="more than a page of mail in some inbox categories, use --settle 18")
     p.add_argument("--settle", type=float, default=6, help="seconds to wait for the first sync")
     p.add_argument("steps", nargs="*")
     a = p.parse_args()
@@ -154,7 +166,8 @@ def main():
 
 def run(a, out, home, procs):
     build = pathlib.Path(a.build).resolve()
-    server = subprocess.Popen([sys.executable, str(HERE / "fake_gmail.py")],
+    server = subprocess.Popen([sys.executable, str(HERE / "fake_gmail.py")] +
+                              (["--more-mail"] if a.more_mail else []),
                               stdout=subprocess.PIPE, text=True)
     procs.append(server)
     url = "http://127.0.0.1:%d/" % int(server.stdout.readline())
@@ -221,6 +234,8 @@ def run(a, out, home, procs):
         (d / "geary.ini").write_text(IMAP_ACCOUNT.format(imap=imap, smtp=smtp))
     settings = home / "config" / "glib-2.0" / "settings"
     settings.mkdir(parents=True)
+    if a.wayland:
+        a.setting.append("window-maximize=true")
     (settings / "keyfile").write_text(
         "[org/gnome/Geary]\n" + "".join(s + "\n" for s in a.setting))
 
@@ -246,29 +261,45 @@ def run(a, out, home, procs):
         env.update(GIO_USE_PORTALS="1", GIO_USE_NETWORK_MONITOR="portal",
                    GIO_USE_PROXY_RESOLVER="dummy")
 
+    compositor = None
+    if a.wayland:
+        from compositor import Compositor
+        compositor = Compositor(env, a.display_size, open(out / "compositor.log", "w"), procs)
+        env = dict(compositor.env, GDK_BACKEND="wayland", WAYLAND_DISPLAY="gale-ui")
+
     log = open(out / "app.log", "w")
-    app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
-                           env=env, stdout=log, stderr=subprocess.STDOUT)
-    procs.append(app)
+    def start_app():
+        app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
+                               env=env, stdout=log, stderr=subprocess.STDOUT)
+        procs.append(app)
+        return app
+
+    app = start_app()
 
     def xdo(*args):
         return subprocess.run(["xdotool", *map(str, args)], env=env,
                               capture_output=True, text=True).stdout.strip()
 
-    window = None
-    for _ in range(100):
-        found = xdo("search", "--onlyvisible", "--pid", app.pid).split()
-        if found:
-            window = found[0]
-            break
-        if app.poll() is not None:
-            break
-        time.sleep(0.2)
-    if window is None:
+    if compositor:
+        time.sleep(3 + a.settle)
+        return finish(a, out, app, log, run_steps(a, out, url, env, app, compositor))
+
+    def find_window(app):
+        for _ in range(100):
+            found = xdo("search", "--onlyvisible", "--pid", app.pid).split()
+            if found:
+                xdo("windowmove", found[0], 0, 0)
+                xdo("windowfocus", found[0])
+                return found[0]
+            if app.poll() is not None:
+                break
+            time.sleep(0.2)
         print("No window appeared. Log:\n" + (out / "app.log").read_text()[-4000:])
+        return None
+
+    window = find_window(app)
+    if window is None:
         return 1
-    xdo("windowmove", window, 0, 0)
-    xdo("windowfocus", window)
     time.sleep(a.settle)
 
     for step in a.steps:
@@ -317,18 +348,14 @@ def run(a, out, home, procs):
             subprocess.run(["import", "-window", "root", str(out / (arg + ".png"))],
                            env=env, check=True)
             print("saved", out / (arg + ".png"))
-        elif kind == "deliver":
-            urllib.request.urlopen(url + "_test/deliver", data=arg.encode()).read()
-        elif kind == "requests":
-            for r in json.load(urllib.request.urlopen(url + "_test/requests")):
-                if re.search(arg, r["method"] + " " + r["path"]):
-                    print(json.dumps(r))
-        elif kind == "action":
-            subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Geary.Devel",
-                            "--object-path", "/org/gnome/Geary/Devel", "--method",
-                            "org.freedesktop.Application.ActivateAction", arg, "[]", "{}"],
-                           env=env, stdout=subprocess.DEVNULL)
-            time.sleep(0.8)
+        elif kind == "restart":
+            app.terminate()
+            app.wait(20)
+            app = start_app()
+            window = find_window(app)
+            if window is None:
+                return 1
+            time.sleep(float(arg))
         elif kind == "network":
             subprocess.run(["gdbus", "call", "--session", "--dest",
                             "org.freedesktop.portal.Desktop", "--object-path",
@@ -336,12 +363,67 @@ def run(a, out, home, procs):
                             "org.gnome.Geary.Test.SetAvailable", str(arg == "on").lower()],
                            env=env, stdout=subprocess.DEVNULL)
             time.sleep(1)
-        elif kind == "cmd":
-            subprocess.run(arg, shell=True, env=env)
-        else:
+        elif not run_common_step(kind, arg, url, env):
             print("Unknown step", step)
             return 2
 
+    return finish(a, out, app, log)
+
+
+def run_steps(a, out, url, env, app, compositor):
+    for step in a.steps:
+        if app.poll() is not None:
+            print("App exited before step", step)
+            return
+        kind, _, arg = step.partition(":")
+        save = lambda name: (compositor.screenshot(out / (name + ".png")),
+                             print("saved", out / (name + ".png")))
+        if kind in ("touch", "pan"):
+            *numbers, name = (arg + ("," if arg.count(",") == 3 else "")).split(",")
+            getattr(compositor, kind)(
+                *map(float, numbers), (lambda: save(name)) if name else None)
+            time.sleep(0.8)
+        elif kind == "move":
+            compositor.move(*map(float, arg.split(",")))
+            time.sleep(0.5)
+        elif kind in ("click", "rclick"):
+            compositor.click(*map(float, arg.split(",")), 3 if kind == "rclick" else 1)
+            time.sleep(0.6)
+        elif kind == "key":
+            for key in arg.split():
+                compositor.key(key)
+                time.sleep(0.3)
+        elif kind == "wait":
+            time.sleep(float(arg))
+        elif kind == "shot":
+            save(arg)
+        elif not run_common_step(kind, arg, url, env):
+            print("Unknown step", step)
+            return
+
+
+def run_common_step(kind, arg, url, env):
+    """Runs a step that doesn't need a display, if it is one."""
+    if kind == "deliver":
+        urllib.request.urlopen(url + "_test/deliver", data=arg.encode()).read()
+    elif kind == "requests":
+        for r in json.load(urllib.request.urlopen(url + "_test/requests")):
+            if re.search(arg, r["method"] + " " + r["path"]):
+                print(json.dumps(r))
+    elif kind == "action":
+        subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Geary.Devel",
+                        "--object-path", "/org/gnome/Geary/Devel", "--method",
+                        "org.freedesktop.Application.ActivateAction", arg, "[]", "{}"],
+                       env=env, stdout=subprocess.DEVNULL)
+        time.sleep(0.8)
+    elif kind == "cmd":
+        subprocess.run(arg, shell=True, env=env)
+    else:
+        return False
+    return True
+
+
+def finish(a, out, app, log, _=None):
     code = app.poll()
     if code is None:
         app.send_signal(signal.SIGTERM)

@@ -61,6 +61,12 @@ client_vala_sources = files(
   'components/components-inspector-error-view.vala',
   'components/components-inspector-log-view.vala',
   'components/components-inspector-system-view.vala',
+  'components/components-inbox-category-bar.vala',
+  'components/components-label-chip.vala',
+  'components/components-label-color-popover.vala',
+  'components/components-label-dot.vala',
+  'components/components-label-popover.vala',
+  'components/components-label-strip.vala',
   'components/components-placeholder-pane.vala',
   'components/components-preferences-dialog.vala',
   'components/components-problem-report-info-bar.vala',
@@ -89,9 +95,13 @@ client_vala_sources = files(
   'composer/composer-window.vala',
   'composer/spell-check-popover.vala',
 
+  'conversation-list/conversation-list-merged-model.vala',
   'conversation-list/conversation-list-model.vala',
   'conversation-list/conversation-list-participant.vala',
   'conversation-list/conversation-list-row.vala',
+  'conversation-list/conversation-list-row-action.vala',
+  'conversation-list/conversation-list-row-actions.vala',
+  'conversation-list/conversation-list-swipe-backdrop.vala',
   'conversation-list/conversation-list-view.vala',
 
   'conversation-viewer/conversation-contact-popover.vala',
@@ -110,6 +120,7 @@ client_vala_sources = files(
   'folder-list/folder-list-account-branch.vala',
   'folder-list/folder-list-folder-entry.vala',
   'folder-list/folder-list-tree.vala',
+  'folder-list/folder-list-merged-entry.vala',
   'folder-list/folder-list-inboxes-branch.vala',
   'folder-list/folder-list-inbox-folder-entry.vala',
   'folder-list/folder-list-search-branch.vala',
@@ -147,6 +158,7 @@ client_vala_sources = files(
   'util/util-gtk.vala',
   'util/util-i18n.vala',
   'util/util-js.vala',
+  'util/util-label.vala',
   'util/util-migrate.vala',
 )
 

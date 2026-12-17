@@ -52,4 +52,16 @@ public abstract class Geary.InboxCategoryFolder : Geary.Folder {
     /** The inbox this folder is a view of. */
     public abstract Geary.Folder inbox { get; }
 
+
+    /**
+     * Returns the inbox for one of its categories, else the folder given.
+     *
+     * Use this where it only matters which folder is being shown, not
+     * how much of it.
+     */
+    public static Geary.Folder? get_actual_folder(Geary.Folder? folder) {
+        var category = folder as InboxCategoryFolder;
+        return category != null ? category.inbox : folder;
+    }
+
 }

@@ -11,8 +11,10 @@ public class Components.PreferencesDialog : Adw.PreferencesDialog {
 
     [GtkChild] private unowned Adw.SwitchRow autoselect_row;
     [GtkChild] private unowned Adw.SwitchRow display_preview_row;
+    [GtkChild] private unowned Adw.SwitchRow quick_actions_row;
     [GtkChild] private unowned Adw.SwitchRow single_key_shortcuts_row;
     [GtkChild] private unowned Adw.SwitchRow startup_notifications_row;
+    [GtkChild] private unowned Adw.SwitchRow swipe_actions_row;
     [GtkChild] private unowned Adw.SwitchRow trust_images_row;
 
     [GtkChild] private unowned Adw.PreferencesGroup plugins_group;
@@ -115,6 +117,16 @@ public class Components.PreferencesDialog : Adw.PreferencesDialog {
         config.bind(
             Application.Configuration.DISPLAY_PREVIEW_KEY,
             this.display_preview_row,
+            "active"
+        );
+        config.bind(
+            Application.Configuration.QUICK_ACTIONS_KEY,
+            this.quick_actions_row,
+            "active"
+        );
+        config.bind(
+            Application.Configuration.SWIPE_ACTIONS_KEY,
+            this.swipe_actions_row,
             "active"
         );
         config.bind(

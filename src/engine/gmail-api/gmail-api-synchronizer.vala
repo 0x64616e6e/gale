@@ -2090,7 +2090,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         var old_labels = yield apply_change(ids, change, cancellable, true);
         return old_labels.is_empty
             ? null
-            : new LabelRevokable(this, old_labels, change);
+            : new RestoreLabelsRevokable(this, old_labels, change);
     }
 
     /**

@@ -109,6 +109,32 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         }
     }
 
+    /**
+     * When the oldest email loaded from the base folder was received.
+     *
+     * Any conversations that have not been loaded yet are not newer
+     * than this. It is null if nothing has been loaded. This is not
+     * meaningful for search results, since these aren't loaded in order.
+     */
+    public GLib.DateTime? oldest_loaded_date {
+        owned get {
+            // Recently removed email may still be in the window
+            foreach (var id in this.window) {
+                Conversation? conversation =
+                    this.conversations.get_by_email_identifier(id);
+                Email? email = (
+                    conversation != null
+                    ? conversation.get_email_by_id(id)
+                    : null
+                );
+                if (email != null && email.properties != null) {
+                    return email.properties.date_received;
+                }
+            }
+            return null;
+        }
+    }
+
     /** Minimum number of emails large conversations should contain. */
     public int min_window_count {
         get { return _min_window_count; }

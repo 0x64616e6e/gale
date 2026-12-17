@@ -167,8 +167,7 @@ public class Components.SearchFilters : Adw.Bin {
         private const int MAX_CONTACTS = 8;
 
 
-        private Geary.Account account;
-        private Application.ContactStore contacts;
+        private Gee.Collection<Application.AccountContext> contexts;
         private Gtk.ListBox list;
         private Gtk.ScrolledWindow scrolled;
         private GLib.Cancellable? searching = null;
@@ -176,11 +175,9 @@ public class Components.SearchFilters : Adw.Bin {
 
 
         public ContactPopover(string title,
-                              Geary.Account account,
-                              Application.ContactStore contacts) {
+                              Gee.Collection<Application.AccountContext> contexts) {
             base(title);
-            this.account = account;
-            this.contacts = contacts;
+            this.contexts = contexts;
 
             this.list = new_list(out this.scrolled);
             this.list.update_property(
@@ -228,37 +225,47 @@ public class Components.SearchFilters : Adw.Bin {
                 add_contact(rows, _("Me"), null, "me");
             }
             try {
-                if (text == "" && this.account.contact_store != null) {
-                    // Those they are in touch with most
-                    foreach (var contact in
-                             yield this.account.contact_store.search(
-                                 "%",
-                                 Geary.Contact.Importance.RECEIVED_FROM,
-                                 MAX_CONTACTS,
-                                 cancellable
-                             )) {
-                        add_contact(
-                            rows, contact.real_name, contact.email, contact.email
-                        );
-                    }
-                } else if (text != "") {
-                    foreach (var contact in
-                             yield this.contacts.search(
-                                 text,
-                                 Geary.Contact.Importance.SEEN,
-                                 MAX_CONTACTS,
-                                 cancellable
-                             )) {
-                        for (uint i = 0;
-                             i < contact.email_addresses.get_n_items(); i++) {
-                            var mailbox = (Geary.RFC822.MailboxAddress)
-                                contact.email_addresses.get_item(i);
+                // With several accounts, each gets its share of the list
+                int max = int.max(1, MAX_CONTACTS / this.contexts.size);
+                foreach (var context in this.contexts) {
+                    if (text == "") {
+                        if (context.account.contact_store == null) {
+                            continue;
+                        }
+                        // Those they are in touch with most
+                        foreach (var contact in
+                                 yield context.account.contact_store.search(
+                                     "%",
+                                     Geary.Contact.Importance.RECEIVED_FROM,
+                                     max,
+                                     cancellable
+                                 )) {
                             add_contact(
                                 rows,
-                                contact.display_name,
-                                mailbox.address,
-                                mailbox.address
+                                contact.real_name,
+                                contact.email,
+                                contact.email
                             );
+                        }
+                    } else {
+                        foreach (var contact in
+                                 yield context.contacts.search(
+                                     text,
+                                     Geary.Contact.Importance.SEEN,
+                                     max,
+                                     cancellable
+                                 )) {
+                            for (uint i = 0;
+                                 i < contact.email_addresses.get_n_items(); i++) {
+                                var mailbox = (Geary.RFC822.MailboxAddress)
+                                    contact.email_addresses.get_item(i);
+                                add_contact(
+                                    rows,
+                                    contact.display_name,
+                                    mailbox.address,
+                                    mailbox.address
+                                );
+                            }
                         }
                     }
                 }
@@ -281,7 +288,11 @@ public class Components.SearchFilters : Adw.Bin {
                                  string? name,
                                  string? address,
                                  string value) {
-            if (rows.size < MAX_CONTACTS) {
+            bool is_known = Geary.traverse(rows).any(
+                // Several accounts may have the same contact
+                (row) => row.get_data<string>("value") == value
+            );
+            if (!is_known && rows.size < MAX_CONTACTS) {
                 bool has_name = (
                     !Geary.String.is_empty_or_whitespace(name) && name != address
                 );
@@ -664,26 +675,37 @@ public class Components.SearchFilters : Adw.Bin {
         update_chips();
     }
 
-    /** Sets the account to search and its contacts. */
-    public void set_account(Geary.Account? account,
-                            Application.ContactStore? contacts) {
+    /**
+     * Sets the accounts to search.
+     *
+     * With more than one, there is no chip for labels and folders, since
+     * each account has its own.
+     */
+    public void set_accounts(Gee.Collection<Application.AccountContext> contexts) {
         if (this.account != null) {
             this.account.folders_available_unavailable.disconnect(
                 on_folders_changed
             );
         }
-        this.account = account;
+        this.account = null;
         this.factory = null;
-        if (account != null && contacts != null) {
-            account.folders_available_unavailable.connect(on_folders_changed);
+        if (!contexts.is_empty) {
+            var first = Geary.Collection.first(contexts).account;
             this.factory = new Util.Email.SearchExpressionFactory(
-                this.config.get_search_strategy(), account.information, account
+                this.config.get_search_strategy(), first.information, first
             );
-            this.has_labels = (account is Geary.AccountSupport.Labels);
-            set_contact_popover(this.from, contacts);
-            set_contact_popover(this.to, contacts);
-            set_folder_popover(this.label);
-            set_folder_popover(this.folder);
+            set_contact_popover(this.from, contexts);
+            set_contact_popover(this.to, contexts);
+            if (contexts.size == 1) {
+                this.account = first;
+                first.folders_available_unavailable.connect(on_folders_changed);
+                this.has_labels = (first is Geary.AccountSupport.Labels);
+                set_folder_popover(this.label);
+                set_folder_popover(this.folder);
+            } else {
+                this.label.popover = null;
+                this.folder.popover = null;
+            }
 
             var date_popover = new DatePopover(this.factory);
             date_popover.chosen.connect(on_date_chosen);
@@ -981,8 +1003,8 @@ public class Components.SearchFilters : Adw.Bin {
     }
 
     private void set_contact_popover(ValueChip chip,
-                                     Application.ContactStore contacts) {
-        var popover = new ContactPopover(chip.title, this.account, contacts);
+                                     Gee.Collection<Application.AccountContext> contexts) {
+        var popover = new ContactPopover(chip.title, contexts);
         popover.entered.connect(on_text_entered);
         chip.popover = popover;
         connect_popover(chip);

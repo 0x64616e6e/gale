@@ -473,12 +473,8 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
                                                      LabelChange change,
                                                      GLib.Cancellable? cancellable)
         throws GLib.Error {
-        var checked = check_ids(ids);
-        var old_labels = yield this._account.synchronizer.apply_change(
-            checked, change, cancellable
-        );
-        return new LabelRevokable(
-            this._account.synchronizer, old_labels, change
+        return yield this._account.synchronizer.change_labels(
+            check_ids(ids), change, cancellable
         );
     }
 
@@ -622,36 +618,31 @@ internal class Geary.GmailApi.SpamTrashFolder : Folder, FolderSupport.Empty {
 
 
 /**
- * Undoes a label change.
+ * Undoes a change to labels made by {@link Synchronizer.change_labels}.
  *
- * This restores the labels that each message had, rather than applying
- * the opposite of the change to all: undoing adding a label must not
- * remove it from a message that already had it.
+ * This restores the labels that each message had. Applying the opposite
+ * of the change to all would e.g. also remove a label from messages that
+ * already had it when they were moved there.
  */
-internal class Geary.GmailApi.LabelRevokable : Geary.Revokable {
+internal class Geary.GmailApi.RestoreLabelsRevokable : Geary.Revokable {
 
     /** Time after which the change is committed if not done already. */
     internal const int COMMIT_TIMEOUT_SEC = 60;
 
-    // May be kept by the client after the account was closed
+    // May outlive the account, e.g. in a notification
     private GLib.WeakRef synchronizer;
     private Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels;
     private LabelChange change;
     private bool is_committed;
 
 
-    /**
-     * Constructs a new revokable for a change that has been applied.
-     *
-     * The map must contain the labels each message had before.
-     */
-    public LabelRevokable(Synchronizer synchronizer,
-                          Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels,
-                          LabelChange change,
-                          bool is_committed = false) {
+    public RestoreLabelsRevokable(Synchronizer synchronizer,
+                                  Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels,
+                                  LabelChange change,
+                                  bool is_committed = false) {
         base(is_committed ? 0 : COMMIT_TIMEOUT_SEC);
         this.is_committed = is_committed;
-        this.synchronizer = GLib.WeakRef(synchronizer);
+        this.synchronizer.set(synchronizer);
         this.old_labels = old_labels;
         this.change = change;
     }
@@ -678,7 +669,7 @@ internal class Geary.GmailApi.LabelRevokable : Geary.Revokable {
         var synchronizer = this.synchronizer.get() as Synchronizer;
         notify_committed(
             synchronizer != null && !this.is_committed
-            ? new LabelRevokable(
+            ? new RestoreLabelsRevokable(
                 synchronizer, this.old_labels, this.change, true
             )
             : null

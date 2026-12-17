@@ -28,7 +28,8 @@ public class SearchBar : Adw.Bin {
     public bool is_searching_server { get; private set; default = false; }
 
     private Adw.Spinner server_spinner = new Adw.Spinner();
-    private Geary.App.SearchFolder? search_folder = null;
+    private Gee.List<Application.AccountContext> contexts =
+        new Gee.ArrayList<Application.AccountContext>();
     private bool is_updating_entry = false;
 
     private Components.EntryUndo search_undo;
@@ -54,8 +55,6 @@ public class SearchBar : Adw.Bin {
 
         search_bar.notify["search-mode-enabled"].connect(on_search_mode_changed);
 
-        /// Translators: Search entry tooltip
-        this.entry.tooltip_text = _("Search all mail in account for keywords");
         this.entry.update_property(Gtk.AccessibleProperty.LABEL, _("Search"));
         this.entry.search_changed.connect(() => {
             search_text_changed(this.entry.text);
@@ -117,6 +116,8 @@ public class SearchBar : Adw.Bin {
         column.maximum_size = 400;
         column.child = overlay;
 
+        on_information_changed();
+
         search_bar.connect_entry(this.entry);
 
         var box = new Gtk.Box(VERTICAL, 6);
@@ -149,7 +150,15 @@ public class SearchBar : Adw.Bin {
 
     /** Sets the account to be searched and its context. */
     public void set_account(Geary.Account? account,
-                            Application.AccountContext? context) {
+                            Gee.Collection<Application.AccountContext> contexts) {
+        if (this.current_account == account &&
+            this.contexts.size == contexts.size &&
+            this.contexts.contains_all(contexts)) {
+            // Would otherwise close an open popover of a filter
+            on_information_changed();
+            return;
+        }
+
         if (current_account != null) {
             current_account.information.changed.disconnect(
                 on_information_changed
@@ -163,53 +172,63 @@ public class SearchBar : Adw.Bin {
         }
 
         current_account = account;
-        this.filters.set_account(
-            account, context != null ? context.contacts : null
-        );
-
-        if (this.search_folder != null) {
-            this.search_folder.notify["is-searching-remote"].disconnect(
+        foreach (var context in this.contexts) {
+            context.search.notify["is-searching-remote"].disconnect(
                 on_searching_remote_changed
             );
-            this.search_folder.notify["is-searching-local"].disconnect(
+            context.search.notify["is-searching-local"].disconnect(
                 on_searching_local_changed
             );
         }
-        this.search_folder = context != null ? context.search : null;
-        if (this.search_folder != null) {
-            this.search_folder.notify["is-searching-remote"].connect(
+        this.contexts = new Gee.ArrayList<Application.AccountContext>();
+        this.contexts.add_all(contexts);
+        foreach (var context in this.contexts) {
+            context.search.notify["is-searching-remote"].connect(
                 on_searching_remote_changed
             );
-            this.search_folder.notify["is-searching-local"].connect(
+            context.search.notify["is-searching-local"].connect(
                 on_searching_local_changed
             );
         }
+        this.filters.set_accounts(this.contexts);
         on_searching_remote_changed();
 
         on_information_changed(); // Set new account name.
     }
 
     private void on_information_changed() {
-        this.entry.placeholder_text = (
-            this.current_account == null || this.engine.accounts_count == 1
-            ? DEFAULT_SEARCH_TEXT
-            /// Translators: Search entry placeholder, string
-            /// replacement is the name of an account
-            : _("Search %s account").printf(
-                this.current_account.information.display_name
-            )
-        );
+        if (this.engine.accounts_count < 2) {
+            this.entry.placeholder_text = DEFAULT_SEARCH_TEXT;
+        } else if (this.current_account == null) {
+            this.entry.placeholder_text =
+                /// Translators: Search entry placeholder
+                _("Search all accounts");
+            /// Translators: Search entry tooltip
+            this.entry.tooltip_text = _("Search all mail in all accounts for keywords");
+            return;
+        } else {
+            this.entry.placeholder_text =
+                /// Translators: Search entry placeholder, string
+                /// replacement is the name of an account
+                _("Search %s account").printf(
+                    this.current_account.information.display_name
+                );
+        }
+        /// Translators: Search entry tooltip
+        this.entry.tooltip_text = _("Search all mail in account for keywords");
     }
 
     private void on_searching_local_changed() {
-        if (!this.search_folder.is_searching_local) {
+        if (!Geary.traverse(this.contexts).any(
+                (context) => context.search.is_searching_local
+            )) {
             results_updated();
         }
     }
 
     private void on_searching_remote_changed() {
-        this.is_searching_server = (
-            this.search_folder != null && this.search_folder.is_searching_remote
+        this.is_searching_server = Geary.traverse(this.contexts).any(
+            (context) => context.search.is_searching_remote
         );
         this.server_spinner.visible = this.is_searching_server;
     }

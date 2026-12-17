@@ -10,8 +10,12 @@ public class FolderPopover : Gtk.Popover {
     [GtkChild] private unowned Gtk.SearchEntry search_entry;
     [GtkChild] private unowned Gtk.ListBox list_box;
     [GtkChild] private unowned Gtk.Switch move_switch;
+    [GtkChild] private unowned Gtk.Box move_box;
 
     public Geary.Account account {get; set;}
+
+    /** Determines if conversations can only be moved, and not copied. */
+    public bool move_only { get; set; default = false; }
 
     private int filtered_folder_count = 0;
 
@@ -29,6 +33,9 @@ public class FolderPopover : Gtk.Popover {
         // The entry handles Escape, so the popover doesn't get it
         this.search_entry.stop_search.connect(() => popdown());
         config.bind("move-messages-on-tag", this.move_switch, "active");
+        this.bind_property(
+            "move-only", this.move_box, "visible", SYNC_CREATE | INVERT_BOOLEAN
+        );
     }
 
     private void add_folder(Application.FolderContext context, Gee.HashMap<string,string> map) {
@@ -103,7 +110,7 @@ public class FolderPopover : Gtk.Popover {
     private void on_row_activated(Gtk.ListBoxRow? row) {
         if (row != null) {
             Geary.Folder folder = row.get_data<Geary.Folder>("folder");
-            if (this.move_switch.active) {
+            if (this.move_only || this.move_switch.active) {
                 move_conversation(folder);
             } else {
                 copy_conversation(folder);

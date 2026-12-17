@@ -171,7 +171,8 @@ IMAP accounts. Nothing in them refers to `GmailApi` types.
 keeps one instance per label while it is open and updates it in place,
 so instances can be compared and bound to. `list_labels()` has only
 user labels that are not hidden; system labels can only be looked up
-by id. Gmail's "hide in message list" setting is
+by id. `get_label_folder()` and `get_folder_label()` map between a label
+and the folder showing it. Gmail's "hide in message list" setting is
 `EmailLabel.is_shown_on_email`. `list_label_colors()` are the
 combinations Gmail's own colour picker has, since the API rejects any
 colour outside of its palette. Labels are kept in `GmailApiLabelTable`
@@ -202,7 +203,9 @@ applying the opposite change to all of them: undoing "add Work" must
 not remove Work from a message that already had it. That also works
 after the change was committed. Likewise, a change
 that is refused only has its own labels undone, so anything else that
-was changed while waiting for the server is kept.
+was changed while waiting for the server is kept. Since the client
+commits a command's `Revokable` at once, committing it provides another
+one that can still be revoked.
 
 **Categories.** A message has the category of its first `CATEGORY_*`
 label in the order Social, Promotions, Updates, Forums, and is primary

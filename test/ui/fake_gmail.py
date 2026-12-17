@@ -15,7 +15,8 @@ Besides the Gmail API it serves:
   POST /_test/modify     changes labels as if done elsewhere: {"account",
                          "subject", "add": [...], "remove": [...]}
   POST /_test/fail       answers all later requests with an HTTP status,
-                         until it is reset: {"status": 401 or null}
+                         until it is reset: {"status": 401 or null}, if
+                         "account" is also given just those for that one
   GET  /_test/raw/LABEL  the RFC 822 source of all messages with a label,
                          e.g. SENT, as JSON
   GET  /_test/image/NAME a PNG image, for remote images in messages
@@ -38,7 +39,7 @@ ACCOUNTS = {}
 CODES = {}
 UNSUBSCRIBES = []
 UNSUBSCRIBE_PORT = {"port": None}
-FAIL = {"status": None}
+FAIL = {"status": None, "account": None}
 
 SYSTEM = ["INBOX", "SENT", "DRAFT", "SPAM", "TRASH", "STARRED", "IMPORTANT",
           "UNREAD", "CHAT", "CATEGORY_PERSONAL", "CATEGORY_SOCIAL",
@@ -289,9 +290,10 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/token":
-            if FAIL["status"]:
-                return self.reply({"error": "invalid_grant"}, 400)
             form = urllib.parse.parse_qs(data.decode())
+            refreshed = form.get("refresh_token", [""])[0].partition(":")[2]
+            if FAIL["status"] and FAIL["account"] in (None, refreshed):
+                return self.reply({"error": "invalid_grant"}, 400)
             if form["grant_type"][0] == "authorization_code":
                 address = CODES[form["code"][0]]
             else:
@@ -333,7 +335,7 @@ class Handler(BaseHTTPRequestHandler):
                         m["_raw"], policy=email.policy.default)["Subject"]))
                     for m in a.messages.values()]} for a in ACCOUNTS.values()})
         if path == "/_test/fail":
-            FAIL.update(json.loads(data))
+            FAIL.update({"account": None, **json.loads(data)})
             return self.reply(FAIL)
         if path == "/_test/deliver":
             url = "http://127.0.0.1:%d/" % self.server.server_address[1]
@@ -355,9 +357,9 @@ class Handler(BaseHTTPRequestHandler):
                     a.modify(m["id"], body.get("add", []), body.get("remove", []))
             return self.reply({})
 
-        if FAIL["status"]:
-            return self.error(FAIL["status"], "Failing as requested")
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+        if FAIL["status"] and FAIL["account"] in (None, token.partition(":")[2]):
+            return self.error(FAIL["status"], "Failing as requested")
         if not token.startswith("access:"):
             return self.error(401, "Invalid credentials")
         a = ACCOUNTS[token.partition(":")[2]]
@@ -540,7 +542,7 @@ def signed(domain, **headers):
             **{k.replace("_", "-"): v for k, v in headers.items()}}
 
 
-def populate():
+def populate(more_mail=False):
     now = time.time()
     hour, day = 3600, 86400
     work = ACCOUNTS["robin@example.com"] = Account("robin@example.com", "Robin Example")
@@ -550,7 +552,10 @@ def populate():
     launch = work.add_label("Projects/Launch", "#16a766", "#ffffff")["id"]
     travel = work.add_label("Travel", "#fad165", "#594c05")["id"]
     receipts = work.add_label("Receipts", "#f691b3", "#711a36")["id"]
-    work.add_label("Waiting for a reply from somebody")
+    waiting = work.add_label("Waiting for a reply from somebody")["id"]
+    # Hard to read in these colours, and the same as the light background
+    urgent = work.add_label("Urgent", "#ffad46", "#ffffff")["id"]
+    paper = work.add_label("Paper", "#ffffff", "#c2c2c2")["id"]
     work.add_label("Old stuff", labelListVisibility="labelHide")
     work.send_as.append({
         "sendAsEmail": "hello@example.com", "displayName": "Example Support",
@@ -601,7 +606,8 @@ def populate():
            "ATTENDEE;CN=Robin Example;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:robin@example.com\r\n"
            "END:VEVENT\r\nEND:VCALENDAR\r\n" % (start, start, end)).encode()
     put(work, 1 * hour, "Kofi Mensah <kofi@example.net>", "Invitation: Design sync",
-        "Kofi has invited you to Design sync.", ["INBOX", "UNREAD", P],
+        "Kofi has invited you to Design sync.",
+        ["INBOX", "UNREAD", P, waiting, urgent, paper, travel, project],
         attach=[("invite.ics", "text/calendar", ics)])
     put(work, 2 * day, "Sky Rail <tickets@rail.example>", "Your tickets to Lyon",
         "Coach 12, seats 41 and 42.\nDeparts 08:14.", ["INBOX", U, travel, receipts, "STARRED"])
@@ -644,6 +650,34 @@ def populate():
             "the preview has something to show.\n\nBest,\n%s" % (i + 1, who),
             ["INBOX", P] + (["UNREAD"] if i % 5 == 0 else []) +
             ([receipts] if i % 7 == 0 else []) + (["STARRED"] if i % 11 == 3 else []))
+    # More than one page (50 conversations) of some categories. This takes
+    # a while to sync, so only do it if asked to.
+    for label, count, every, senders, titles in (
+            (M, 110, 0.4, ["Kettle & Co <news@shop.example>",
+                           "Cinema Club <hello@cinema.example>",
+                           "Garden Supplies <offers@garden.example>"],
+             ["Weekend offers", "New this week", "Last chance to save", "Members' evening"]),
+            (U, 60, 0.7, ["Build Bot <ci@example.net>",
+                          "Parcel Service <tracking@parcels.example>",
+                          "City Power <billing@power.example>"],
+             ["Build report", "Your parcel is on its way", "Your monthly statement"]),
+            (S, 25, 1.6, ["Photo Circle <notify@photos.example>",
+                          "Book Friends <hello@books.example>"],
+             ["New photos for you", "Somebody liked your review"]),
+            (F, 25, 1.7, ["Desktop List <list@lists.example>"],
+             ["[desktop] Weekly summary", "[desktop] Request for comments"])):
+        for i in range(count if more_mail else 0):
+            put(work, (2.2 + i * every) * day, senders[i % len(senders)],
+                "%s (%d)" % (titles[i % len(titles)], i + 1),
+                "This is automatic message number %d." % (i + 1),
+                ["INBOX", label] + (["UNREAD"] if i % 9 == 0 else []))
+    # A conversation in two categories
+    order = put(work, 50 * hour, "Parcel Service <tracking@parcels.example>",
+                "Question about your parcel", "We couldn't find your address.",
+                ["INBOX", U])
+    put(work, 49 * hour, "Yuki Sato <yuki@example.net>", "Re: Question about your parcel",
+        "I have told them where to find us.\n\nYuki", ["INBOX", P],
+        headers={"In-Reply-To": order["_msgid"], "References": order["_msgid"]})
     put(work, 3 * day, "Prince of Somewhere <prince@spam.example>", "You have won",
         "Please send your details.", ["SPAM", "UNREAD"])
     put(work, 4 * day, "Old News <old@example.net>", "Last year's calendar",
@@ -655,11 +689,18 @@ def populate():
     put(home, 30 * hour, "City Library <loans@library.example>", "Two books are due soon",
         "Please return them by Friday.", ["INBOX", U],
         headers={"List-Unsubscribe": "<https://library.example/mail?id=7>"})
+    # A page of these goes back much further than one of the other account
+    for i in range(80 if more_mail else 0):
+        put(home, (2.5 + i * 1.3) * day, "Aunt Vera <vera@example.org>",
+            "Postcard (%d)" % (i + 1), "This is postcard number %d." % (i + 1),
+            ["INBOX", P])
 
 
 if __name__ == "__main__":
-    populate()
+    args = sys.argv[1:]
+    populate("--more-mail" in args)
     serve_unsubscribe()
-    server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 0), Handler)
+    ports = [int(a) for a in args if a.isdigit()]
+    server = ThreadingHTTPServer(("127.0.0.1", ports[0] if ports else 0), Handler)
     print(server.server_address[1], flush=True)
     server.serve_forever()

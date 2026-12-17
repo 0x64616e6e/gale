@@ -583,7 +583,9 @@ public class Application.Client : Adw.Application {
 
             // Nothing is selected if there were no accounts before
             MainWindow? main = this.last_active_main_window;
-            if (main != null && main.selected_folder == null) {
+            if (main != null &&
+                main.selected_folder == null &&
+                main.merged_view == NONE) {
                 select_first_inbox(main);
             }
         }
@@ -730,9 +732,7 @@ public class Application.Client : Adw.Application {
             );
         }
         if (account == null) {
-            account = Geary.Collection.first(
-                this.controller.get_account_contexts()
-            );
+            account = this.controller.get_default_account_context();
         }
         if (account != null) {
             Composer.Widget composer = yield this.controller.compose_blank(

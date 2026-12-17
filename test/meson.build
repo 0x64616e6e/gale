@@ -89,6 +89,7 @@ test_client_sources = [
   'client/accounts/accounts-service-information-widget-test.vala',
   'client/application/application-certificate-manager-test.vala',
   'client/application/application-client-test.vala',
+  'client/application/application-command-test.vala',
   'client/application/application-configuration-test.vala',
   'client/components/components-entry-undo-test.vala',
   'client/components/components-validator-test.vala',
@@ -97,10 +98,13 @@ test_client_sources = [
   'client/composer/composer-link-popover-test.vala',
   'client/composer/composer-web-view-test.vala',
   'client/composer/composer-widget-test.vala',
+  'client/conversation-list/conversation-list-merged-model-test.vala',
+  'client/conversation-list/conversation-list-row-action-test.vala',
   'client/conversation-viewer/conversation-unsubscriber-test.vala',
   'client/util/util-cache-test.vala',
   'client/util/util-email-test.vala',
   'client/util/util-js-test.vala',
+  'client/util/util-label-test.vala',
 
   'js/components-page-state-test.vala',
   'js/composer-page-state-test.vala',
@@ -229,9 +233,9 @@ test_integration_bin = executable('test-integration',
 test(
   'engine-tests',
   test_engine_bin,
-  # Some wait for time to pass, for example for a request to be retried
-  timeout: 120,
-  depends: [ engine_lib ]
+  depends: [ engine_lib ],
+  # Takes close to the default of 30 s even when nothing else is running
+  timeout: 120
 )
 test(
   'client-tests',

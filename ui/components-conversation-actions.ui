@@ -50,6 +50,13 @@
             <property name="icon_name">folder-symbolic</property>
           </object>
         </child>
+        <!-- Only for accounts with labels, where the above is for these -->
+        <child>
+          <object class="GtkMenuButton" id="move_message_button">
+            <property name="visible">False</property>
+            <property name="icon_name">folder-symbolic</property>
+          </object>
+        </child>
       </object>
     </child>
     <child>

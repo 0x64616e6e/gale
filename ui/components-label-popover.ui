@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0"/>
+  <template class="ComponentsLabelPopover" parent="GtkPopover">
+    <child>
+      <object class="GtkBox">
+        <property name="margin-start">6</property>
+        <property name="margin-end">6</property>
+        <property name="margin-top">6</property>
+        <property name="margin-bottom">6</property>
+        <property name="orientation">vertical</property>
+        <property name="spacing">6</property>
+        <child>
+          <object class="GtkSearchEntry" id="search_entry">
+            <!-- Translators: Placeholder of the entry for finding a label, or entering the name of a new one -->
+            <property name="placeholder-text" translatable="yes">Find or create a label</property>
+            <signal name="activate" handler="on_search_activate" swapped="no"/>
+            <signal name="changed" handler="on_search_changed" swapped="no"/>
+            <signal name="stop-search" handler="on_stop_search" swapped="no"/>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="error_label">
+            <property name="visible">False</property>
+            <property name="wrap">True</property>
+            <property name="xalign">0</property>
+            <property name="max-width-chars">30</property>
+            <property name="margin-start">6</property>
+            <property name="margin-end">6</property>
+            <property name="accessible-role">alert</property>
+            <style>
+              <class name="error"/>
+              <class name="caption"/>
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkScrolledWindow" id="scrolled">
+            <property name="width-request">280</property>
+            <property name="propagate-natural-height">True</property>
+            <property name="max-content-height">320</property>
+            <property name="hscrollbar-policy">never</property>
+            <child>
+              <object class="GtkListBox" id="label_list">
+                <property name="valign">start</property>
+                <property name="selection-mode">none</property>
+                <signal name="row-activated" handler="on_row_activated" swapped="no"/>
+                <signal name="keynav-failed" handler="on_keynav_failed" swapped="no"/>
+                <child type="placeholder">
+                  <object class="GtkLabel">
+                    <!-- Translators: Shown instead of the list of labels when there are none yet -->
+                    <property name="label" translatable="yes">There are no labels yet. Type a name to create one.</property>
+                    <property name="wrap">True</property>
+                    <property name="justify">center</property>
+                    <property name="max-width-chars">24</property>
+                    <property name="margin-start">12</property>
+                    <property name="margin-end">12</property>
+                    <property name="margin-top">18</property>
+                    <property name="margin-bottom">18</property>
+                    <style>
+                      <class name="dimmed"/>
+                    </style>
+                  </object>
+                </child>
+                <style>
+                  <class name="navigation-sidebar"/>
+                  <class name="geary-label-list"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="apply_button">
+            <!-- Translators: Button label, applies changes made to the labels of conversations -->
+            <property name="label" translatable="yes">_Apply</property>
+            <property name="use-underline">True</property>
+            <property name="sensitive">False</property>
+            <signal name="clicked" handler="on_apply" swapped="no"/>
+            <style>
+              <class name="suggested-action"/>
+            </style>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>

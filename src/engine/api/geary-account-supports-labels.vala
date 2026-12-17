@@ -52,6 +52,22 @@ public interface Geary.AccountSupport.Labels : Geary.Account {
     public abstract EmailLabel? get_label(string id);
 
     /**
+     * Returns the folder that contains the email with a label, if any.
+     *
+     * @see get_folder_label
+     */
+    public abstract Folder? get_label_folder(EmailLabel label);
+
+    /**
+     * Returns the label that email in a folder has in common, if any.
+     *
+     * This is null for folders that don't present a label, such as
+     * search results. Like {@link get_label}, this may return system
+     * labels.
+     */
+    public abstract EmailLabel? get_folder_label(Folder folder);
+
+    /**
      * Returns the colours that may be used for labels.
      *
      * The service accepts only these colours.

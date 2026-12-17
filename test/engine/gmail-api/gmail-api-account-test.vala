@@ -706,6 +706,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("paging_and_nested_labels", paging_and_nested_labels);
         add_test("mark_and_archive", mark_and_archive);
         add_test("archive_revoke", archive_revoke);
+        add_test("move_revoke", move_revoke);
         add_test("trash_revoke_committed", trash_revoke_committed);
         add_test("trash_and_delete", trash_and_delete);
         add_test("incremental_sync", incremental_sync);
@@ -726,6 +727,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("send", send);
         add_test("restart_offline_folders", restart_offline_folders);
         add_test("labels", labels);
+        add_test("label_folders", label_folders);
         add_test("labels_refreshed", labels_refreshed);
         add_test("labels_restart", labels_restart);
         add_test("labels_upgrade", labels_upgrade);
@@ -733,6 +735,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("label_created_remotely", label_created_remotely);
         add_test("email_labels", email_labels);
         add_test("change_email_labels", change_email_labels);
+        add_test("change_email_labels_committed", change_email_labels_committed);
         add_test("change_email_labels_rejected", change_email_labels_rejected);
         add_test("change_email_labels_invalid", change_email_labels_invalid);
         add_test("create_label", create_label);
@@ -944,6 +947,36 @@ class Geary.GmailApi.AccountTest : TestCase {
         close_folder(inbox);
     }
 
+    public void move_revoke() throws GLib.Error {
+        sync();
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        var ids = new Gee.ArrayList<EmailIdentifier>();
+        foreach (var email in list(inbox)) {
+            ids.add(email.id);
+        }
+
+        ((FolderSupport.Move) inbox).move_email_async.begin(
+            ids,
+            get_folder("Work", "Clients").path,
+            null,
+            this.async_completion
+        );
+        var revokable = ((FolderSupport.Move) inbox).move_email_async.end(
+            async_result()
+        );
+        assert_equal<int?>(inbox.properties.email_total, 0);
+
+        revokable.revoke_async.begin(null, this.async_completion);
+        revokable.revoke_async.end(async_result());
+        assert_equal<int?>(inbox.properties.email_total, 2);
+        assert_false("Label_1" in this.server.messages.get("m1").labels);
+        // Already had it before being moved
+        assert_true("Label_1" in this.server.messages.get("m2").labels);
+
+        close_folder(inbox);
+    }
+
     // The client commits right after executing a command, and undoes
     // it using the revokable it gets from that
     public void trash_revoke_committed() throws GLib.Error {
@@ -979,6 +1012,56 @@ class Geary.GmailApi.AccountTest : TestCase {
         assert_false(committed.valid);
 
         close_folder(inbox);
+    }
+
+    public void label_folders() throws GLib.Error {
+        sync();
+        var labels = (AccountSupport.Labels) this.account;
+        var folder = get_folder("Work", "Clients");
+        var label = labels.get_label("Label_1");
+
+        assert_true(labels.get_label_folder(label) == folder);
+        assert_true(labels.get_folder_label(folder) == label);
+        assert_equal(
+            labels.get_folder_label(get_folder("INBOX")).id, "INBOX"
+        );
+        // Only made to contain the nested label, and not a label at all
+        assert_null(labels.get_folder_label(get_folder("Work")));
+        assert_null(labels.get_folder_label(get_folder("All Mail")));
+    }
+
+    public void change_email_labels_committed() throws GLib.Error {
+        sync();
+        var labels = (AccountSupport.Labels) this.account;
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        var ids = new Gee.ArrayList<EmailIdentifier>();
+        foreach (var email in list(inbox)) {
+            ids.add(email.id);
+        }
+        close_folder(inbox);
+
+        labels.change_email_labels.begin(
+            ids, Collection.single(labels.get_label("Label_1")), null, null,
+            this.async_completion
+        );
+        var revokable = labels.change_email_labels.end(async_result());
+        assert_true("Label_1" in this.server.messages.get("m1").labels);
+
+        Geary.Revokable? committed = null;
+        revokable.committed.connect((updated) => { committed = updated; });
+        revokable.commit_async.begin(null, this.async_completion);
+        revokable.commit_async.end(async_result());
+        assert_false(revokable.valid);
+        assert_non_null(committed);
+        assert_true(committed.valid);
+
+        committed.revoke_async.begin(null, this.async_completion);
+        committed.revoke_async.end(async_result());
+        assert_false("Label_1" in this.server.messages.get("m1").labels);
+        // Already had it
+        assert_true("Label_1" in this.server.messages.get("m2").labels);
+        assert_false(committed.valid);
     }
 
     public void trash_and_delete() throws GLib.Error {
@@ -1845,6 +1928,13 @@ class Geary.GmailApi.AccountTest : TestCase {
         var social = get_category(SOCIAL);
         assert_true(primary.category == InboxCategory.PRIMARY);
         assert_true(primary.inbox == get_folder("INBOX"));
+        assert_true(
+            InboxCategoryFolder.get_actual_folder(primary) == primary.inbox
+        );
+        assert_true(
+            InboxCategoryFolder.get_actual_folder(primary.inbox) == primary.inbox
+        );
+        assert_null(InboxCategoryFolder.get_actual_folder(null));
         assert_equal<int?>(primary.used_as, Geary.Folder.SpecialUse.INBOX);
         assert_false(primary.path.equal_to(primary.inbox.path));
         assert_true(this.account.get_folder(primary.path) == primary);

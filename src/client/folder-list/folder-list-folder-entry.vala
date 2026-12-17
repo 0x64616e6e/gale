@@ -7,10 +7,12 @@
 // A folder of any type in the folder list.
 public class FolderList.FolderEntry :
     FolderList.AbstractFolderEntry,
-    Sidebar.EmphasizableEntry {
+    Sidebar.EmphasizableEntry,
+    Sidebar.LabelEntry {
 
 
     private Application.FolderContext context;
+    private Geary.AccountSupport.Labels? labelled;
     private bool has_new;
 
 
@@ -19,12 +21,19 @@ public class FolderList.FolderEntry :
         this.context = context;
         this.context.notify.connect(on_context_changed);
         this.has_new = false;
+        this.labelled = context.folder.account as Geary.AccountSupport.Labels;
+        if (this.labelled != null) {
+            this.labelled.labels_changed.connect(on_labels_changed);
+        }
         this.folder.properties.notify[Geary.FolderProperties.PROP_NAME_EMAIL_TOTAL].connect(on_counts_changed);
         this.folder.properties.notify[Geary.FolderProperties.PROP_NAME_EMAIL_UNREAD].connect(on_counts_changed);
     }
 
     ~FolderEntry() {
         this.context.notify.disconnect(on_context_changed);
+        if (this.labelled != null) {
+            this.labelled.labels_changed.disconnect(on_labels_changed);
+        }
         this.folder.properties.notify[Geary.FolderProperties.PROP_NAME_EMAIL_TOTAL].disconnect(on_counts_changed);
         this.folder.properties.notify[Geary.FolderProperties.PROP_NAME_EMAIL_UNREAD].disconnect(on_counts_changed);
     }
@@ -34,22 +43,29 @@ public class FolderList.FolderEntry :
     }
 
     public override string? get_sidebar_tooltip() {
+        return get_count_description(
+            this.folder.properties.email_total,
+            this.folder.properties.email_unread
+        );
+    }
+
+    internal static string get_count_description(int total, int unread) {
         // Translators: Label displaying total number of email
         // messages in a folder. String substitution is the actual
         // number.
         string total_msg = ngettext(
-            "%d message", "%d messages", folder.properties.email_total
-        ).printf(folder.properties.email_total);
+            "%d message", "%d messages", total
+        ).printf(total);
 
-        if (folder.properties.email_unread == 0)
+        if (unread == 0)
             return total_msg;
 
         // Translators: Label displaying number of unread email
         // messages in a folder. String substitution is the actual
         // number.
         string unread_msg = ngettext(
-            "%d unread", "%d unread", folder.properties.email_unread
-        ).printf(folder.properties.email_unread);
+            "%d unread", "%d unread", unread
+        ).printf(unread);
 
         // Translators: This string represents the divider between two
         // messages: "n messages" and "n unread", shown in the folder
@@ -65,6 +81,15 @@ public class FolderList.FolderEntry :
 
     public override string to_string() {
         return "FolderEntry: " + get_sidebar_name();
+    }
+
+    public Geary.EmailLabel? get_sidebar_label() {
+        Geary.EmailLabel? label = (
+            this.labelled != null
+            ? this.labelled.get_folder_label(this.folder)
+            : null
+        );
+        return label != null && label.is_user_label ? label : null;
     }
 
     public bool is_emphasized() {
@@ -98,6 +123,12 @@ public class FolderList.FolderEntry :
 
     private void on_context_changed() {
         entry_changed();
+    }
+
+    private void on_labels_changed() {
+        if (get_sidebar_label() != null) {
+            entry_changed();
+        }
     }
 
 }

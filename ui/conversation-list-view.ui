@@ -8,6 +8,8 @@
             <property name="name">conversation-list</property>
             <property name="selection-mode">single</property>
             <property name="activate-on-single-click">false</property>
+            <!-- Otherwise Tab would open every conversation in turn -->
+            <property name="tab-behavior">item</property>
             <style>
               <class name="navigation-sidebar"/>
             </style>

@@ -12,8 +12,15 @@ public class FolderList.SearchBranch : Sidebar.RootOnlyBranch {
         base(new SearchEntry(folder, engine));
     }
 
-    public Geary.App.SearchFolder get_search_folder() {
-        return (Geary.App.SearchFolder) ((SearchEntry) get_root()).folder;
+    /** Creates a branch for searching all accounts. */
+    public SearchBranch.for_all() {
+        base(new SearchAllEntry());
+    }
+
+    /** Returns the folder for the results, null if for all accounts. */
+    public Geary.App.SearchFolder? get_search_folder() {
+        var entry = get_root() as SearchEntry;
+        return entry != null ? (Geary.App.SearchFolder) entry.folder : null;
     }
 }
 
