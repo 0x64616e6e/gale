@@ -350,10 +350,13 @@ namespace Live {
             if (received == null) {
                 return;
             }
-            check(
-                received.get_message().get_html_body(null).contains("žluťoučký 🫖"),
-                "its HTML body is intact"
-            );
+            string? html = received.get_message().get_html_body(null);
+            bool intact = html != null && html.contains("žluťoučký 🫖");
+            check(intact, "its HTML body is intact");
+            if (!intact) {
+                note(html ?? "(no HTML body)");
+                note(received.body.buffer.to_string());
+            }
             check(received.email_flags.is_unread(), "it is unread");
             var ids = Geary.Collection.single(received.id);
             var categories = yield b.account.get_email_categories(ids, null);

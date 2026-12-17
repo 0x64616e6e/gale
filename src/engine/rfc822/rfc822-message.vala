@@ -323,12 +323,10 @@ public class Geary.RFC822.Message : BaseObject, EmailHeaderSet {
 
         Gee.List<GMime.Object> body_parts = new Gee.LinkedList<GMime.Object>();
 
-        // Share the body charset between plain and HTML parts, so we
-        // don't need to work it out twice. This doesn't work for the
-        // content encoding however since the HTML encoding may need
-        // to be different, e.g. if it contains lines longer than
-        // allowed by RFC822/SMTP.
-        string? body_charset = null;
+        // Work out the charset and encoding of the plain and HTML parts
+        // separately. The HTML may have characters the plain text does
+        // not, e.g. in an image's alternative text, which would be
+        // lost if it used the same charset.
 
         // Body: text format (optional)
         if (email.body_text != null) {
@@ -346,9 +344,6 @@ public class Geary.RFC822.Message : BaseObject, EmailHeaderSet {
                 warning("Error creating text body part: %s", err.message);
             }
             if (body_text != null) {
-                body_charset = body_text.get_content_type().get_parameter(
-                    "charset"
-                );
                 body_parts.add(body_text);
             }
         }
@@ -437,7 +432,7 @@ public class Geary.RFC822.Message : BaseObject, EmailHeaderSet {
             try {
                 body_html = yield body_data_to_part(
                     email.body_html.data,
-                    body_charset,
+                    null,
                     "text/html",
                     false,
                     constraint,

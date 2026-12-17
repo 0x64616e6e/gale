@@ -61,6 +61,7 @@ This is the second line.
         add_test("get_searchable_body", get_searchable_body);
         add_test("get_searchable_recipients", get_searchable_recipients);
         add_test("from_composed_email", from_composed_email);
+        add_test("from_composed_email_html_charset", from_composed_email_html_charset);
         add_test("from_composed_email_inline_attachments", from_composed_email_inline_attachments);
         add_test("from_composed_email_calendar", from_composed_email_calendar);
         add_test("get_rfc822_buffer", get_rfc822_buffer);
@@ -340,6 +341,24 @@ This is the second line.
         foreach (var line in message_data.split("\n")) {
             assert_true(line.length < 1000, line);
         }
+    }
+
+    public void from_composed_email_html_charset() throws GLib.Error {
+        var from = new RFC822.MailboxAddress("Sender", "sender@example.com");
+        var composed = new Geary.ComposedEmail(
+            new GLib.DateTime.now_local(),
+            new Geary.RFC822.MailboxAddresses.single(from)
+        ).set_to(new Geary.RFC822.MailboxAddresses.single(from));
+        composed.body_text = "hello";
+        composed.body_html = "<p>hello <img alt=\"žluťoučký 🫖\"></p>";
+
+        this.message_from_composed_email.begin(
+            composed, this.async_completion
+        );
+        var message = message_from_composed_email.end(async_result());
+        assert_true(
+            message.get_html_body(null).contains("žluťoučký 🫖"), "html body"
+        );
     }
 
     public void from_composed_email() throws GLib.Error {
