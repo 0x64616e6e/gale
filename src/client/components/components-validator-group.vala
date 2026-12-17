@@ -19,6 +19,9 @@ public class Components.ValidatorGroup : GLib.Object, GLib.ListModel, Gtk.Builda
     public signal void activated(Validator validator);
 
     public void add_validator(Validator validator) {
+        // Validity also changes without the target being edited, e.g.
+        // when a slow check completes after the target lost focus
+        validator.state_changed.connect(on_validator_state_changed);
         validator.changed.connect(on_validator_changed);
         validator.activated.connect(on_validator_activated);
         this.validators.add(validator);
@@ -28,13 +31,25 @@ public class Components.ValidatorGroup : GLib.Object, GLib.ListModel, Gtk.Builda
         this.changed(validator);
     }
 
+    private void on_validator_state_changed(Validator validator,
+                                            Validator.Trigger reason,
+                                            Validator.Validity prev_state) {
+        this.changed(validator);
+    }
+
     private void on_validator_activated(Validator validator) {
         this.activated(validator);
     }
 
+    /**
+     * Determines if all validators are valid.
+     *
+     * Validators for hidden widgets are not taken into account, since
+     * there is nothing the user could do about them.
+     */
     public bool is_valid() {
         foreach (unowned var validator in this.validators) {
-            if (validator.is_valid)
+            if (((Gtk.Widget) validator.target).visible && !validator.is_valid)
                 return false;
         }
 
