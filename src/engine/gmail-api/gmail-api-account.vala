@@ -1064,6 +1064,13 @@ internal class Geary.GmailApi.Account : Geary.Account,
     private void on_synced() {
         this.api.sync_succeeded();
         set_online(true);
+        // Nothing else asks again for what could not be fetched
+        foreach (var folder in this.api_folders.values) {
+            folder.retry_older();
+        }
+        foreach (var folder in this.category_folders.values) {
+            folder.retry_older();
+        }
     }
 
     private void on_sync_failed(GLib.Error err) {

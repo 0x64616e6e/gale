@@ -309,6 +309,10 @@ public abstract class Geary.Folder : BaseObject, Logging.Source {
      *
      * If true, the folder's total does not include email on the server
      * that may be obtained by listing past the oldest known email.
+     *
+     * This is notified when it is worth trying to obtain some again,
+     * even if the value has not changed, such as after a network
+     * problem.
      */
     public virtual bool may_have_older_email {
         get { return false; }

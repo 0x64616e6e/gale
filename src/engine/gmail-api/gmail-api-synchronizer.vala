@@ -38,13 +38,31 @@ internal class Geary.GmailApi.LabelChange : BaseObject {
         }
     }
 
-    /** Returns the change that undoes this one. */
-    public LabelChange inverse() {
+    /**
+     * Returns the change that undoes this one for a message.
+     *
+     * This depends on the labels the message had before, since labels
+     * it already had must not be removed from it.
+     */
+    public LabelChange inverse(Gee.Collection<string> old_labels) {
         var inverse = new LabelChange();
-        inverse.to_add.add_all(this.to_remove);
-        inverse.to_remove.add_all(this.to_add);
-        inverse.trash = this.untrash;
-        inverse.untrash = this.trash;
+        if (this.trash && !(Label.TRASH in old_labels)) {
+            inverse.untrash = true;
+            if (Label.SPAM in old_labels) {
+                inverse.to_add.add(Label.SPAM);
+            }
+        }
+        inverse.trash = this.untrash && Label.TRASH in old_labels;
+        foreach (string label in this.to_remove) {
+            if (label in old_labels) {
+                inverse.to_add.add(label);
+            }
+        }
+        foreach (string label in this.to_add) {
+            if (!(label in old_labels)) {
+                inverse.to_remove.add(label);
+            }
+        }
         return inverse;
     }
 
@@ -128,6 +146,13 @@ internal class Geary.GmailApi.OlderMail : BaseObject {
 
     /** Determines if there is no more mail to fetch. */
     public bool exhausted { get; set; default = false; }
+
+    /**
+     * Determines if the last attempt to fetch some failed.
+     *
+     * Whoever was asking for it will have given up then.
+     */
+    public bool has_failed { get; set; default = false; }
 
     /** Message ids that have been listed but not processed yet. */
     internal Gee.List<string> pending = new Gee.LinkedList<string>();
@@ -2062,7 +2087,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         var old_labels = yield apply_change(ids, change, cancellable, true);
         return old_labels.is_empty
             ? null
-            : new RestoreLabelsRevokable(this, old_labels, change);
+            : new LabelRevokable(this, old_labels, change);
     }
 
     /**
@@ -2078,22 +2103,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         var inverses = new Gee.HashMap<string,LabelChange>();
         var ids = new Gee.HashMultiMap<string,EmailIdentifier>();
         foreach (var entry in old_labels.entries) {
-            var inverse = new LabelChange();
-            var key = new GLib.StringBuilder();
-            foreach (string label in change.to_remove) {
-                if (label in entry.value) {
-                    inverse.to_add.add(label);
-                    key.append_printf("+%s ", label);
-                }
-            }
-            foreach (string label in change.to_add) {
-                if (!(label in entry.value)) {
-                    inverse.to_remove.add(label);
-                    key.append_printf("-%s ", label);
-                }
-            }
-            inverses.set(key.str, inverse);
-            ids.set(key.str, entry.key);
+            var inverse = change.inverse(entry.value);
+            string key = inverse.to_string();
+            inverses.set(key, inverse);
+            ids.set(key, entry.key);
         }
         foreach (var entry in inverses.entries) {
             yield apply_change(ids.get(entry.key), entry.value, cancellable);
@@ -2312,6 +2325,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             throw err;
         } catch (GLib.Error err) {
             debug("Unable to fetch older mail: %s", err.message);
+            older.has_failed = true;
         }
         return false;
     }
