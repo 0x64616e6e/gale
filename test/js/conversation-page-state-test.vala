@@ -24,12 +24,48 @@ class ConversationPageStateTest : Components.WebViewTestCase<ConversationWebView
         add_test("is_descendant_of_with_class", is_descendant_of_with_class);
         add_test("is_descendant_of_no_match", is_descendant_of_no_match);
         add_test("is_descendant_of_lax", is_descendant_of_lax);
+        add_test("preferred_height_fits_content", preferred_height_fits_content);
 
         try {
             ConversationWebView.load_resources();
         } catch (GLib.Error err) {
             GLib.assert_not_reached();
         }
+    }
+
+    public void preferred_height_fits_content() throws GLib.Error {
+        // The second element overflows the body
+        load_body_fixture(
+            """<p style="height: 2000px">eels</p>
+            <div style="height: 0"><p style="height: 2000px">more</p></div>"""
+        );
+        double expected = Util.JS.to_double(
+            run_javascript("document.documentElement.scrollHeight")
+        );
+        assert_true(expected > 4000);
+
+        // Pretend the view is higher than its content
+        run_javascript("window.innerHeight = 10000");
+        assert_within(
+            Util.JS.to_double(run_javascript("geary.getPreferredHeight()")),
+            expected,
+            // Margins of overflowing content may not count
+            20
+        );
+
+        // Content that was missed must not be cut off
+        run_javascript(
+            "geary.getContentHeight = () => 10; window.innerHeight = 20"
+        );
+        assert_equal<double?>(
+            Util.JS.to_double(run_javascript("geary.getPreferredHeight()")),
+            expected
+        );
+        run_javascript("window.innerHeight = 10000");
+        assert_equal<double?>(
+            Util.JS.to_double(run_javascript("geary.getPreferredHeight()")),
+            expected
+        );
     }
 
     public void is_deceptive_text_not_url() throws GLib.Error {
