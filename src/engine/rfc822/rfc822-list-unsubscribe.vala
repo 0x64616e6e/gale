@@ -62,7 +62,9 @@ public class Geary.RFC822.ListUnsubscribe : BaseObject {
      * Returns the ways of unsubscribing for a message, if any.
      *
      * Only the results of checking signatures by the server with the
-     * given id are used. If null, the most recent results are used.
+     * given id are used. If null, i.e. it isn't known what the
+     * receiving server calls itself, then none are, since any there
+     * are may have been made up by the sender.
      */
     public static ListUnsubscribe? from_header(Header header,
                                                string? auth_server_id = null) {
@@ -104,12 +106,15 @@ public class Geary.RFC822.ListUnsubscribe : BaseObject {
     internal static bool is_signed(Header header,
                                    string[] names,
                                    string? auth_server_id) {
+        if (auth_server_id == null) {
+            return false;
+        }
+
         string? results = null;
         foreach (string value in header.get_raw_headers(HEADER_RESULTS)) {
             // Servers add these at the top, so any but the first one
             // may as well have been made up by the sender
-            if (auth_server_id == null ||
-                Ascii.stri_equal(get_server_id(value), auth_server_id)) {
+            if (Ascii.stri_equal(get_server_id(value), auth_server_id)) {
                 results = value;
                 break;
             }
@@ -120,10 +125,7 @@ public class Geary.RFC822.ListUnsubscribe : BaseObject {
 
         var signatures = new Gee.ArrayList<Gee.Map<string,string>>();
         foreach (string value in header.get_raw_headers(HEADER_DKIM)) {
-            var tags = parse_tags(value);
-            if (covers(tags["h"], names)) {
-                signatures.add(tags);
-            }
+            signatures.add(parse_tags(value));
         }
 
         string[] parts = split_results(results);
@@ -132,10 +134,20 @@ public class Geary.RFC822.ListUnsubscribe : BaseObject {
             if (result["dkim"] != "pass") {
                 continue;
             }
+            // If the result could be about more than one signature then
+            // all need to cover the headers. Otherwise a copy of a
+            // valid one, changed to claim more than it signs, would do.
+            bool is_covered = false;
             foreach (var signature in signatures) {
                 if (is_result_for(result, signature)) {
-                    return true;
+                    is_covered = covers(signature["h"], names);
+                    if (!is_covered) {
+                        break;
+                    }
                 }
+            }
+            if (is_covered) {
+                return true;
             }
         }
         return false;
@@ -325,7 +337,8 @@ public class Geary.RFC822.ListUnsubscribe : BaseObject {
             !GLib.Regex.match_simple(
                 "^[^\\s[:cntrl:],;:<>()\"\\[\\]\\\\@]+@[^\\s[:cntrl:],;:@]+$", address
             ) ||
-            !MailboxAddress.is_valid_address(address)) {
+            !MailboxAddress.is_valid_address(address) ||
+            has_invisible_chars(address)) {
             return;
         }
         var mailbox = new MailboxAddress(null, address);
@@ -370,6 +383,19 @@ public class Geary.RFC822.ListUnsubscribe : BaseObject {
             uri.get_host() != null &&
             Inet.is_public_host(uri.get_host())
         );
+    }
+
+    /** Determines if a value may look different from what it is. */
+    private static bool has_invisible_chars(string value) {
+        unichar c;
+        int index = 0;
+        while (value.get_next_char(ref index, out c)) {
+            // Includes those changing the direction of text
+            if (c.type() == FORMAT || !c.isprint()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static bool has_control_chars(string value) {

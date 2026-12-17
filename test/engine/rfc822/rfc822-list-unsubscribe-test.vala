@@ -125,7 +125,8 @@ class Geary.RFC822.ListUnsubscribeTest : TestCase {
         string[] values = {
             "mailto:root@localhost", "mailto:root@nas.local",
             "mailto:a@news.example,b@news.example",
-            "mailto:a@news.example%0ABcc:%20b@news.example"
+            "mailto:a@news.example%0ABcc:%20b@news.example",
+            "mailto:a@%E2%80%AEelpmaxe.swen", "mailto:a%FF@news.example"
         };
         foreach (string value in values) {
             assert_true(
@@ -146,7 +147,7 @@ class Geary.RFC822.ListUnsubscribeTest : TestCase {
     public void one_click() throws GLib.Error {
         assert_true(load(RESULTS + DKIM + HTTPS + POST).is_one_click);
         assert_true(
-            load(RESULTS + DKIM + HTTPS + POST, "mx.example.org").is_one_click
+            load(RESULTS + DKIM + HTTPS + POST, "MX.example.org").is_one_click
         );
         // Identity may be for a sub-domain, and there may be several
         assert_true(load(
@@ -203,6 +204,14 @@ class Geary.RFC822.ListUnsubscribeTest : TestCase {
         assert_false(load(
             RESULTS.replace("@news.example", "@evilnews.example") + DKIM + HTTPS + POST
         ).is_one_click);
+        // A copy of a valid signature that claims to cover more
+        string valid = DKIM.replace("List-Unsubscribe-Post", "Subject");
+        assert_false(load(
+            RESULTS + DKIM + valid + HTTPS + POST
+        ).is_one_click);
+        assert_false(load(
+            RESULTS + valid + DKIM + HTTPS + POST
+        ).is_one_click);
     }
 
     public void one_click_forged_results() throws GLib.Error {
@@ -211,6 +220,10 @@ class Geary.RFC822.ListUnsubscribeTest : TestCase {
         assert_false(load(real + RESULTS + DKIM + HTTPS + POST).is_one_click);
         assert_false(load(
             RESULTS + DKIM + HTTPS + POST, "mx.google.com"
+        ).is_one_click);
+        // Unknown server, so the results may be from anyone
+        assert_false(load(
+            RESULTS + DKIM + HTTPS + POST, null
         ).is_one_click);
         // In a comment or a quoted string
         assert_false(load(
@@ -228,7 +241,8 @@ class Geary.RFC822.ListUnsubscribeTest : TestCase {
         ).is_one_click);
     }
 
-    private ListUnsubscribe? load(string headers, string? server = null)
+    private ListUnsubscribe? load(string headers,
+                                  string? server = "mx.example.org")
         throws GLib.Error {
         return ListUnsubscribe.from_header(
             new Header(
