@@ -881,7 +881,6 @@ public class Application.MainWindow :
                 }
 
             }
-            this.previous_non_search_folder = null;
             if (to_select != null) {
                 this.select_folder.begin(
                     to_select, is_interactive
@@ -890,6 +889,8 @@ public class Application.MainWindow :
                 select_first_inbox(is_interactive);
             }
         }
+        // Another folder may have been selected since then
+        this.previous_non_search_folder = null;
         this.folder_list.remove_search();
 
         foreach (var context in this.controller.get_account_contexts()) {
@@ -1129,6 +1130,8 @@ public class Application.MainWindow :
         this.search_bar.notify["is-searching-server"].connect(
             update_empty_search_page
         );
+        // There's no other signal if there were no results before either
+        this.search_bar.results_updated.connect(update_empty_search_page);
         this.conversation_list_toolbar_view.add_top_bar(this.search_bar);
 
         // Folder list
@@ -2312,7 +2315,17 @@ public class Application.MainWindow :
     }
 
     private void on_folder_selected(Geary.Folder? folder) {
+        bool is_leaving_search = (
+            folder != null &&
+            folder.used_as != SEARCH &&
+            this.selected_folder != null &&
+            this.selected_folder.used_as == SEARCH
+        );
         this.select_folder.begin(folder, true);
+        if (is_leaving_search) {
+            // Otherwise the filters would seem to apply to this folder
+            this.search_bar.search_mode_enabled = false;
+        }
     }
 
     private void on_select_inbox(SimpleAction action, Variant? parameter) {
@@ -2347,13 +2360,13 @@ public class Application.MainWindow :
             /// Translators: Sub-title label for placeholder when no
             /// conversations were found, the string is a list of
             /// filters, for example "From: jane, Unread"
-            description = _("Nothing matches all filters: %s.").printf(filters);
+            description = _("Nothing matches these filters: %s.").printf(filters);
         } else {
             /// Translators: Sub-title label for placeholder when no
             /// conversations were found. The first string is what the
             /// user is searching for, the second one a list of
             /// filters, for example "From: jane, Unread"
-            description = _("Nothing matches “%s” and all filters: %s.").printf(
+            description = _("Nothing matches “%s” with these filters: %s.").printf(
                 text, filters
             );
         }

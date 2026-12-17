@@ -25,6 +25,9 @@ public class Components.SearchFilters : Adw.Bin {
     private abstract class FilterPopover : Gtk.Popover {
 
 
+        /** The chip this is for. */
+        public weak ValueChip? chip = null;
+
         protected Gtk.Box content {
             get; private set;
             default = new Gtk.Box(Gtk.Orientation.VERTICAL, 12);
@@ -378,6 +381,8 @@ public class Components.SearchFilters : Adw.Bin {
 
         private Adw.ToggleGroup comparison = new Adw.ToggleGroup();
         private Gtk.Calendar calendar = new Gtk.Calendar();
+        private Util.Email.SearchToken? since = null;
+        private Util.Email.SearchToken? until = null;
 
 
         /** Fired when an operator for a date has been chosen. */
@@ -419,7 +424,16 @@ public class Components.SearchFilters : Adw.Bin {
             this.comparison.homogeneous = true;
             this.content.append(this.comparison);
 
-            this.calendar.day_selected.connect(() => {
+            this.comparison.notify["active-name"].connect(update_calendar);
+            this.content.append(this.calendar);
+
+            // Not applied when selecting a day, since the calendar
+            // doesn't tell if that is the one that already was, so it
+            // would be impossible to choose today
+            var apply_button = new Gtk.Button();
+            apply_button.label = _("Apply");
+            apply_button.add_css_class("suggested-action");
+            apply_button.clicked.connect(() => {
                 popdown();
                 chosen(
                     this.comparison.active_name + ":" +
@@ -427,17 +441,39 @@ public class Components.SearchFilters : Adw.Bin {
                     false
                 );
             });
-            this.content.append(this.calendar);
-            this.content.append(this.remove_button);
+
+            var buttons = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
+            buttons.homogeneous = true;
+            buttons.append(this.remove_button);
+            buttons.append(apply_button);
+            this.content.append(buttons);
         }
 
         public void prepare(Util.Email.SearchToken? since,
                             Util.Email.SearchToken? until) {
+            this.since = since;
+            this.until = until;
             this.remove_button.visible = (since != null || until != null);
             // They are likely to want to add the other one
             this.comparison.active_name = (
                 since != null && until == null ? "before" : "after"
             );
+            update_calendar();
+        }
+
+        /** Shows the date already in use, or today. */
+        private void update_calendar() {
+            var token = (
+                this.comparison.active_name == "after" ? this.since : this.until
+            );
+            GLib.DateTime? date = null;
+            if (token != null) {
+                date = (
+                    Util.Email.SearchExpressionFactory.parse_date(token.value) ??
+                    Util.Email.SearchExpressionFactory.parse_age(token.value)
+                );
+            }
+            this.calendar.set_date(date ?? new GLib.DateTime.now_local());
         }
 
     }
@@ -447,22 +483,33 @@ public class Components.SearchFilters : Adw.Bin {
     private class ValueChip : Adw.Bin {
 
 
+        /** The name of the operator to add. */
+        public string operator { get; construct; }
+
         public string title { get; construct; }
 
         public FilterPopover? popover {
             get { return (FilterPopover?) this.button.popover; }
-            set { this.button.popover = value; }
+            set {
+                this.button.popover = value;
+                if (value != null) {
+                    value.chip = this;
+                }
+            }
         }
 
         /** The active token, if any. */
         public Util.Email.SearchToken? token = null;
 
+        /** The text shown for what is active, if any. */
+        public string? active_text { get; private set; default = null; }
+
         private Gtk.MenuButton button = new Gtk.MenuButton();
         private Gtk.Label label = new Gtk.Label(null);
 
 
-        public ValueChip(string title) {
-            Object(title: title);
+        public ValueChip(string operator, string title) {
+            Object(operator: operator, title: title);
         }
 
         construct {
@@ -477,6 +524,7 @@ public class Components.SearchFilters : Adw.Bin {
         }
 
         public void set_value(string? text) {
+            this.active_text = text;
             this.label.label = text ?? this.title;
             this.tooltip_text = (
                 text != null && text.char_count() > MAX_CHIP_CHARS ? text : null
@@ -537,6 +585,11 @@ public class Components.SearchFilters : Adw.Bin {
     private Util.Email.SearchToken? until = null;
     private ToggleChip[] toggles = {};
 
+    // What chips showed the last time, null if not active
+    private Gee.Map<Gtk.Widget,string?> shown_values =
+        new Gee.HashMap<Gtk.Widget,string?>();
+    private Gtk.Widget? chip_to_show = null;
+
 
     /** Fired when a chip was used to change the query. */
     public signal void query_changed(string query);
@@ -556,17 +609,15 @@ public class Components.SearchFilters : Adw.Bin {
         this.chips.append(this.extra_chips);
 
         /// Translators: Button label, filters a search by sender
-        this.from = new ValueChip(C_("Search filter", "From"));
+        this.from = new ValueChip("from", C_("Search filter", "From"));
         this.chips.append(this.from);
         /// Translators: Button label, filters a search by recipient
-        this.to = new ValueChip(C_("Search filter", "To"));
+        this.to = new ValueChip("to", C_("Search filter", "To"));
         this.chips.append(this.to);
         /// Translators: Button label, filters a search by subject
-        this.subject = new ValueChip(C_("Search filter", "Subject"));
+        this.subject = new ValueChip("subject", C_("Search filter", "Subject"));
         var subject_popover = new TextPopover(this.subject.title);
-        subject_popover.entered.connect((text) => {
-            set_text_operator(this.subject, "subject", text);
-        });
+        subject_popover.entered.connect(on_text_entered);
         this.subject.popover = subject_popover;
         connect_popover(this.subject);
         this.chips.append(this.subject);
@@ -582,13 +633,13 @@ public class Components.SearchFilters : Adw.Bin {
         add_toggle("is:starred", C_("Search filter", "Starred"));
 
         /// Translators: Button label, filters a search by label
-        this.label = new ValueChip(C_("Search filter", "Label"));
+        this.label = new ValueChip("label", C_("Search filter", "Label"));
         this.chips.append(this.label);
         /// Translators: Button label, filters a search by folder
-        this.folder = new ValueChip(C_("Search filter", "Folder"));
+        this.folder = new ValueChip("in", C_("Search filter", "Folder"));
         this.chips.append(this.folder);
         /// Translators: Button label, filters a search by date
-        this.date = new ValueChip(C_("Search filter", "Date"));
+        this.date = new ValueChip("after", C_("Search filter", "Date"));
         this.chips.append(this.date);
 
         // No scrollbar since it would cover the chips. Being able to
@@ -629,10 +680,10 @@ public class Components.SearchFilters : Adw.Bin {
                 this.config.get_search_strategy(), account.information, account
             );
             this.has_labels = (account is Geary.AccountSupport.Labels);
-            set_contact_popover(this.from, "from", contacts);
-            set_contact_popover(this.to, "to", contacts);
-            set_folder_popover(this.label, "label");
-            set_folder_popover(this.folder, "in");
+            set_contact_popover(this.from, contacts);
+            set_contact_popover(this.to, contacts);
+            set_folder_popover(this.label);
+            set_folder_popover(this.folder);
 
             var date_popover = new DatePopover(this.factory);
             date_popover.chosen.connect(on_date_chosen);
@@ -643,6 +694,13 @@ public class Components.SearchFilters : Adw.Bin {
                 );
             });
             this.date.popover = date_popover;
+        } else {
+            // They would keep the account alive
+            foreach (var chip in new ValueChip[] {
+                    this.from, this.to, this.label, this.folder, this.date
+                }) {
+                chip.popover = null;
+            }
         }
         update_chips();
     }
@@ -745,12 +803,66 @@ public class Components.SearchFilters : Adw.Bin {
         }
         update_extra_chips(extras);
 
+        Gtk.Widget? added = null;
+        foreach (var chip in value_chips) {
+            if (update_shown(chip, chip.active_text)) {
+                added = chip;
+            }
+        }
+        foreach (var chip in this.toggles) {
+            if (update_shown(chip, chip.token != null ? chip.operator : null)) {
+                added = chip;
+            }
+        }
+        if (added != null) {
+            show_chip(added);
+        } else if (labels.length == 0 && this.get_focus_child() == null) {
+            scroll_to_start();
+        }
+
         bool has_folders = (
             this.account != null && !list_folders(this.account).is_empty
         );
         this.label.visible = has_folders && this.has_labels;
         this.folder.visible = has_folders && !this.has_labels;
         this.sensitive = (this.factory != null);
+    }
+
+    /** Returns true if a chip is active, but wasn't the same before. */
+    private bool update_shown(Gtk.Widget chip, string? value) {
+        bool is_new = (value != null && this.shown_values.get(chip) != value);
+        this.shown_values.set(chip, value);
+        return is_new;
+    }
+
+    /** Scrolls to a chip, since typed ones may not be visible. */
+    private void show_chip(Gtk.Widget chip) {
+        bool is_waiting = (this.chip_to_show != null);
+        this.chip_to_show = chip;
+        if (!is_waiting) {
+            // Its size changes with its label, but only after this is
+            // called for the next frame, so wait for the one after that
+            bool is_next = false;
+            add_tick_callback((widget, clock) => {
+                if (!is_next) {
+                    is_next = true;
+                    return GLib.Source.CONTINUE;
+                }
+                var filters = (SearchFilters) widget;
+                ((Gtk.Viewport) filters.scrolled.child).scroll_to(
+                    filters.chip_to_show, null
+                );
+                filters.chip_to_show = null;
+                return GLib.Source.REMOVE;
+            });
+        }
+    }
+
+    private void scroll_to_start() {
+        var adjustment = this.scrolled.hadjustment;
+        adjustment.value = (
+            get_direction() == RTL ? adjustment.upper : adjustment.lower
+        );
     }
 
     /** Has a chip show a token, returns false if none can. */
@@ -857,49 +969,37 @@ public class Components.SearchFilters : Adw.Bin {
 
         if (is_changed && this.get_focus_child() == null) {
             // Show those just added
-            var adjustment = this.scrolled.hadjustment;
-            adjustment.value = (
-                get_direction() == RTL ? adjustment.upper : adjustment.lower
-            );
+            scroll_to_start();
         }
     }
 
     private void add_toggle(string operator, string title) {
         var chip = new ToggleChip(operator, title);
-        chip.clicked.connect(() => {
-            if (this.factory != null && chip.active != (chip.token != null)) {
-                replace(chip.token, chip.active ? chip.operator : null);
-            }
-        });
+        chip.clicked.connect(on_toggle_clicked);
         this.toggles += chip;
         this.chips.append(chip);
     }
 
     private void set_contact_popover(ValueChip chip,
-                                     string name,
                                      Application.ContactStore contacts) {
         var popover = new ContactPopover(chip.title, this.account, contacts);
-        popover.entered.connect((text) => {
-            set_text_operator(chip, name, text);
-        });
+        popover.entered.connect(on_text_entered);
         chip.popover = popover;
         connect_popover(chip);
     }
 
-    private void set_folder_popover(ValueChip chip, string name) {
+    private void set_folder_popover(ValueChip chip) {
         var popover = new FolderPopover(this.account, chip.title);
-        popover.chosen.connect((folder) => {
-            set_text_operator(chip, name, get_folder_value(folder));
-        });
+        popover.chosen.connect(on_folder_chosen);
         chip.popover = popover;
         connect_popover(chip);
     }
 
-    private void set_text_operator(ValueChip chip, string name, string value) {
+    private void set_text_operator(ValueChip chip, string value) {
         replace(
             chip.token,
             "%s:%s".printf(
-                name, Util.Email.SearchExpressionFactory.quote_value(value)
+                chip.operator, Util.Email.SearchExpressionFactory.quote_value(value)
             )
         );
     }
@@ -1083,6 +1183,8 @@ public class Components.SearchFilters : Adw.Bin {
         int number = int.parse(value);
         switch (value.get_char(value.index_of_nth_char(value.char_count() - 1)).tolower()) {
         case 'd':
+            /// Translators: A period of time, for example in "Last 7
+            /// days" or "Older than 7 days". Same for those below.
             return ngettext("%d day", "%d days", number).printf(number);
         case 'w':
             return ngettext("%d week", "%d weeks", number).printf(number);
@@ -1104,19 +1206,42 @@ public class Components.SearchFilters : Adw.Bin {
     }
 
     private void connect_popover(ValueChip chip) {
-        chip.popover.removed.connect(() => {
-            if (chip.token != null) {
-                replace(chip.token, null);
-            }
-        });
-        chip.popover.map.connect(() => {
-            var text = chip.popover as TextPopover;
-            if (text != null) {
-                text.prepare(chip.token != null ? chip.token.value : null);
-            } else {
-                ((FolderPopover) chip.popover).prepare(chip.token != null);
-            }
-        });
+        chip.popover.removed.connect(on_filter_removed);
+        chip.popover.map.connect(on_popover_map);
+    }
+
+    // These are not lambdas, since ones using a chip would keep it and
+    // this widget alive
+
+    private void on_toggle_clicked(Gtk.Button button) {
+        var chip = (ToggleChip) button;
+        if (this.factory != null && chip.active != (chip.token != null)) {
+            replace(chip.token, chip.active ? chip.operator : null);
+        }
+    }
+
+    private void on_text_entered(TextPopover popover, string text) {
+        set_text_operator(popover.chip, text);
+    }
+
+    private void on_folder_chosen(FolderPopover popover, Geary.Folder folder) {
+        set_text_operator(popover.chip, get_folder_value(folder));
+    }
+
+    private void on_filter_removed(FilterPopover popover) {
+        if (popover.chip.token != null) {
+            replace(popover.chip.token, null);
+        }
+    }
+
+    private void on_popover_map(Gtk.Widget popover) {
+        var chip = ((FilterPopover) popover).chip;
+        var text = popover as TextPopover;
+        if (text != null) {
+            text.prepare(chip.token != null ? chip.token.value : null);
+        } else {
+            ((FolderPopover) popover).prepare(chip.token != null);
+        }
     }
 
     private void on_date_chosen(string operator, bool is_only) {

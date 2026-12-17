@@ -115,6 +115,13 @@ public class Geary.App.SearchFolder :
     public SearchQuery? query { get; protected set; default = null; }
 
     /**
+     * Determines if local email is being searched for a new query.
+     *
+     * Until done, the contents are those for the previous query.
+     */
+    public bool is_searching_local { get; private set; default = false; }
+
+    /**
      * Determines if the server is being asked for more results.
      *
      * Local results are available before that.
@@ -191,6 +198,7 @@ public class Geary.App.SearchFolder :
             this.executing = new GLib.Cancellable();
 
             this.query = query;
+            this.is_searching_local = true;
             reset_remote();
             this.update.begin();
         }
@@ -206,6 +214,7 @@ public class Geary.App.SearchFolder :
         this.executing = new GLib.Cancellable();
 
         this.query = null;
+        this.is_searching_local = false;
         reset_remote();
         var old_ids = this.ids;
 
@@ -507,6 +516,10 @@ public class Geary.App.SearchFolder :
             // all good
         } catch (GLib.Error mutex_err) {
             warning("Error acquiring lock: %s", mutex_err.message);
+        }
+
+        if (!cancellable.is_cancelled()) {
+            this.is_searching_local = false;
         }
 
         var remote = this.account as AccountSupport.RemoteSearch;

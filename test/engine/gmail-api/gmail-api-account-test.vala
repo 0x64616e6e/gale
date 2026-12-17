@@ -2517,9 +2517,23 @@ class Geary.GmailApi.AccountTest : TestCase {
         folder.update_query(
             new_query(new SearchQuery.EmailTextTerm(FROM, EXACT, "nobody"))
         );
-        wait_for(() => folder.properties.email_total == 0);
+        assert_true(folder.is_searching_local);
+        wait_for(() => !folder.is_searching_local);
+        assert_false(folder.is_searching_local);
         assert_equal<int?>(folder.properties.email_total, 0);
+
+        // Also told when finished if there were no results before
+        bool is_notified = false;
+        folder.notify["is-searching-local"].connect(() => {
+            is_notified = !folder.is_searching_local;
+        });
+        folder.update_query(
+            new_query(new SearchQuery.EmailTextTerm(FROM, EXACT, "somebody"))
+        );
+        wait_for(() => is_notified);
+        assert_true(is_notified);
         folder.clear_query();
+        assert_false(folder.is_searching_local);
     }
 
     public void search_folders() throws GLib.Error {

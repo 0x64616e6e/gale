@@ -37,6 +37,9 @@ public class SearchBar : Adw.Bin {
 
     public signal void search_text_changed(string search_text);
 
+    /** Fired when the results are those for the current query. */
+    public signal void results_updated();
+
     /** Fired when the results should be focused. */
     public signal void focus_results();
 
@@ -83,6 +86,20 @@ public class SearchBar : Adw.Bin {
                 this.filters.update(this.entry.text);
             }
         });
+
+        // The inner bar only does this for the entry. In a narrow window
+        // it would go back to the folder list instead.
+        var filter_keys = new Gtk.ShortcutController();
+        filter_keys.add_shortcut(
+            new Gtk.Shortcut(
+                new Gtk.KeyvalTrigger(Gdk.Key.Escape, 0),
+                new Gtk.CallbackAction(() => {
+                    this.search_mode_enabled = false;
+                    return Gdk.EVENT_STOP;
+                })
+            )
+        );
+        this.filters.add_controller(filter_keys);
 
         // In the entry since anywhere else it would move the results
         this.server_spinner.halign = END;
@@ -154,11 +171,17 @@ public class SearchBar : Adw.Bin {
             this.search_folder.notify["is-searching-remote"].disconnect(
                 on_searching_remote_changed
             );
+            this.search_folder.notify["is-searching-local"].disconnect(
+                on_searching_local_changed
+            );
         }
         this.search_folder = context != null ? context.search : null;
         if (this.search_folder != null) {
             this.search_folder.notify["is-searching-remote"].connect(
                 on_searching_remote_changed
+            );
+            this.search_folder.notify["is-searching-local"].connect(
+                on_searching_local_changed
             );
         }
         on_searching_remote_changed();
@@ -176,6 +199,12 @@ public class SearchBar : Adw.Bin {
                 this.current_account.information.display_name
             )
         );
+    }
+
+    private void on_searching_local_changed() {
+        if (!this.search_folder.is_searching_local) {
+            results_updated();
+        }
     }
 
     private void on_searching_remote_changed() {
