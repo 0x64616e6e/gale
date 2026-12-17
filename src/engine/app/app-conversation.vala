@@ -82,6 +82,16 @@ public class Geary.App.Conversation : BaseObject {
      */
     public signal void email_flags_changed(Geary.Email email);
 
+    /**
+     * Fired when the result of {@link get_labels} may have changed.
+     *
+     * As well as labels being added to or removed from email in this
+     * conversation, this is also fired when one of the labels has been
+     * renamed or re-coloured. It is not fired when email is added or
+     * removed, see {@link appended} and {@link trimmed}.
+     */
+    public signal void labels_changed();
+
 
     /**
      * Constructs a conversation relative to the given base folder.
@@ -130,6 +140,24 @@ public class Geary.App.Conversation : BaseObject {
      */
     public bool is_flagged() {
         return has_flag(Geary.EmailFlags.FLAGGED);
+    }
+
+    /**
+     * Returns all labels applied to any email in the conversation.
+     *
+     * Labels are sorted by name. This is always empty if the account
+     * is not a {@link AccountSupport.Labels}.
+     */
+    public Gee.List<EmailLabel> get_labels() {
+        var labels = new Gee.TreeSet<EmailLabel>();
+        foreach (Email email in get_emails(Ordering.NONE)) {
+            if (email.labels != null) {
+                labels.add_all(email.labels);
+            }
+        }
+        var sorted = new Gee.ArrayList<EmailLabel>();
+        sorted.add_all(labels);
+        return sorted;
     }
 
     /**

@@ -77,6 +77,100 @@ internal class Geary.GmailApi.LabelChange : BaseObject {
 
 
 /**
+ * A change that has been made to a message's labels.
+ */
+internal class Geary.GmailApi.LabelsChanged : BaseObject {
+
+    /** The message's local row id. */
+    public int64 message_id;
+
+    /** Labels before the change, null if the message was just added. */
+    public Gee.Set<string>? before;
+
+    /** Labels after the change, null if the message was removed. */
+    public Gee.Set<string>? after;
+
+    /** Determines if an added message has just arrived. */
+    public bool is_new;
+
+    /** The message's id in the inbox, if it was added or removed there. */
+    public ImapDB.EmailIdentifier? inbox_id = null;
+
+
+    public LabelsChanged(int64 message_id,
+                         Gee.Set<string>? before,
+                         Gee.Set<string>? after,
+                         bool is_new) {
+        this.message_id = message_id;
+        this.before = before;
+        this.after = after;
+        this.is_new = is_new;
+    }
+
+}
+
+
+/**
+ * Progress made fetching mail older than that stored locally.
+ *
+ * Gmail is asked for mail from before the download window, newest
+ * first. Continuing from one page to the next, rather than from the
+ * oldest stored message, means no mail is missed if a single much
+ * older message has been stored, e.g. since it was given a label.
+ */
+internal class Geary.GmailApi.OlderMail : BaseObject {
+
+    /** The folder to fetch mail for, which usually owns this object. */
+    public weak Folder folder { get; private set; }
+
+    /** If not null, only mail in this category of the folder. */
+    public InboxCategory? category;
+
+    /** Determines if there is no more mail to fetch. */
+    public bool exhausted { get; set; default = false; }
+
+    /** Message ids that have been listed but not processed yet. */
+    internal Gee.List<string> pending = new Gee.LinkedList<string>();
+
+    /** Determines if the first page has been listed. */
+    internal bool started = false;
+
+    /** Token for the next page, null if there is none. */
+    internal string? next_page = null;
+
+    /** Search query, fixed so that pages stay consistent. */
+    internal string? query = null;
+
+
+    public OlderMail(Folder folder, InboxCategory? category) {
+        this.folder = folder;
+        this.category = category;
+    }
+
+    /** Determines if a message with the given labels would be listed. */
+    public bool matches(Gee.Collection<string> labels) {
+        if (this.category != null) {
+            return Labels.is_in_category(labels, this.category);
+        }
+        // Others don't matter, except that these hide it from them
+        var folders = new Gee.HashSet<string>();
+        folders.add(Label.TRASH);
+        folders.add(Label.SPAM);
+        folders.add(this.folder.label_id);
+        return this.folder.label_id in Labels.folders_for(labels, folders);
+    }
+
+    /** Starts again from the first page. */
+    internal void restart() {
+        this.pending.clear();
+        this.started = false;
+        this.next_page = null;
+    }
+
+}
+
+
+/**
  * Accumulates folder changes so signals can be fired in batches.
  */
 internal class Geary.GmailApi.ChangeSet : BaseObject {
@@ -90,9 +184,15 @@ internal class Geary.GmailApi.ChangeSet : BaseObject {
             new Gee.HashMap<EmailIdentifier,EmailFlags>();
     }
 
+    private weak Account account;
     private Gee.Map<Folder,FolderChanges> changes =
         new Gee.HashMap<Folder,FolderChanges>();
+    private Gee.List<LabelsChanged> labels = new Gee.ArrayList<LabelsChanged>();
 
+
+    public ChangeSet(Account account) {
+        this.account = account;
+    }
 
     public void added(Folder folder, ImapDB.EmailIdentifier id, bool is_new) {
         var changes = get_changes(folder);
@@ -114,8 +214,24 @@ internal class Geary.GmailApi.ChangeSet : BaseObject {
         get_changes(folder).flags.set(id, flags);
     }
 
+    /** Records a change to a message's labels, see {@link LabelsChanged}. */
+    public void labels_changed(int64 message_id,
+                               Gee.Set<string>? before,
+                               Gee.Set<string>? after,
+                               bool is_new) {
+        this.labels.add(new LabelsChanged(message_id, before, after, is_new));
+    }
+
     /** Fires signals for all accumulated changes. */
     public async void flush(GLib.Cancellable? cancellable) {
+        var labels = this.labels;
+        this.labels = new Gee.ArrayList<LabelsChanged>();
+        foreach (var entry in this.changes.entries) {
+            if (entry.key.label_id == Label.INBOX) {
+                set_inbox_ids(labels, entry.value);
+            }
+        }
+
         var all = this.changes;
         this.changes = new Gee.HashMap<Folder,FolderChanges>();
         foreach (var entry in all.entries) {
@@ -136,6 +252,32 @@ internal class Geary.GmailApi.ChangeSet : BaseObject {
             if (!changes.flags.is_empty) {
                 folder.notify_remote_flags_changed(changes.flags);
             }
+        }
+
+        if (!labels.is_empty) {
+            try {
+                yield this.account.message_labels_changed(labels, cancellable);
+            } catch (GLib.Error err) {
+                debug("Unable to update for changed labels: %s", err.message);
+            }
+        }
+    }
+
+    private static void set_inbox_ids(Gee.Collection<LabelsChanged> labels,
+                                      FolderChanges inbox) {
+        var ids = new Gee.HashMap<int64?,ImapDB.EmailIdentifier>(
+            Collection.int64_hash_func, Collection.int64_equal_func
+        );
+        foreach (var list in new Gee.List<EmailIdentifier>[] {
+                inbox.removed, inbox.inserted, inbox.appended
+            }) {
+            foreach (var id in list) {
+                var imapdb = (ImapDB.EmailIdentifier) id;
+                ids.set(imapdb.message_id, imapdb);
+            }
+        }
+        foreach (var change in labels) {
+            change.inbox_id = ids.get(change.message_id);
         }
     }
 
@@ -214,15 +356,30 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     /** Fired when a sync completes successfully. */
     public signal void synced();
 
-    /** Label counts are refreshed at least this often while syncing. */
-    private const int64 COUNTS_MAX_AGE_SEC = 10 * 60;
-    private int64 counts_updated = 0;
+    /**
+     * Details not in the history are refreshed at least this often.
+     *
+     * These are the labels themselves, their counts and the send-as
+     * addresses.
+     */
+    private const int64 DETAILS_MAX_AGE_SEC = 10 * 60;
+    /** Maximum age of these details, in microseconds; for tests. */
+    internal int64 details_max_age = DETAILS_MAX_AGE_SEC * GLib.TimeSpan.SECOND;
+    private int64 details_updated = -1;
     /** Labels whose counts may have changed since they were fetched. */
     private Gee.Set<string> dirty_labels = new Gee.HashSet<string>();
     private bool user_active = false;
     private int64 last_sync_started = 0;
     private bool progress_started = false;
     private bool sender_name_checked = false;
+    /** Category labels the account has. */
+    private Gee.Set<string> category_labels = new Gee.HashSet<string>();
+    /**
+     * Unread inbox messages that are not stored locally, by category.
+     *
+     * Null if not known yet.
+     */
+    private Gee.Map<InboxCategory,Gee.Set<string>>? missing_unread = null;
 
     /** Fired when a sync fails. */
     public signal void sync_failed(GLib.Error err);
@@ -231,6 +388,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     private RestClient client;
     private Store store;
     private Nonblocking.Mutex lock = new Nonblocking.Mutex();
+    // Held while fetching or changing the labels themselves, so a
+    // listing from before a change can't undo it. Must be claimed
+    // before the lock above if both are needed.
+    private Nonblocking.Mutex labels_lock = new Nonblocking.Mutex();
     private TimeoutManager poll_timer;
     private TimeoutManager soon_timer;
     private GLib.Cancellable? running = null;
@@ -486,19 +647,99 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         }
 
         int64 now = GLib.get_monotonic_time();
-        if (full ||
-            now - this.counts_updated > COUNTS_MAX_AGE_SEC * GLib.TimeSpan.SECOND) {
+        Json.Node? send_as = null;
+        if (full || this.details_updated < 0 ||
+            now - this.details_updated > this.details_max_age) {
+            if (!full) {
+                yield sync_labels(cancellable);
+            }
+            send_as = yield update_send_as(cancellable);
             this.dirty_labels.clear();
             yield update_label_counts(null, cancellable);
-            this.counts_updated = now;
+            this.details_updated = now;
         } else if (!this.dirty_labels.is_empty) {
             var dirty = this.dirty_labels;
             this.dirty_labels = new Gee.HashSet<string>();
             yield update_label_counts(dirty, cancellable);
         }
-        if (!this.sender_name_checked) {
-            yield update_sender_name(cancellable);
+        if (full || this.missing_unread == null) {
+            yield update_missing_unread(cancellable);
         }
+        if (!this.sender_name_checked) {
+            yield update_sender_name(send_as, cancellable);
+        }
+    }
+
+    /**
+     * Updates the account's send-as addresses from Gmail.
+     *
+     * Returns the response, or null if it could not be obtained, which
+     * is not fatal.
+     */
+    private async Json.Node? update_send_as(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        Json.Node? node = null;
+        try {
+            node = yield this.client.call(
+                "GET", "settings/sendAs", null, null, cancellable
+            );
+        } catch (GLib.IOError.CANCELLED err) {
+            throw err;
+        } catch (GLib.Error err) {
+            // Try again on the next sync
+            debug("Unable to get send-as settings: %s", err.message);
+            return null;
+        }
+        yield this.account.update_send_as(parse_send_as(node), cancellable);
+        return node;
+    }
+
+    /**
+     * Returns the usable addresses in a `settings/sendAs` response.
+     *
+     * The primary address is returned first.
+     */
+    internal static Gee.List<SendAsAddress> parse_send_as(Json.Node? node) {
+        var addresses = new Gee.ArrayList<SendAsAddress>();
+        if (node == null || node.get_node_type() != Json.NodeType.OBJECT) {
+            return addresses;
+        }
+        Json.Object root = node.get_object();
+        if (!root.has_member("sendAs") ||
+            root.get_member("sendAs").get_node_type() != Json.NodeType.ARRAY) {
+            return addresses;
+        }
+        foreach (var element in root.get_array_member("sendAs").get_elements()) {
+            if (element.get_node_type() != Json.NodeType.OBJECT) {
+                continue;
+            }
+            Json.Object entry = element.get_object();
+            string address = entry.get_string_member_with_default("sendAsEmail", "");
+            // Only set for addresses that need verifying
+            string status = entry.get_string_member_with_default(
+                "verificationStatus", "accepted"
+            );
+            if (address == "" || status != "accepted") {
+                continue;
+            }
+            string name = entry.get_string_member_with_default(
+                "displayName", ""
+            ).strip();
+            string signature = entry.get_string_member_with_default("signature", "");
+            bool is_primary = entry.get_boolean_member_with_default("isPrimary", false);
+            var send_as = new SendAsAddress(
+                new RFC822.MailboxAddress(name != "" ? name : null, address),
+                !Geary.String.is_empty_or_whitespace(signature) ? signature : null,
+                is_primary,
+                entry.get_boolean_member_with_default("isDefault", false)
+            );
+            if (is_primary) {
+                addresses.insert(0, send_as);
+            } else {
+                addresses.add(send_as);
+            }
+        }
+        return addresses;
     }
 
     /**
@@ -511,8 +752,12 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
      * happens only when the account has no name yet, so a name the
      * user set is never replaced, and once per account; after that
      * the name is left to the user. Failures are not fatal.
+     *
+     * If not null, the node is a response for the send-as addresses
+     * that has already been obtained by this sync.
      */
-    private async void update_sender_name(GLib.Cancellable? cancellable)
+    private async void update_sender_name(Json.Node? send_as,
+                                          GLib.Cancellable? cancellable)
         throws GLib.Error {
         string? checked = yield this.store.get_state(
             Store.SENDER_NAME_CHECKED, cancellable
@@ -522,17 +767,12 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             return;
         }
 
-        Json.Node? node = null;
-        try {
-            node = yield this.client.call(
-                "GET", "settings/sendAs", null, null, cancellable
-            );
-        } catch (GLib.IOError.CANCELLED err) {
-            throw err;
-        } catch (GLib.Error err) {
-            // Try again on the next sync
-            debug("Unable to get send-as settings: %s", err.message);
-            return;
+        Json.Node? node = send_as;
+        if (node == null) {
+            node = yield update_send_as(cancellable);
+            if (node == null) {
+                return;
+            }
         }
 
         Geary.AccountInformation info = this.account.information;
@@ -751,6 +991,86 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         yield;
     }
 
+    /**
+     * Returns the number of unread messages in a category on the server.
+     *
+     * Only those in the inbox that are not stored locally are counted.
+     */
+    internal int get_missing_unread(InboxCategory category) {
+        return (this.missing_unread != null)
+            ? this.missing_unread.get(category).size
+            : 0;
+    }
+
+    /**
+     * Finds unread inbox messages not stored locally.
+     *
+     * Gmail only provides counts for a category as a whole, including
+     * archived mail, so need to list messages instead. This is done
+     * once, after that the history shows if any are read or removed.
+     * Failures are not fatal.
+     */
+    private async void update_missing_unread(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var missing = new Gee.HashMap<InboxCategory,Gee.Set<string>>();
+        foreach (InboxCategory category in InboxCategory.all()) {
+            missing.set(category, new Gee.HashSet<string>());
+        }
+        int days = this.account.information.prefetch_period_days;
+        if (days >= 0) {
+            string query = before_query(days);
+            Gee.Set<string> primary = missing.get(InboxCategory.PRIMARY);
+            try {
+                primary.add_all(yield list_ids(
+                    { Label.INBOX, Label.UNREAD }, query, false, cancellable
+                ));
+                if (!primary.is_empty) {
+                    foreach (InboxCategory category in InboxCategory.all()) {
+                        string? label = Labels.label_for_category(category);
+                        if (label in this.category_labels) {
+                            var ids = yield list_ids(
+                                { Label.INBOX, Label.UNREAD, label },
+                                query, false, cancellable
+                            );
+                            // A message has only one category
+                            ids.retain_all(primary);
+                            missing.get(category).add_all(ids);
+                            primary.remove_all(ids);
+                        }
+                    }
+                }
+            } catch (GLib.IOError.CANCELLED err) {
+                throw err;
+            } catch (GLib.Error err) {
+                debug("Unable to list older unread mail: %s", err.message);
+                return;
+            }
+            foreach (var ids in missing.values) {
+                var known = yield this.store.get_by_gmail_ids(ids, cancellable);
+                ids.remove_all(known.keys);
+            }
+        }
+        this.missing_unread = missing;
+        yield this.account.update_category_counts(cancellable);
+    }
+
+    /** Notes that messages have been stored locally, or removed. */
+    private bool remove_missing_unread(Gee.Collection<string> gmail_ids) {
+        bool changed = false;
+        if (this.missing_unread != null) {
+            foreach (var ids in this.missing_unread.values) {
+                changed |= ids.remove_all(gmail_ids);
+            }
+        }
+        return changed;
+    }
+
+    /** Returns a query for mail from before the download window. */
+    private static string before_query(int days) {
+        var now = new GLib.DateTime.now_utc();
+        return "before:%s".printf(now.add_days(-days).to_unix().to_string());
+    }
+
     //
     // Full sync
     //
@@ -778,10 +1098,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         foreach (string label in materialised) {
             Gee.Set<string> ids;
             if (label == Label.ALL_MAIL) {
-                ids = yield list_ids(null, query, false, cancellable);
+                ids = yield list_ids({}, query, false, cancellable);
             } else {
                 ids = yield list_ids(
-                    label, query,
+                    { label }, query,
                     label == Label.SPAM || label == Label.TRASH,
                     cancellable
                 );
@@ -793,9 +1113,17 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         }
         foreach (string label in new string[] { Label.UNREAD, Label.STARRED, Label.DRAFT }) {
             if (!(label in materialised)) {
-                var ids = yield list_ids(label, query, true, cancellable);
+                var ids = yield list_ids({ label }, query, true, cancellable);
                 add_label_to(labels_by_id, ids, label);
             }
+        }
+        // Not shown as folders, but needed to notice messages that have
+        // been moved to another category
+        var categories = new Gee.HashSet<string>();
+        categories.add_all(this.category_labels);
+        foreach (string label in categories) {
+            var ids = yield list_ids({ label }, query, true, cancellable);
+            add_label_to(labels_by_id, ids, label);
         }
         debug("Full sync: %d messages in window", seen.size);
 
@@ -810,7 +1138,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         );
         known = yield this.store.get_by_gmail_ids(seen, cancellable);
 
-        var changes = new ChangeSet();
+        var changes = new ChangeSet(this.account);
 
         // Messages removed remotely
         removed = new Gee.ArrayList<Store.Entry>();
@@ -830,9 +1158,11 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         // Messages whose labels have changed
         foreach (var entry in known.values) {
             var labels = labels_by_id.get(entry.gmail_id) ?? new Gee.HashSet<string>();
-            var current = Labels.significant(entry.label_ids, materialised);
+            var current = Labels.significant(
+                entry.label_ids, materialised, categories
+            );
             if (!equal_sets(current, labels)) {
-                // Keep insignificant labels, e.g. categories
+                // Keep insignificant labels, e.g. hidden ones
                 var updated = new Gee.HashSet<string>();
                 foreach (string label in entry.label_ids) {
                     if (!(label in current)) {
@@ -885,10 +1215,21 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
 
     private async void sync_labels(GLib.Cancellable? cancellable)
         throws GLib.Error {
+        int token = yield this.labels_lock.claim_async(cancellable);
+        try {
+            yield sync_labels_locked(cancellable);
+        } finally {
+            release(this.labels_lock, ref token);
+        }
+    }
+
+    private async void sync_labels_locked(GLib.Cancellable? cancellable)
+        throws GLib.Error {
         Json.Node? root = yield this.client.call(
             "GET", "labels", null, null, cancellable
         );
         var labels = new Gee.ArrayList<Label>();
+        var categories = new Gee.HashSet<string>();
         if (root != null && root.get_node_type() == Json.NodeType.OBJECT &&
             root.get_object().has_member("labels")) {
             foreach (var node in root.get_object().get_array_member("labels").get_elements()) {
@@ -896,13 +1237,164 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                 if (label.is_materialised()) {
                     labels.add(label);
                 }
+                categories.add(label.id);
             }
         }
         labels.add(new Label(Label.ALL_MAIL, "All Mail", true, false));
-        yield this.account.update_labels(labels, cancellable);
+        foreach (InboxCategory category in InboxCategory.all()) {
+            string? label = Labels.label_for_category(category);
+            if (label != null && label in categories) {
+                this.category_labels.add(label);
+            } else if (label != null) {
+                this.category_labels.remove(label);
+            }
+        }
+        yield update_labels(labels, cancellable);
     }
 
-    private async Gee.Set<string> list_ids(string? label,
+    /**
+     * Updates the account's labels and fills any new folders.
+     *
+     * The labels lock must be held.
+     */
+    private async void update_labels(Gee.Collection<Label> labels,
+                                     GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var added = yield this.account.update_labels(labels, cancellable);
+
+        // Messages may already have the label of a new folder, e.g. if
+        // it was renamed, or was applied before it was known here
+        var relabelled = new Gee.ArrayList<Store.Entry>();
+        foreach (var folder in added) {
+            string? id = ((Folder) folder).label_id;
+            if (id != null && id != Label.ALL_MAIL) {
+                relabelled.add_all(
+                    yield this.store.list_with_label(id, cancellable)
+                );
+            }
+        }
+        if (!relabelled.is_empty) {
+            int token = yield this.lock.claim_async(cancellable);
+            try {
+                var changes = new ChangeSet(this.account);
+                var current = yield this.store.get_by_gmail_ids(
+                    traverse(relabelled).map<string>(e => e.gmail_id).to_array_list(),
+                    cancellable
+                );
+                foreach (var entry in current.values) {
+                    yield reconcile(entry, entry.label_ids, changes, cancellable);
+                }
+                yield changes.flush(cancellable);
+            } finally {
+                release_lock(ref token);
+            }
+        }
+    }
+
+    /**
+     * Creates a user label, returning its id.
+     */
+    public async string create_label(string name,
+                                     EmailLabel.Color? color,
+                                     GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var body = new Json.Builder();
+        body.begin_object();
+        body.set_member_name("name");
+        body.add_string_value(name);
+        body.set_member_name("labelListVisibility");
+        body.add_string_value("labelShow");
+        body.set_member_name("messageListVisibility");
+        body.add_string_value("show");
+        if (color != null) {
+            add_color(body, color);
+        }
+        body.end_object();
+
+        int token = yield this.labels_lock.claim_async(cancellable);
+        try {
+            Json.Node? response = null;
+            try {
+                response = yield this.client.call(
+                    "POST", "labels", null, body.get_root(), cancellable
+                );
+            } catch (ApiError.ALREADY_EXISTS err) {
+                throw new EngineError.ALREADY_EXISTS("%s", err.message);
+            }
+            Label label = parse_label(response);
+            yield replace_label(label, cancellable);
+            return label.id;
+        } finally {
+            release(this.labels_lock, ref token);
+        }
+    }
+
+    /** Sets a user label's colour, or clears it if null. */
+    public async void set_label_color(string label_id,
+                                      EmailLabel.Color? color,
+                                      GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var body = new Json.Builder();
+        body.begin_object();
+        add_color(body, color);
+        body.end_object();
+
+        int token = yield this.labels_lock.claim_async(cancellable);
+        try {
+            Json.Node? response = null;
+            try {
+                response = yield this.client.call(
+                    "PATCH", "labels/" + GLib.Uri.escape_string(label_id),
+                    null, body.get_root(), cancellable
+                );
+            } catch (ApiError.NOT_FOUND err) {
+                throw new EngineError.NOT_FOUND("%s", err.message);
+            }
+            yield replace_label(parse_label(response), cancellable);
+        } finally {
+            release(this.labels_lock, ref token);
+        }
+    }
+
+    /** Adds a label to the account's, or replaces it. */
+    private async void replace_label(Label label,
+                                     GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var labels = new Gee.ArrayList<Label>();
+        foreach (Label existing in this.account.get_labels()) {
+            if (existing.id != label.id) {
+                labels.add(existing);
+            }
+        }
+        if (label.is_materialised()) {
+            labels.add(label);
+        }
+        yield update_labels(labels, cancellable);
+    }
+
+    private static Label parse_label(Json.Node? node) throws ApiError {
+        if (node == null || node.get_node_type() != Json.NodeType.OBJECT) {
+            throw new ApiError.PARSE_ERROR("Not a label");
+        }
+        return new Label.from_json(node.get_object());
+    }
+
+    private static void add_color(Json.Builder builder,
+                                  EmailLabel.Color? color) {
+        builder.set_member_name("color");
+        if (color != null) {
+            builder.begin_object();
+            builder.set_member_name("backgroundColor");
+            builder.add_string_value(color.background);
+            builder.set_member_name("textColor");
+            builder.add_string_value(color.text);
+            builder.end_object();
+        } else {
+            builder.add_null_value();
+        }
+    }
+
+    private async Gee.Set<string> list_ids(string[] labels,
                                            string? query,
                                            bool include_spam_trash,
                                            GLib.Cancellable? cancellable)
@@ -911,7 +1403,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         string? page = null;
         do {
             string[] params = { "maxResults", "500" };
-            if (label != null) {
+            foreach (unowned string label in labels) {
                 params += "labelIds";
                 params += label;
             }
@@ -1023,7 +1515,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         int token = yield this.lock.claim_async(cancellable);
         Gee.Map<string,Store.Entry> known = new Gee.HashMap<string,Store.Entry>();
         try {
-        var changes = new ChangeSet();
+        var changes = new ChangeSet(this.account);
 
         // Deleted
         Gee.Map<string,Store.Entry> deleted_entries =
@@ -1050,7 +1542,11 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             }
         }
         yield this.store.remove(gone, cancellable);
+        bool counts_changed = remove_missing_unread(deleted);
         yield changes.flush(cancellable);
+        if (counts_changed) {
+            yield this.account.update_category_counts(cancellable);
+        }
         } finally {
             release_lock(ref token);
         }
@@ -1185,7 +1681,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             try {
             // Another operation may have stored some in the meantime
             var already = yield this.store.get_by_gmail_ids(chunk, cancellable);
-            var changes = new ChangeSet();
+            var changes = new ChangeSet(this.account);
             foreach (string id in chunk) {
                 Message? message = messages.get(id);
                 if (message != null && !already.has_key(id)) {
@@ -1235,6 +1731,8 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             message.id, id.message_id, message.internal_date, message.label_ids
         );
         yield this.store.put(entry, cancellable);
+        remove_missing_unread(Geary.Collection.single(entry.gmail_id));
+        changes.labels_changed(entry.message_id, null, message.label_ids, is_new);
         changes.added(first, id, is_new);
 
         foreach (Folder folder in targets) {
@@ -1342,6 +1840,11 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         }
 
         if (!equal_sets(entry.label_ids, labels)) {
+            var old_labels = new Gee.HashSet<string>();
+            old_labels.add_all(entry.label_ids);
+            changes.labels_changed(
+                entry.message_id, old_labels, new_labels, false
+            );
             entry.label_ids.clear();
             entry.label_ids.add_all(labels);
             yield this.store.put(entry, cancellable);
@@ -1371,6 +1874,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                 }
             }
         }
+        changes.labels_changed(entry.message_id, entry.label_ids, null, false);
     }
 
     //
@@ -1381,28 +1885,48 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
      * Applies a label change to messages, locally then remotely.
      *
      * If the remote change fails, the local change is reverted.
+     *
+     * If `only_affected` is true, then messages whose labels would not
+     * change are left out. Returns the old labels of each message the
+     * change was applied to.
      */
-    public async void apply_change(Gee.Collection<EmailIdentifier> ids,
-                                   LabelChange change,
-                                   GLib.Cancellable? cancellable)
+    public async Gee.Map<EmailIdentifier,Gee.Set<string>>
+        apply_change(Gee.Collection<EmailIdentifier> ids,
+                     LabelChange change,
+                     GLib.Cancellable? cancellable,
+                     bool only_affected = false)
         throws GLib.Error {
+        var applied_to = new Gee.HashMap<EmailIdentifier,Gee.Set<string>>();
         if (change.is_empty || ids.is_empty) {
-            return;
+            return applied_to;
         }
         debug("Applying %s to %d messages", change.to_string(), ids.size);
-        Gee.Map<int64?,Store.Entry> entries = yield get_entries(ids, cancellable);
-        if (entries.is_empty) {
-            return;
-        }
 
+        Gee.Map<int64?,Store.Entry>? entries = null;
         var old_labels = new Gee.HashMap<string,Gee.Set<string>>();
         int token = yield this.lock.claim_async(cancellable);
         try {
-            var changes = new ChangeSet();
+            // Get these with the lock held, otherwise another change
+            // that is still being applied would be undone
+            entries = yield get_entries(ids, cancellable);
+            if (only_affected) {
+                foreach (var entry in entries.values.to_array()) {
+                    if (equal_sets(change.apply(entry.label_ids), entry.label_ids)) {
+                        entries.unset(entry.message_id);
+                    }
+                }
+            }
+            if (entries.is_empty) {
+                return applied_to;
+            }
+            var changes = new ChangeSet(this.account);
             foreach (var entry in entries.values) {
                 var copy = new Gee.HashSet<string>();
                 copy.add_all(entry.label_ids);
                 old_labels.set(entry.gmail_id, copy);
+                applied_to.set(
+                    new ImapDB.EmailIdentifier(entry.message_id, null), copy
+                );
                 yield reconcile(entry, change.apply(entry.label_ids), changes, cancellable);
             }
             yield changes.flush(cancellable);
@@ -1421,7 +1945,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                     change.to_string(), err.message);
             token = yield this.lock.claim_async(null);
             try {
-                var changes = new ChangeSet();
+                var changes = new ChangeSet(this.account);
                 foreach (var entry in entries.values) {
                     yield reconcile(
                         entry, old_labels.get(entry.gmail_id), changes, null
@@ -1434,6 +1958,58 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             throw err;
         }
         sync_soon();
+        return applied_to;
+    }
+
+    /**
+     * Applies a label change to the messages it would affect.
+     *
+     * Returns a revokable that restores the labels the messages had,
+     * or null if there was nothing to change.
+     */
+    public async Revokable? change_labels(Gee.Collection<EmailIdentifier> ids,
+                                          LabelChange change,
+                                          GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var old_labels = yield apply_change(ids, change, cancellable, true);
+        return old_labels.is_empty
+            ? null
+            : new RestoreLabelsRevokable(this, old_labels, change);
+    }
+
+    /**
+     * Undoes a label change, given the labels messages had before it.
+     *
+     * Other labels that have changed since then are not affected.
+     */
+    public async void restore_labels(Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels,
+                                     LabelChange change,
+                                     GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        // Messages needing the same change can be updated together
+        var inverses = new Gee.HashMap<string,LabelChange>();
+        var ids = new Gee.HashMultiMap<string,EmailIdentifier>();
+        foreach (var entry in old_labels.entries) {
+            var inverse = new LabelChange();
+            var key = new GLib.StringBuilder();
+            foreach (string label in change.to_remove) {
+                if (label in entry.value) {
+                    inverse.to_add.add(label);
+                    key.append_printf("+%s ", label);
+                }
+            }
+            foreach (string label in change.to_add) {
+                if (!(label in entry.value)) {
+                    inverse.to_remove.add(label);
+                    key.append_printf("-%s ", label);
+                }
+            }
+            inverses.set(key.str, inverse);
+            ids.set(key.str, entry.key);
+        }
+        foreach (var entry in inverses.entries) {
+            yield apply_change(ids.get(entry.key), entry.value, cancellable);
+        }
     }
 
     private async void apply_remote(Gee.List<string> gmail_ids,
@@ -1499,7 +2075,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
 
         int token = yield this.lock.claim_async(cancellable);
         try {
-            var changes = new ChangeSet();
+            var changes = new ChangeSet(this.account);
             foreach (var entry in entries.values) {
                 yield remove_local(entry, changes, cancellable);
             }
@@ -1539,7 +2115,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         Store.Entry? entry = null;
         int token = yield this.lock.claim_async(cancellable);
         try {
-            var changes = new ChangeSet();
+            var changes = new ChangeSet(this.account);
             entry = yield store_new(message, false, changes, cancellable);
             yield changes.flush(cancellable);
         } finally {
@@ -1613,7 +2189,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
 
         int token = yield this.lock.claim_async(cancellable);
         try {
-            var changes = new ChangeSet();
+            var changes = new ChangeSet(this.account);
             foreach (var entry in deleted) {
                 yield remove_local(entry, changes, cancellable);
             }
@@ -1634,92 +2210,200 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     }
 
     /**
-     * Downloads messages older than those in a folder.
+     * Fetches older mail if there is any, ignoring errors.
      *
-     * Returns the number of messages added to the folder, which is 0
-     * if there are no more on the server.
+     * Returns true if at least one message was added to the folder.
      */
-    public async int fetch_older(Folder folder,
+    public async bool try_fetch_older(OlderMail older,
+                                      int count,
+                                      GLib.Cancellable? cancellable)
+        throws GLib.IOError.CANCELLED {
+        try {
+            return (yield fetch_older(older, count, cancellable)) > 0;
+        } catch (GLib.IOError.CANCELLED err) {
+            throw err;
+        } catch (GLib.Error err) {
+            debug("Unable to fetch older mail: %s", err.message);
+        }
+        return false;
+    }
+
+    /**
+     * Downloads messages older than the download window for a folder.
+     *
+     * Continues until the given number of messages have been added to
+     * the folder, or to the category of it being fetched, or there are
+     * no more on the server. Returns the number added.
+     */
+    public async int fetch_older(OlderMail older,
                                  int count,
                                  GLib.Cancellable? cancellable)
         throws GLib.Error {
-        if (folder.label_id == null) {
+        if (older.folder.label_id == null) {
             return 0;
         }
-        int64 before = -1;
-        ImapDB.EmailIdentifier? earliest =
-            yield folder.local_folder.get_earliest_id_async(cancellable);
-        if (earliest != null) {
-            Geary.Email email = yield folder.local_folder.fetch_email_async(
-                earliest, PROPERTIES, ImapDB.Folder.ListFlags.NONE, cancellable
-            );
-            if (email.properties != null) {
-                before = email.properties.date_received.to_unix();
+        int added = 0;
+        while (added < count && !older.exhausted) {
+            if (older.pending.is_empty) {
+                if (older.started && older.next_page == null) {
+                    older.exhausted = true;
+                } else {
+                    yield list_older(older, cancellable);
+                }
+                continue;
+            }
+            var chunk = new Gee.ArrayList<string>();
+            int size = int.min(count - added, FETCH_CHUNK);
+            while (chunk.size < size && !older.pending.is_empty) {
+                chunk.add(older.pending.remove_at(0));
+            }
+            try {
+                added += yield fetch_older_chunk(older, chunk, cancellable);
+            } catch (GLib.Error err) {
+                older.pending.insert_all(0, chunk);
+                throw err;
             }
         }
+        return added;
+    }
 
-        string[] params = { "maxResults", count.clamp(1, 100).to_string() };
-        if (folder.label_id != Label.ALL_MAIL) {
-            params += "labelIds";
-            params += folder.label_id;
+    /** Lists the next page of older mail. */
+    private async void list_older(OlderMail older,
+                                  GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        if (older.query == null) {
+            older.query = yield older_query(older, cancellable);
         }
-        if (folder.label_id == Label.SPAM || folder.label_id == Label.TRASH) {
+        string[] params = { "maxResults", "100" };
+        if (older.folder.label_id != Label.ALL_MAIL) {
+            params += "labelIds";
+            params += older.folder.label_id;
+        }
+        if (older.folder.label_id == Label.SPAM ||
+            older.folder.label_id == Label.TRASH) {
             params += "includeSpamTrash";
             params += "true";
         }
-        if (before > 0) {
+        string? category = older.category != null
+            ? Labels.label_for_category(older.category)
+            : null;
+        if (category != null) {
+            params += "labelIds";
+            params += category;
+        }
+        if (older.query != "") {
             params += "q";
-            params += "before:%s".printf(before.to_string());
+            params += older.query;
         }
-        Json.Node? root = yield this.client.call(
-            "GET", "messages", params, null, cancellable
-        );
-        var ids = new Gee.ArrayList<string>();
-        if (root != null && root.get_node_type() == Json.NodeType.OBJECT &&
-            root.get_object().has_member("messages")) {
-            foreach (var node in root.get_object().get_array_member("messages").get_elements()) {
-                ids.add(node.get_object().get_string_member("id"));
-            }
+        if (older.next_page != null) {
+            params += "pageToken";
+            params += older.next_page;
         }
-        if (ids.is_empty) {
-            return 0;
-        }
-
-        int before_count = yield folder.local_folder.get_email_count_async(
-            ImapDB.Folder.ListFlags.NONE, cancellable
-        );
-        var unknown = new Gee.ArrayList<string>();
-        int token = yield this.lock.claim_async(cancellable);
+        Json.Node? root = null;
         try {
-            Gee.Map<string,Store.Entry> known =
-                yield this.store.get_by_gmail_ids(ids, cancellable);
-            foreach (string id in ids) {
-                if (!known.has_key(id)) {
-                    unknown.add(id);
+            root = yield this.client.call(
+                "GET", "messages", params, null, cancellable
+            );
+        } catch (ApiError.BAD_REQUEST err) {
+            // The page token may have expired
+            older.restart();
+            throw err;
+        }
+        older.started = true;
+        older.next_page = null;
+        if (root != null && root.get_node_type() == Json.NodeType.OBJECT) {
+            Json.Object obj = root.get_object();
+            if (obj.has_member("messages")) {
+                foreach (var node in obj.get_array_member("messages").get_elements()) {
+                    older.pending.add(node.get_object().get_string_member("id"));
                 }
             }
-            if (!known.is_empty) {
-                // Known but not in this folder, so labels are stale
-                var known_ids = new Gee.ArrayList<string>();
-                known_ids.add_all(known.keys);
-                var current = yield fetch_messages(known_ids, "minimal", cancellable);
-                var changes = new ChangeSet();
-                foreach (var entry in known.values) {
+            if (obj.has_member("nextPageToken")) {
+                older.next_page = obj.get_string_member("nextPageToken");
+            }
+        }
+    }
+
+    private async string older_query(OlderMail older,
+                                     GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        string query = "";
+        int days = this.account.information.prefetch_period_days;
+        if (days >= 0) {
+            query = before_query(days);
+        } else {
+            ImapDB.Folder folder = older.folder.local_folder;
+            ImapDB.EmailIdentifier? earliest =
+                yield folder.get_earliest_id_async(cancellable);
+            if (earliest != null) {
+                Geary.Email email = yield folder.fetch_email_async(
+                    earliest, PROPERTIES, ImapDB.Folder.ListFlags.NONE, cancellable
+                );
+                if (email.properties != null) {
+                    query = "before:%s".printf(
+                        email.properties.date_received.to_unix().to_string()
+                    );
+                }
+            }
+        }
+        if (older.category == InboxCategory.PRIMARY) {
+            // There is no label for exactly these, so exclude others
+            foreach (string label in this.category_labels) {
+                query += " -category:" + label.substring(
+                    Label.CATEGORY_PREFIX.length
+                ).down();
+            }
+        }
+        return query.strip();
+    }
+
+    /** Fetches listed messages, returning how many are new to a folder. */
+    private async int fetch_older_chunk(OlderMail older,
+                                        Gee.List<string> chunk,
+                                        GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        Gee.Map<string,Store.Entry> known =
+            yield this.store.get_by_gmail_ids(chunk, cancellable);
+        var unknown = new Gee.ArrayList<string>();
+        var stale = new Gee.ArrayList<string>();
+        int already_there = 0;
+        foreach (string id in chunk) {
+            Store.Entry? entry = known.get(id);
+            if (entry == null) {
+                unknown.add(id);
+            } else if (older.matches(entry.label_ids)) {
+                already_there++;
+            } else {
+                stale.add(id);
+            }
+        }
+        if (!stale.is_empty) {
+            var current = yield fetch_messages(stale, "minimal", cancellable);
+            int token = yield this.lock.claim_async(cancellable);
+            try {
+                var changes = new ChangeSet(this.account);
+                var entries = yield this.store.get_by_gmail_ids(stale, cancellable);
+                foreach (var entry in entries.values) {
                     Message? message = current.get(entry.gmail_id);
                     if (message != null) {
                         yield reconcile(entry, message.label_ids, changes, cancellable);
                     }
                 }
                 yield changes.flush(cancellable);
+            } finally {
+                release_lock(ref token);
             }
-        } finally {
-            release_lock(ref token);
         }
         yield fetch_and_store(unknown, false, cancellable);
-        int after_count = yield folder.local_folder.get_email_count_async(
-            ImapDB.Folder.ListFlags.NONE, cancellable
-        );
-        return after_count - before_count;
+
+        int now_there = 0;
+        var stored = yield this.store.get_by_gmail_ids(chunk, cancellable);
+        foreach (var entry in stored.values) {
+            if (older.matches(entry.label_ids)) {
+                now_there++;
+            }
+        }
+        return now_there - already_there;
     }
 
     /** Re-downloads a message's content, e.g. if it is incomplete. */
@@ -1775,8 +2459,12 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     }
 
     private void release_lock(ref int token) {
+        release(this.lock, ref token);
+    }
+
+    private void release(Nonblocking.Mutex mutex, ref int token) {
         try {
-            this.lock.release(ref token);
+            mutex.release(ref token);
         } catch (GLib.Error err) {
             warning("Error releasing sync lock: %s", err.message);
         }

@@ -304,6 +304,16 @@ public abstract class Geary.Folder : BaseObject, Logging.Source {
     /** Monitor for notifying of progress when opening the folder. */
     public abstract Geary.ProgressMonitor opening_monitor { get; }
 
+    /**
+     * Determines if the server may have older email than this folder.
+     *
+     * If true, the folder's total does not include email on the server
+     * that may be obtained by listing past the oldest known email.
+     */
+    public virtual bool may_have_older_email {
+        get { return false; }
+    }
+
     /** {@inheritDoc} */
     public Logging.Source? logging_parent {
         owned get { return this.account; }

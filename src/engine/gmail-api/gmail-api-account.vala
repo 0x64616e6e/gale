@@ -11,7 +11,9 @@
  * Gmail labels are presented as folders, stored locally using the
  * standard {@link ImapDB.Account} database.
  */
-internal class Geary.GmailApi.Account : Geary.Account {
+internal class Geary.GmailApi.Account : Geary.Account,
+    AccountSupport.InboxCategories, AccountSupport.Labels,
+    AccountSupport.SendAs {
 
 
     private static GLib.VariantType email_id_type = new GLib.VariantType(
@@ -42,6 +44,15 @@ internal class Geary.GmailApi.Account : Geary.Account {
         new Gee.HashMap<string,Folder>();
     private Gee.Map<FolderPath,Geary.Folder> local_folders =
         new Gee.HashMap<FolderPath,Geary.Folder>();
+    private Gee.Map<InboxCategory,CategoryFolder> category_folders =
+        new Gee.HashMap<InboxCategory,CategoryFolder>();
+
+    // All labels presented as folders, including system labels
+    private Gee.Map<string,Label> labels = new Gee.HashMap<string,Label>();
+    private Gee.Map<string,EmailLabel> email_labels =
+        new Gee.HashMap<string,EmailLabel>();
+    private Gee.List<SendAsAddress> send_as_addresses =
+        new Gee.ArrayList<SendAsAddress>();
 
     private SnowBall.Stemmer stemmer;
 
@@ -136,13 +147,17 @@ internal class Geary.GmailApi.Account : Geary.Account {
             this.last_storage_cleanup = yield this.local.fetch_last_cleanup_async(
                 cancellable
             );
-            this.open = true;
-            notify_opened();
 
-            // Load folders from the last session
+            // Load labels and addresses from the last session
             Gee.Collection<Label> labels = yield this.store.list_labels(
                 cancellable
             );
+            set_labels(labels);
+            this.send_as_addresses = yield this.store.list_send_as(cancellable);
+
+            this.open = true;
+            notify_opened();
+
             if (!labels.is_empty) {
                 yield update_labels(labels, cancellable);
             }
@@ -183,6 +198,7 @@ internal class Geary.GmailApi.Account : Geary.Account {
         var remotes = sort_by_path(this.api_folders.values);
         this.api_folders.clear();
         this.label_folders.clear();
+        this.category_folders.clear();
         notify_folders_available_unavailable(null, remotes);
 
         try {
@@ -254,6 +270,12 @@ internal class Geary.GmailApi.Account : Geary.Account {
         Geary.Folder? folder = this.api_folders.get(path);
         if (folder == null) {
             folder = this.local_folders.get(path);
+        }
+        if (folder == null) {
+            // Not listed, but email may be moved or copied from them
+            folder = Geary.traverse<CategoryFolder>(
+                this.category_folders.values
+            ).first_matching((f) => f.path.equal_to(path));
         }
         if (folder == null) {
             throw new EngineError.NOT_FOUND(
@@ -480,8 +502,227 @@ internal class Geary.GmailApi.Account : Geary.Account {
     }
 
     //
+    // AccountSupport.Labels
+    //
+
+    /** {@inheritDoc} */
+    public Gee.List<EmailLabel> list_labels() {
+        return resolve_labels(this.email_labels.keys);
+    }
+
+    /** {@inheritDoc} */
+    public EmailLabel? get_label(string id) {
+        return this.email_labels.get(id);
+    }
+
+    /** {@inheritDoc} */
+    public Gee.List<EmailLabel.Color> list_label_colors() {
+        return Labels.palette();
+    }
+
+    /** {@inheritDoc} */
+    public async Gee.Map<EmailIdentifier,Gee.List<EmailLabel>>
+        get_email_labels(Gee.Collection<EmailIdentifier> ids,
+                         GLib.Cancellable? cancellable = null)
+        throws GLib.Error {
+        check_open();
+        var entries = yield get_entries(ids, cancellable);
+        var labels = new Gee.HashMap<EmailIdentifier,Gee.List<EmailLabel>>();
+        foreach (var entry in entries.entries) {
+            labels.set(entry.key, resolve_labels(entry.value.label_ids));
+        }
+        return labels;
+    }
+
+    /** {@inheritDoc} */
+    public async Revokable?
+        change_email_labels(Gee.Collection<EmailIdentifier> ids,
+                            Gee.Collection<EmailLabel>? to_add,
+                            Gee.Collection<EmailLabel>? to_remove,
+                            GLib.Cancellable? cancellable = null)
+        throws GLib.Error {
+        check_open();
+        var change = new LabelChange();
+        if (to_add != null) {
+            foreach (var label in to_add) {
+                check_label(label, false);
+                change.to_add.add(label.id);
+            }
+        }
+        if (to_remove != null) {
+            foreach (var label in to_remove) {
+                check_label(label, false);
+                if (!(label.id in change.to_add)) {
+                    change.to_remove.add(label.id);
+                }
+            }
+        }
+        return yield this.synchronizer.change_labels(
+            filter_ids(ids), change, cancellable
+        );
+    }
+
+    /** {@inheritDoc} */
+    public async EmailLabel create_label(string name,
+                                         EmailLabel.Color? color = null,
+                                         GLib.Cancellable? cancellable = null)
+        throws GLib.Error {
+        check_open();
+        string stripped = name.strip();
+        foreach (string part in stripped.split("/")) {
+            if (Geary.String.is_empty_or_whitespace(part)) {
+                throw new EngineError.BAD_PARAMETERS(
+                    "Not a valid label name: \"%s\"", name
+                );
+            }
+        }
+        if (stripped == "") {
+            throw new EngineError.BAD_PARAMETERS("Label name is empty");
+        }
+        string folded = stripped.casefold();
+        foreach (var label in this.email_labels.values) {
+            if (label.name.casefold() == folded) {
+                throw new EngineError.ALREADY_EXISTS(
+                    "Label already exists: %s", label.name
+                );
+            }
+        }
+        string id = yield this.synchronizer.create_label(
+            stripped, color, cancellable
+        );
+        return this.email_labels.get(id);
+    }
+
+    /** {@inheritDoc} */
+    public async void set_label_color(EmailLabel label,
+                                      EmailLabel.Color? color,
+                                      GLib.Cancellable? cancellable = null)
+        throws GLib.Error {
+        check_open();
+        check_label(label, true);
+        yield this.synchronizer.set_label_color(label.id, color, cancellable);
+    }
+
+    //
+    // AccountSupport.InboxCategories
+    //
+
+    /** {@inheritDoc} */
+    public InboxCategoryFolder? get_category_folder(InboxCategory category) {
+        return this.category_folders.get(category);
+    }
+
+    /** {@inheritDoc} */
+    public async Gee.Map<EmailIdentifier,InboxCategory>
+        get_email_categories(Gee.Collection<EmailIdentifier> ids,
+                             GLib.Cancellable? cancellable = null)
+        throws GLib.Error {
+        check_open();
+        var entries = yield get_entries(ids, cancellable);
+        var categories = new Gee.HashMap<EmailIdentifier,InboxCategory>();
+        foreach (var entry in entries.entries) {
+            categories.set(entry.key, Labels.category_for(entry.value.label_ids));
+        }
+        return categories;
+    }
+
+    //
+    // AccountSupport.SendAs
+    //
+
+    /** {@inheritDoc} */
+    public Gee.List<SendAsAddress> list_send_as_addresses() {
+        return this.send_as_addresses.read_only_view;
+    }
+
+    //
     // Label and folder management, used by the synchroniser
     //
+
+    /** Returns all labels presented as folders. */
+    internal Gee.Collection<Label> get_labels() {
+        return this.labels.values.read_only_view;
+    }
+
+    /** Updates and stores the send-as addresses, if they have changed. */
+    internal async void update_send_as(Gee.List<SendAsAddress> addresses,
+                                       GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        bool changed = addresses.size != this.send_as_addresses.size;
+        for (int i = 0; i < addresses.size && !changed; i++) {
+            changed = !addresses[i].equal_to(this.send_as_addresses[i]);
+        }
+        if (changed) {
+            yield this.store.set_send_as(addresses, cancellable);
+            this.send_as_addresses = addresses;
+            send_as_addresses_changed();
+        }
+    }
+
+    /** Determines if it is worth fetching older mail from Gmail. */
+    internal bool may_have_older(OlderMail older) {
+        // With no limit to the download window, a sync gets everything
+        return (
+            this.is_online &&
+            this.information.prefetch_period_days >= 0 &&
+            older.folder.label_id != null &&
+            !older.exhausted
+        );
+    }
+
+    /**
+     * Updates category folders and fires signals for label changes.
+     */
+    internal async void message_labels_changed(Gee.Collection<LabelsChanged> changes,
+                                               GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        bool in_inbox = false;
+        var visible = new Gee.HashMap<EmailIdentifier,Gee.List<EmailLabel>>();
+        foreach (var change in changes) {
+            in_inbox |= (
+                (change.before != null && Label.INBOX in change.before) ||
+                (change.after != null && Label.INBOX in change.after)
+            );
+            if (change.before != null && change.after != null) {
+                var before = resolve_labels(change.before);
+                var after = resolve_labels(change.after);
+                if (before.size != after.size || !before.contains_all(after)) {
+                    visible.set(
+                        new ImapDB.EmailIdentifier(change.message_id, null),
+                        after
+                    );
+                }
+            }
+        }
+        if (in_inbox) {
+            yield update_category_counts(cancellable);
+            foreach (var folder in this.category_folders.values.to_array()) {
+                yield folder.labels_changed(changes, cancellable);
+            }
+        }
+        if (!visible.is_empty) {
+            email_labels_changed(visible);
+        }
+    }
+
+    /** Updates the counts of the inbox's categories. */
+    internal async void update_category_counts(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        Folder? inbox = this.label_folders.get(Label.INBOX);
+        if (inbox != null) {
+            var counts = yield this.store.count_categories(
+                inbox.local_folder.get_folder_id(), cancellable
+            );
+            foreach (var folder in this.category_folders.values) {
+                var local = counts.get(folder.category);
+                folder.set_counts(
+                    local.total,
+                    local.unread +
+                    this.synchronizer.get_missing_unread(folder.category)
+                );
+            }
+        }
+    }
 
     /** Returns the ids of labels presented as folders. */
     internal Gee.Set<string> get_materialised_label_ids() {
@@ -526,9 +767,9 @@ internal class Geary.GmailApi.Account : Geary.Account {
      *
      * Folders are created for new labels, and removed for labels
      * that no longer exist. Labels are saved locally so folders are
-     * available offline.
+     * available offline. Returns folders that were added.
      */
-    internal async void update_labels(Gee.Collection<Label> labels,
+    internal async Gee.Collection<Geary.Folder> update_labels(Gee.Collection<Label> labels,
                                       GLib.Cancellable? cancellable)
         throws GLib.Error {
         var wanted = new Gee.HashMap<FolderPath,Label>();
@@ -603,6 +844,17 @@ internal class Geary.GmailApi.Account : Geary.Account {
             folder.set_has_children(has_children);
         }
 
+        var inbox = this.label_folders.get(Label.INBOX) as LabelFolder;
+        if (inbox != null && this.category_folders.is_empty) {
+            foreach (InboxCategory category in InboxCategory.all()) {
+                this.category_folders.set(
+                    category,
+                    new CategoryFolder(this, this.store, inbox, category)
+                );
+            }
+            yield update_category_counts(cancellable);
+        }
+
         if (!added.is_empty) {
             notify_folders_available_unavailable(added, null);
             notify_folders_created(added);
@@ -611,6 +863,105 @@ internal class Geary.GmailApi.Account : Geary.Account {
         var to_save = new Gee.ArrayList<Label>();
         to_save.add_all(labels);
         yield this.store.set_labels(to_save, cancellable);
+
+        if (set_labels(to_save)) {
+            labels_changed();
+        }
+        return added;
+    }
+
+    /** Sets the current labels, returning true if any have changed. */
+    private bool set_labels(Gee.Collection<Label> labels) {
+        bool changed = false;
+        var updated = new Gee.HashMap<string,Label>();
+        foreach (Label label in labels) {
+            updated.set(label.id, label);
+            if (label.id == Label.ALL_MAIL) {
+                continue;
+            }
+            EmailLabel? existing = this.email_labels.get(label.id);
+            if (existing != null) {
+                changed |= existing.update(
+                    label.name, label.is_shown_on_email, label.color
+                );
+            } else {
+                this.email_labels.set(
+                    label.id,
+                    new EmailLabel(
+                        label.id, label.name, !label.is_system,
+                        label.is_shown_on_email, label.color
+                    )
+                );
+                changed = true;
+            }
+        }
+        foreach (string id in this.email_labels.keys.to_array()) {
+            if (!updated.has_key(id)) {
+                this.email_labels.unset(id);
+                changed = true;
+            }
+        }
+        this.labels = updated;
+        return changed;
+    }
+
+    /** Returns the user's labels with the given ids, sorted by name. */
+    private Gee.List<EmailLabel> resolve_labels(Gee.Collection<string> ids) {
+        var resolved = new Gee.ArrayList<EmailLabel>();
+        foreach (string id in ids) {
+            EmailLabel? label = this.email_labels.get(id);
+            if (label != null && label.is_user_label) {
+                resolved.add(label);
+            }
+        }
+        resolved.sort((a, b) => a.compare_to(b));
+        return resolved;
+    }
+
+    private void check_label(EmailLabel label, bool require_user_label)
+        throws EngineError {
+        if (this.email_labels.get(label.id) != label ||
+            !Folder.is_removable(label.id) ||
+            (require_user_label && !label.is_user_label)) {
+            throw new EngineError.BAD_PARAMETERS(
+                "Label cannot be used: %s", label.to_string()
+            );
+        }
+    }
+
+    /** Returns only ids for messages that may have labels. */
+    private Gee.Collection<ImapDB.EmailIdentifier>
+        filter_ids(Gee.Collection<EmailIdentifier> ids) {
+        var filtered = new Gee.ArrayList<ImapDB.EmailIdentifier>();
+        foreach (var id in ids) {
+            var imapdb = id as ImapDB.EmailIdentifier;
+            if (imapdb != null) {
+                filtered.add(imapdb);
+            }
+        }
+        return filtered;
+    }
+
+    private async Gee.Map<EmailIdentifier,Store.Entry>
+        get_entries(Gee.Collection<EmailIdentifier> ids,
+                    GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var message_ids = new Gee.HashSet<int64?>(
+            Collection.int64_hash_func, Collection.int64_equal_func
+        );
+        var filtered = filter_ids(ids);
+        foreach (var id in filtered) {
+            message_ids.add(id.message_id);
+        }
+        var found = yield this.store.get_by_message_ids(message_ids, cancellable);
+        var entries = new Gee.HashMap<EmailIdentifier,Store.Entry>();
+        foreach (var id in filtered) {
+            Store.Entry? entry = found.get(id.message_id);
+            if (entry != null) {
+                entries.set(id, entry);
+            }
+        }
+        return entries;
     }
 
     private FolderPath path_for_label(Label label) {
@@ -691,6 +1042,9 @@ internal class Geary.GmailApi.Account : Geary.Account {
         if (this.is_online != online) {
             this.is_online = online;
             foreach (var folder in this.api_folders.values) {
+                folder.notify_online_changed();
+            }
+            foreach (var folder in this.category_folders.values) {
                 folder.notify_online_changed();
             }
         }

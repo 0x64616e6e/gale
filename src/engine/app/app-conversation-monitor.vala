@@ -103,7 +103,8 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         get {
             return (
                 this.base_folder.properties.email_total >
-                this.folder_window_size
+                this.folder_window_size ||
+                this.base_folder.may_have_older_email
             ) && !this.fill_complete;
         }
     }
@@ -275,6 +276,15 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
     }
 
     /**
+     * Fired when the labels of a conversation's email have changed.
+     *
+     * @see Conversation.labels_changed
+     */
+    public virtual signal void conversation_labels_changed(Conversation conversation) {
+        debug("conversation_labels_changed");
+    }
+
+    /**
      * Creates a conversation monitor for the given folder.
      *
      * @param base_folder a Folder to monitor for conversations
@@ -328,6 +338,11 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         this.base_folder.account.email_locally_complete.connect(on_account_email_complete);
         this.base_folder.account.email_removed.connect(on_account_email_removed);
         this.base_folder.account.email_flags_changed.connect(on_account_email_flags_changed);
+        var labelled = this.base_folder.account as AccountSupport.Labels;
+        if (labelled != null) {
+            labelled.email_labels_changed.connect(on_account_email_labels_changed);
+            labelled.labels_changed.connect(on_account_labels_changed);
+        }
 
         this.queue.operation_error.connect(on_operation_error);
         this.queue.add(new FillWindowOperation(this));
@@ -664,6 +679,11 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         email_flags_changed(conversation, email);
     }
 
+    protected virtual void notify_conversation_labels_changed(Conversation conversation) {
+        conversation.labels_changed();
+        conversation_labels_changed(conversation);
+    }
+
     private async bool stop_monitoring_internal(GLib.Cancellable? cancellable)
         throws Error {
         this.base_folder.email_appended.disconnect(on_folder_email_appended);
@@ -677,6 +697,11 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         this.base_folder.account.email_locally_complete.disconnect(on_account_email_complete);
         this.base_folder.account.email_removed.disconnect(on_account_email_removed);
         this.base_folder.account.email_flags_changed.disconnect(on_account_email_flags_changed);
+        var labelled = this.base_folder.account as AccountSupport.Labels;
+        if (labelled != null) {
+            labelled.email_labels_changed.disconnect(on_account_email_labels_changed);
+            labelled.labels_changed.disconnect(on_account_labels_changed);
+        }
 
         // Cancel outstanding ops so they don't block the queue closing
         this.operation_cancellable.cancel();
@@ -759,6 +784,20 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
                     job.emails.keys,
                     this.operation_cancellable
                 );
+
+            // Accounts don't list the inbox's categories as folders, so
+            // need to check for email in the base folder separately
+            if (email_paths != null &&
+                this.base_folder is InboxCategoryFolder) {
+                var in_base = yield this.base_folder.contains_identifiers(
+                    job.emails.keys, this.operation_cancellable
+                );
+                foreach (var id in in_base) {
+                    email_paths.set(id, this.base_folder.path);
+                }
+            }
+
+            yield load_labels(job.emails.values);
 
             // Add them to the conversation set
             if (email_paths != null) {
@@ -951,6 +990,85 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
             new Gee.HashMultiMap<Conversation, Email>(),
             (folder == this.base_folder) ? removed_ids : null
         );
+    }
+
+    /**
+     * Loads the labels of a number of email at once.
+     *
+     * This is done before adding them to conversations, so the labels
+     * are already there when conversations are first displayed.
+     */
+    private async void load_labels(Gee.Collection<Email> emails)
+        throws GLib.IOError.CANCELLED {
+        var labelled = this.base_folder.account as AccountSupport.Labels;
+        if (labelled != null) {
+            var ids = new Gee.ArrayList<EmailIdentifier>();
+            foreach (var email in emails) {
+                ids.add(email.id);
+            }
+            try {
+                var labels = yield labelled.get_email_labels(
+                    ids, this.operation_cancellable
+                );
+                foreach (var email in emails) {
+                    email.labels = labels.get(email.id);
+                }
+            } catch (GLib.IOError.CANCELLED err) {
+                throw err;
+            } catch (GLib.Error err) {
+                warning("Unable to load labels: %s", err.message);
+            }
+        }
+    }
+
+    private void on_account_email_labels_changed(
+        Gee.Map<EmailIdentifier,Gee.List<EmailLabel>> changed
+    ) {
+        var conversations = new Gee.HashSet<Conversation>();
+        foreach (var entry in changed.entries) {
+            Conversation? conversation =
+                this.conversations.get_by_email_identifier(entry.key);
+            if (conversation != null) {
+                conversation.get_email_by_id(entry.key).labels = entry.value;
+                conversations.add(conversation);
+            }
+        }
+        foreach (var conversation in conversations) {
+            notify_conversation_labels_changed(conversation);
+        }
+    }
+
+    private void on_account_labels_changed() {
+        this.reload_labels.begin();
+    }
+
+    /** Updates labels of all loaded email after the account's change. */
+    private async void reload_labels() {
+        var ids = new Gee.HashSet<EmailIdentifier>();
+        foreach (var conversation in this.conversations.read_only_view) {
+            ids.add_all(conversation.get_email_ids());
+        }
+        var labelled = this.base_folder.account as AccountSupport.Labels;
+        try {
+            var labels = yield labelled.get_email_labels(
+                ids, this.operation_cancellable
+            );
+            foreach (var entry in labels.entries) {
+                Conversation? conversation =
+                    this.conversations.get_by_email_identifier(entry.key);
+                if (conversation != null) {
+                    conversation.get_email_by_id(entry.key).labels = entry.value;
+                }
+            }
+        } catch (GLib.IOError.CANCELLED err) {
+            return;
+        } catch (GLib.Error err) {
+            warning("Unable to reload labels: %s", err.message);
+        }
+        var conversations = this.conversations.read_only_view.to_array();
+        foreach (var conversation in conversations) {
+            notify_conversation_labels_changed(conversation);
+        }
     }
 
     private void on_operation_error(ConversationOperation op, Error err) {

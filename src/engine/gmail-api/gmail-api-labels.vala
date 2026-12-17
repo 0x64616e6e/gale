@@ -39,6 +39,12 @@ internal class Geary.GmailApi.Label : BaseObject {
     /** Determines if the label should be listed. */
     public bool is_hidden { get; private set; }
 
+    /** Determines if the label should be shown next to messages. */
+    public bool is_shown_on_email { get; internal set; default = true; }
+
+    /** The label's colours, if it has any. */
+    public EmailLabel.Color? color { get; internal set; default = null; }
+
 
     public Label(string id, string name, bool is_system, bool is_hidden) {
         this.id = id;
@@ -58,10 +64,30 @@ internal class Geary.GmailApi.Label : BaseObject {
             obj.has_member("labelListVisibility") &&
             obj.get_string_member("labelListVisibility") == "labelHide"
         );
+        this.is_shown_on_email = !(
+            obj.has_member("messageListVisibility") &&
+            obj.get_string_member("messageListVisibility") == "hide"
+        );
+        if (obj.has_member("color") &&
+            obj.get_member("color").get_node_type() == Json.NodeType.OBJECT) {
+            Json.Object color = obj.get_object_member("color");
+            if (color.has_member("backgroundColor") &&
+                color.has_member("textColor")) {
+                this.color = new EmailLabel.Color(
+                    color.get_string_member("backgroundColor"),
+                    color.get_string_member("textColor")
+                );
+            }
+        }
     }
 
     /** Prefix of Gmail's inbox category labels. */
     public const string CATEGORY_PREFIX = "CATEGORY_";
+
+    public const string CATEGORY_SOCIAL = "CATEGORY_SOCIAL";
+    public const string CATEGORY_PROMOTIONS = "CATEGORY_PROMOTIONS";
+    public const string CATEGORY_UPDATES = "CATEGORY_UPDATES";
+    public const string CATEGORY_FORUMS = "CATEGORY_FORUMS";
 
     /**
      * Determines if this is one of Gmail's inbox categories.
@@ -200,17 +226,120 @@ namespace Geary.GmailApi.Labels {
         return result;
     }
 
+    /** The inbox categories that have a label, in order of precedence. */
+    private const InboxCategory[] LABELLED_CATEGORIES = {
+        SOCIAL, PROMOTIONS, UPDATES, FORUMS
+    };
+
+    /**
+     * Returns the label for an inbox category.
+     *
+     * Returns null for the primary category: Gmail does have a
+     * `CATEGORY_PERSONAL` label, but it is not on all messages shown
+     * as primary.
+     */
+    internal string? label_for_category(InboxCategory category) {
+        switch (category) {
+        case SOCIAL:
+            return Label.CATEGORY_SOCIAL;
+        case PROMOTIONS:
+            return Label.CATEGORY_PROMOTIONS;
+        case UPDATES:
+            return Label.CATEGORY_UPDATES;
+        case FORUMS:
+            return Label.CATEGORY_FORUMS;
+        default:
+            return null;
+        }
+    }
+
+    /** Returns the category of a message with the given labels. */
+    internal InboxCategory category_for(Gee.Collection<string> label_ids) {
+        foreach (InboxCategory category in LABELLED_CATEGORIES) {
+            if (label_for_category(category) in label_ids) {
+                return category;
+            }
+        }
+        return PRIMARY;
+    }
+
+    /**
+     * Returns an SQL expression equivalent to {@link category_for}.
+     *
+     * The parameter is a column containing labels separated by
+     * spaces. The value is that of the category as an integer.
+     */
+    internal string category_sql(string column) {
+        var sql = new GLib.StringBuilder("(CASE");
+        foreach (InboxCategory category in LABELLED_CATEGORIES) {
+            sql.append_printf(
+                " WHEN %s THEN %d",
+                has_label_sql(column, label_for_category(category)),
+                (int) category
+            );
+        }
+        sql.append_printf(" ELSE %d END)", (int) InboxCategory.PRIMARY);
+        return sql.str;
+    }
+
+    /** Returns an SQL condition for a label being in a column. */
+    internal string has_label_sql(string column, string label_id) {
+        return "instr(' ' || ifnull(%s, '') || ' ', ' %s ') > 0".printf(
+            column, label_id.replace("'", "''")
+        );
+    }
+
+    /** Determines if a message is in the given category of the inbox. */
+    internal bool is_in_category(Gee.Collection<string> label_ids,
+                                 InboxCategory category) {
+        return (
+            Label.INBOX in label_ids &&
+            !(Label.TRASH in label_ids) &&
+            !(Label.SPAM in label_ids) &&
+            category_for(label_ids) == category
+        );
+    }
+
+    /**
+     * Returns the colours Gmail offers for labels.
+     *
+     * The API rejects any that are not in its fixed palette, these
+     * are the combinations from it used by the web interface.
+     */
+    internal Gee.List<EmailLabel.Color> palette() {
+        const string[] PALETTE = {
+            "#e7e7e7", "#464646", "#b6cff5", "#0d3472",
+            "#98d7e4", "#0d3b44", "#e3d7ff", "#3d188e",
+            "#fbd3e0", "#711a36", "#f2b2a8", "#8a1c0a",
+            "#c2c2c2", "#ffffff", "#4986e7", "#ffffff",
+            "#2da2bb", "#ffffff", "#b99aff", "#ffffff",
+            "#994a64", "#ffffff", "#f691b2", "#ffffff",
+            "#ffc8af", "#7a2e0b", "#ffdeb5", "#7a4706",
+            "#fbe983", "#594c05", "#fdedc1", "#684e07",
+            "#b3efd3", "#0b4f30", "#a2dcc1", "#04502e",
+            "#ff7537", "#ffffff", "#ffad46", "#ffffff",
+            "#662e37", "#ebdbde", "#cca6ac", "#ffffff",
+            "#42d692", "#094228", "#16a765", "#ffffff"
+        };
+        var colors = new Gee.ArrayList<EmailLabel.Color>();
+        for (int i = 0; i < PALETTE.length; i += 2) {
+            colors.add(new EmailLabel.Color(PALETTE[i], PALETTE[i + 1]));
+        }
+        return colors;
+    }
+
     /**
      * Returns the subset of labels that are significant for sync.
      *
-     * These are the labels that determine a message's folders and
-     * flags.
+     * These are the labels that determine a message's folders, flags
+     * and, for those given, its category.
      */
     internal Gee.Set<string> significant(Gee.Collection<string> label_ids,
-                                         Gee.Set<string> materialised) {
+                                         Gee.Set<string> materialised,
+                                         Gee.Set<string> categories) {
         var result = new Gee.HashSet<string>();
         foreach (string id in label_ids) {
-            if (id in materialised || id == Label.UNREAD ||
+            if (id in materialised || id in categories || id == Label.UNREAD ||
                 id == Label.STARRED || id == Label.DRAFT) {
                 result.add(id);
             }

@@ -41,6 +41,8 @@ namespace Geary.GmailApi {
         AUTHENTICATION_FAILED,
         /** The requested resource does not exist. */
         NOT_FOUND,
+        /** The resource to be created already exists. */
+        ALREADY_EXISTS,
         /** The API rate limit was exceeded and retries ran out. */
         RATE_LIMITED,
         /** The server returned an error. */

@@ -322,6 +322,15 @@ public class Geary.Email : BaseObject, EmailHeaderSet {
     public Geary.EmailFlags? email_flags { get; private set; default = null; }
 
     /**
+     * The labels applied to this email, if they have been loaded.
+     *
+     * Labels are not a {@link Field}. They are set for email loaded
+     * by a {@link App.ConversationMonitor} when the account is a
+     * {@link AccountSupport.Labels}, otherwise this is null.
+     */
+    public Gee.List<EmailLabel>? labels { get; internal set; default = null; }
+
+    /**
      * Specifies the properties that have been populated for this email.
      *
      * Since this email object may be a partial representation of a

@@ -311,6 +311,11 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
                         "Gmail API access denied: %s", reason
                     );
                 }
+                if (status == 409) {
+                    throw new ApiError.ALREADY_EXISTS(
+                        "%s %s: %s", method, url, reason
+                    );
+                }
                 if (status >= 400 && status < 500) {
                     throw new ApiError.BAD_REQUEST(
                         "%s %s: HTTP %u: %s", method, url, status, reason

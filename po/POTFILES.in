@@ -146,6 +146,9 @@ src/console/main.vala
 src/engine/api/geary.vala
 src/engine/api/geary-abstract-local-folder.vala
 src/engine/api/geary-account-information.vala
+src/engine/api/geary-account-supports-inbox-categories.vala
+src/engine/api/geary-account-supports-labels.vala
+src/engine/api/geary-account-supports-send-as.vala
 src/engine/api/geary-account.vala
 src/engine/api/geary-aggregated-folder-properties.vala
 src/engine/api/geary-attachment.vala
@@ -159,6 +162,7 @@ src/engine/api/geary-credentials.vala
 src/engine/api/geary-email-flags.vala
 src/engine/api/geary-email-header-set.vala
 src/engine/api/geary-email-identifier.vala
+src/engine/api/geary-email-label.vala
 src/engine/api/geary-email-properties.vala
 src/engine/api/geary-email.vala
 src/engine/api/geary-endpoint.vala
@@ -174,12 +178,14 @@ src/engine/api/geary-folder-supports-mark.vala
 src/engine/api/geary-folder-supports-move.vala
 src/engine/api/geary-folder-supports-remove.vala
 src/engine/api/geary-folder.vala
+src/engine/api/geary-inbox-category.vala
 src/engine/api/geary-named-flag.vala
 src/engine/api/geary-named-flags.vala
 src/engine/api/geary-problem-report.vala
 src/engine/api/geary-progress-monitor.vala
 src/engine/api/geary-revokable.vala
 src/engine/api/geary-search-query.vala
+src/engine/api/geary-send-as-address.vala
 src/engine/api/geary-service-information.vala
 src/engine/api/geary-service-provider.vala
 src/engine/app/app-conversation-monitor.vala
@@ -269,6 +275,7 @@ src/engine/imap-db/imap-db-fts5-tokeniser.c
 src/engine/imap-db/imap-db-gc.vala
 src/engine/imap-db/imap-db-message-row.vala
 src/engine/imap-db/imap-db-sqlite.c
+src/engine/gmail-api/gmail-api-category-folder.vala
 src/engine/imap-engine/gmail/imap-engine-gmail-account.vala
 src/engine/imap-engine/gmail/imap-engine-gmail-all-mail-folder.vala
 src/engine/imap-engine/gmail/imap-engine-gmail-drafts-folder.vala

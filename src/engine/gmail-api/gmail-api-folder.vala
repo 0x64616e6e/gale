@@ -66,7 +66,12 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
 
     private int open_count = 0;
     private Nonblocking.Semaphore closed_semaphore = new Nonblocking.Semaphore();
-    private bool remote_exhausted = false;
+    private OlderMail older;
+
+    /** {@inheritDoc} */
+    public override bool may_have_older_email {
+        get { return this._account.may_have_older(this.older); }
+    }
 
 
     public Folder(GmailApi.Account account,
@@ -77,6 +82,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         this.local_folder = local_folder;
         this.label_id = label_id;
         this._used_as = use;
+        this.older = new OlderMail(this, null);
         this._properties = new GmailApi.FolderProperties(
             local_folder.get_properties().email_total,
             local_folder.get_properties().email_unread,
@@ -114,7 +120,7 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
             return false;
         }
         this.closed_semaphore.reset();
-        this.remote_exhausted = false;
+        this.older = new OlderMail(this, null);
         yield update_counts(cancellable);
         int total = this._properties.email_total;
         notify_opened(Geary.Folder.OpenState.LOCAL, total);
@@ -179,29 +185,17 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         );
 
         int listed = list != null ? list.size : 0;
-        if (listed < count &&
-            !flags.is_local_only() &&
-            flags.is_newest_to_oldest() &&
-            !this.remote_exhausted &&
-            this._account.is_online) {
-            // Not enough locally, try fetching older mail
-            int added = 0;
-            try {
-                added = yield this._account.synchronizer.fetch_older(
-                    this, count - listed, cancellable
-                );
-            } catch (GLib.IOError.CANCELLED err) {
-                throw err;
-            } catch (GLib.Error err) {
-                debug("Unable to fetch older mail: %s", err.message);
-            }
-            if (added <= 0) {
-                this.remote_exhausted = true;
-            } else {
-                list = yield this.local_folder.list_email_by_id_async(
-                    local_id, count, required_fields, local_flags, cancellable
-                );
-            }
+        while (listed < count &&
+               !flags.is_local_only() &&
+               flags.is_newest_to_oldest() &&
+               this._account.is_online &&
+               (yield this._account.synchronizer.try_fetch_older(
+                   this.older, count - listed, cancellable
+               ))) {
+            list = yield this.local_folder.list_email_by_id_async(
+                local_id, count, required_fields, local_flags, cancellable
+            );
+            listed = list != null ? list.size : 0;
         }
         return (list != null && !list.is_empty) ? list : null;
     }
@@ -606,7 +600,7 @@ internal class Geary.GmailApi.SpamTrashFolder : Folder, FolderSupport.Empty {
 internal class Geary.GmailApi.LabelRevokable : Geary.Revokable {
 
     /** Time after which the change can no longer be undone. */
-    private const int COMMIT_TIMEOUT_SEC = 60;
+    internal const int COMMIT_TIMEOUT_SEC = 60;
 
     private weak Synchronizer synchronizer;
     private Gee.Collection<EmailIdentifier> ids;
@@ -626,6 +620,51 @@ internal class Geary.GmailApi.LabelRevokable : Geary.Revokable {
         throws GLib.Error {
         yield this.synchronizer.apply_change(
             this.ids, this.change.inverse(), cancellable
+        );
+        set_invalid();
+        notify_revoked();
+    }
+
+    protected override async void internal_commit_async(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        // Already applied
+        set_invalid();
+        notify_committed(null);
+    }
+
+}
+
+
+/**
+ * Undoes a change to labels made by {@link Synchronizer.change_labels}.
+ *
+ * Unlike {@link LabelRevokable}, this restores the labels that each
+ * message had, rather than applying the opposite of the change to all.
+ */
+internal class Geary.GmailApi.RestoreLabelsRevokable : Geary.Revokable {
+
+    private weak Synchronizer? synchronizer;
+    private Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels;
+    private LabelChange change;
+
+
+    public RestoreLabelsRevokable(Synchronizer synchronizer,
+                                  Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels,
+                                  LabelChange change) {
+        base(LabelRevokable.COMMIT_TIMEOUT_SEC);
+        this.synchronizer = synchronizer;
+        this.old_labels = old_labels;
+        this.change = change;
+    }
+
+    protected override async void internal_revoke_async(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        if (this.synchronizer == null) {
+            set_invalid();
+            throw new EngineError.ALREADY_CLOSED("Account has been closed");
+        }
+        yield this.synchronizer.restore_labels(
+            this.old_labels, this.change, cancellable
         );
         set_invalid();
         notify_revoked();
