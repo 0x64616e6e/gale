@@ -334,6 +334,13 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
         this.swipe_tracker.reversed = (get_direction() == RTL);
     }
 
+    /** Undoes prepare_for_swipe(), unless the row is being swiped. */
+    internal void release_from_swipe() {
+        if (this.swipe_backdrop == null) {
+            this.swipe_tracker = null;
+        }
+    }
+
     public double get_distance() {
         return double.max(get_width(), 1);
     }

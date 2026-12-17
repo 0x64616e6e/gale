@@ -251,9 +251,9 @@ public class Application.MainWindow :
     private bool is_selecting_conversations = false;
 
     // Conversations that something is being done to from their row
-    // while they are not selected
-    private Gee.Set<Geary.App.Conversation> unselected_targets =
-        new Gee.HashSet<Geary.App.Conversation>();
+    // while they are not selected, once for each of these actions
+    private Gee.MultiSet<Geary.App.Conversation> unselected_targets =
+        new Gee.HashMultiSet<Geary.App.Conversation>();
 
     // Set when the conversation list should have been focused, but had
     // nothing in it yet
@@ -1004,7 +1004,7 @@ public class Application.MainWindow :
             to_remove.commands.undone.disconnect(on_command_undo);
             to_remove.commands.redone.disconnect(on_command_redo);
             to_remove.folders_available.disconnect(on_folders_available);
-            to_remove.folders_available.disconnect(on_folders_unavailable);
+            to_remove.folders_unavailable.disconnect(on_folders_unavailable);
 
             this.progress_monitor.remove(to_remove.account.background_progress);
             Geary.Smtp.ClientService? smtp = (
@@ -2748,7 +2748,10 @@ public class Application.MainWindow :
         Geary.Folder location = target.base_folder;
         var conversations = new Gee.LinkedList<Geary.App.Conversation>();
         conversations.add(target);
-        if (!(target in this.conversation_list_view.selected)) {
+        bool is_unselected = !(
+            target in this.conversation_list_view.selected
+        );
+        if (is_unselected) {
             this.unselected_targets.add(target);
         }
         try {
@@ -2795,7 +2798,9 @@ public class Application.MainWindow :
         } catch (GLib.Error err) {
             handle_error(location.account.information, err);
         }
-        this.unselected_targets.remove(target);
+        if (is_unselected) {
+            this.unselected_targets.remove(target);
+        }
     }
 
     private void on_mark_as_read() {

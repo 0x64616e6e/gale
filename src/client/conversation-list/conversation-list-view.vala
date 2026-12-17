@@ -477,7 +477,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
                 Gtk.ListBoxRow? row = this.to_restore_row;
                 this.to_restore_row = null;
                 if (row != null && row.parent == this.list) {
+                    this.is_autoselecting = this.is_restoring_automatic;
                     this.list.select_row(row);
+                    this.is_autoselecting = false;
                     if (has_focus_within()) {
                         // GTK moved it when the old row was removed
                         row.grab_focus();
@@ -522,6 +524,12 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     private void on_row_action_activated(Row row, RowAction action) {
         // That was not for the automatically selected one
         this.autoselected_row = null;
+        this.unopened_target = (
+            (action == ARCHIVE || action == TRASH || action == DELETE) &&
+            this.is_selection_automatic && row.is_selected()
+            ? row.conversation
+            : null
+        );
         row_action(row.conversation, action);
     }
 
@@ -619,8 +627,20 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
 
     // Rows that were touched and may still seem to be hovered
     private Gee.List<Row> touched_rows = new Gee.LinkedList<Row>();
+
+    // The one that was last prepared for being swiped
+    private GLib.WeakRef swipeable_row;
+
     private int64 autoselect_settled = 0;
     private bool is_autoselecting = false;
+
+    // Whether nobody asked for the current selection
+    private bool is_selection_automatic = false;
+
+    // Such a conversation that was acted on from its row. If that makes
+    // it go away, nobody has asked for the next one either.
+    private Geary.App.Conversation? unopened_target = null;
+    private bool is_restoring_automatic = false;
 
     /**
      * Informs the listbox to suppress autoactivate behavior on the next update
@@ -714,6 +734,11 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
             this.to_restore_row = (
                 this.should_autoselect ? get_next_conversation() : null
             );
+            this.is_restoring_automatic = (
+                this.unopened_target != null &&
+                this.unopened_target in this.selected
+            );
+            this.unopened_target = null;
             // If the focused row gets removed, GTK focuses and hence
             // also selects the first one. That would open it and mark
             // it as read.
@@ -815,6 +840,15 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         if (row != null &&
             this.config.swipe_actions &&
             !this.selection_mode_enabled) {
+            // Scrolling moves any number of rows past the pointer, and
+            // only one can be swiped at a time
+            var previous = this.swipeable_row.get() as Row;
+            if (previous != row) {
+                if (previous != null) {
+                    previous.release_from_swipe();
+                }
+                this.swipeable_row.set(row);
+            }
             row.prepare_for_swipe(x);
         }
     }
@@ -872,6 +906,7 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
                         Gdk.ModifierType.CONTROL_MASK) {
                     this.selection_mode_enabled = true;
                 } else {
+                    this.is_selection_automatic = false;
                     conversation_activated(((Row) row).conversation, 1);
                     // For touch input, GtkGestureLongPress (CAPTURE phase) fires
                     // 'cancelled' on a quick tap, calling _gtk_widget_cancel_sequence()
@@ -990,6 +1025,7 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         }
 
         this.selected = selected;
+        this.is_selection_automatic = this.is_autoselecting;
         // Don't notify about nothing being selected when another
         // conversation is about to be
         bool is_restoring = (
@@ -1004,6 +1040,7 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     private void on_row_activated() {
         var row = this.list.get_selected_row();
         if (row != null) {
+            this.is_selection_automatic = false;
             conversation_activated(((Row) row).conversation, 1);
         }
     }
@@ -1019,6 +1056,7 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
 
         if (this.selection_mode_enabled) {
             this.to_restore_row = this.list.get_selected_row();
+            this.is_restoring_automatic = this.is_selection_automatic;
         } else {
             restore_row();
         }
