@@ -6,6 +6,10 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
+// Not included in the binding for GLib
+[CCode (cname = "g_object_run_dispose")]
+private extern void g_object_run_dispose(GLib.Object object);
+
 namespace Util.Gtk {
 
     /** Returns a texture with the contents of the given pixbuf. */
@@ -19,6 +23,20 @@ namespace Util.Gtk {
             pixbuf.read_pixel_bytes(),
             pixbuf.rowstride
         );
+    }
+
+    /**
+     * Removes a popover that was created for a single use.
+     *
+     * Signal handlers connected to it often refer to the popover
+     * itself, along with the widget it was shown for. These are also
+     * removed, since neither would ever be freed otherwise.
+     */
+    public void dispose_popover(global::Gtk.Popover popover) {
+        if (popover.get_parent() != null) {
+            popover.unparent();
+        }
+        g_object_run_dispose(popover);
     }
 
     /** Delay before showing progress bar for background operations. */

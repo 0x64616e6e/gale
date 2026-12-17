@@ -272,7 +272,8 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
         var spell_check_popover = new SpellCheckPopover(config);
         this.select_dictionary_button.popover = spell_check_popover;
         spell_check_popover.selection_changed.connect((active_langs) => {
-            config.set_spell_check_languages(active_langs);
+            // Using the parameter here would keep this alive
+            this.config.set_spell_check_languages(active_langs);
         });
 
         // Go back to writing after choosing something from a menu,
@@ -384,7 +385,7 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
                 // Wait until any link has been inserted or deleted
                 Idle.add(() => {
                         this.body.free_selection(selection_id);
-                        popover.unparent();
+                        Util.Gtk.dispose_popover(popover);
                         this.body.grab_focus();
                         return Source.REMOVE;
                     });
@@ -732,6 +733,10 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
     }
 
     private void on_insert_link() {
+        this.show_link_popover.begin();
+    }
+
+    private async void show_link_popover() {
         LinkPopover.Type type = LinkPopover.Type.NEW_LINK;
         string url = "https://";
         if (this.cursor_url != null) {
@@ -739,25 +744,42 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
             url = this.cursor_url;
         }
 
-        this.new_link_popover.begin(type, url, (obj, res) => {
-                LinkPopover popover = this.new_link_popover.end(res);
+        Gdk.Rectangle? selection = null;
+        try {
+            selection = yield this.body.get_selection_bounds();
+        } catch (GLib.Error err) {
+            debug("Error getting selection bounds: %s", err.message);
+        }
+        LinkPopover popover = yield this.new_link_popover(type, url);
 
-                // We have to disconnect then reconnect the selection
-                // changed signal for the duration of the popover
-                // being active since if the user selects the text in
-                // the URL entry, then the editor will lose its
-                // selection, the inset link action will become
-                // disabled, and the popover will disappear
-                this.body.notify["has-selection"].disconnect(on_selection_changed);
-                popover.closed.connect(() => {
-                        this.body.notify["has-selection"].connect(on_selection_changed);
-                        this.insert_link_button.unset_state_flags(ACTIVE);
-                    });
+        // We have to disconnect then reconnect the selection
+        // changed signal for the duration of the popover
+        // being active since if the user selects the text in
+        // the URL entry, then the editor will lose its
+        // selection, the inset link action will become
+        // disabled, and the popover will disappear
+        this.body.notify["has-selection"].disconnect(on_selection_changed);
+        popover.closed.connect(on_link_popover_closed);
 
-                popover.set_parent(this.insert_link_button);
-                popover.popup();
-                this.insert_link_button.set_state_flags(ACTIVE, false);
-            });
+        if (this.insert_link_button.get_mapped() &&
+            this.formatting.reveal_child) {
+            popover.set_parent(this.insert_link_button);
+            this.insert_link_button.set_state_flags(ACTIVE, false);
+        } else {
+            // The button is hidden along with the formatting toolbar,
+            // but the keyboard shortcut still works
+            popover.set_parent(this.body);
+            if (selection != null) {
+                popover.position = BOTTOM;
+                popover.set_pointing_to(selection);
+            }
+        }
+        popover.popup();
+    }
+
+    private void on_link_popover_closed() {
+        this.body.notify["has-selection"].connect(on_selection_changed);
+        this.insert_link_button.unset_state_flags(ACTIVE);
     }
 
     private void on_remove_format(SimpleAction action, Variant? param) {

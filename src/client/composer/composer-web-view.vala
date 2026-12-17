@@ -236,6 +236,39 @@ public class Composer.WebView : Components.WebView {
     }
 
     /**
+     * Returns the visible part of the selection, or else the cursor.
+     *
+     * The location is relative to this widget. Returns null if it is
+     * not known or not currently visible.
+     */
+    public async Gdk.Rectangle? get_selection_bounds() throws GLib.Error {
+        GLib.Variant? value = yield call_returning<GLib.Variant?>(
+            Util.JS.callable("getSelectionBounds"), null
+        );
+        if (value != null && value.get_type().is_maybe()) {
+            value = value.get_maybe();
+        }
+        if (value == null || value.get_type_string() != "ad") {
+            return null;
+        }
+        Gdk.Rectangle bounds = Gdk.Rectangle() {
+            x = to_widget_pixels(value.get_child_value(0).get_double()),
+            y = to_widget_pixels(value.get_child_value(1).get_double()),
+            width = to_widget_pixels(value.get_child_value(2).get_double()),
+            height = to_widget_pixels(value.get_child_value(3).get_double())
+        };
+        Gdk.Rectangle view = Gdk.Rectangle() {
+            width = get_width(),
+            height = get_height()
+        };
+        Gdk.Rectangle visible;
+        if (!view.intersect(bounds, out visible)) {
+            return null;
+        }
+        return visible;
+    }
+
+    /**
      * Cuts selected content and sends it to the clipboard.
      */
     public void cut_clipboard() {

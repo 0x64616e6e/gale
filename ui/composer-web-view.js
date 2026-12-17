@@ -170,6 +170,25 @@ ComposerPageState.prototype = {
     freeSelection: function(id) {
         this.selections.delete(id);
     },
+    /**
+     * Returns the location of the selection or cursor in the viewport.
+     *
+     * The value returned is an array containing the horizontal and
+     * vertical position, the width and the height. It is empty if
+     * nothing is selected and there is no cursor.
+     */
+    getSelectionBounds: function() {
+        let selection = window.getSelection();
+        if (selection.rangeCount == 0) {
+            return [];
+        }
+        let bounds = selection.getRangeAt(0).getBoundingClientRect();
+        if (bounds.height == 0) {
+            // The cursor has no location of its own on an empty line
+            bounds = SelectionUtil.getCursorElement().getBoundingClientRect();
+        }
+        return [bounds.x, bounds.y, bounds.width, bounds.height];
+    },
     insertLink: function(href, selectionId) {
         SelectionUtil.restore(this.selections.get(selectionId));
         if (window.getSelection().isCollapsed) {
