@@ -42,7 +42,6 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     private Application.Configuration config;
 
     private Gee.Set<Geary.App.Conversation>? selection_while_composing = null;
-    private GLib.Cancellable? find_cancellable = null;
 
     [GtkChild] public unowned Components.ConversationHeaderBar headerbar;
 
@@ -102,6 +101,10 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
         this.notify["compact"].connect(update_bottom_bar);
         this.notify["current-composer"].connect(update_bottom_bar);
         this.stack.notify["visible-child"].connect(update_bottom_bar);
+
+        var key = new Gtk.EventControllerKey();
+        key.key_pressed.connect(on_key_pressed);
+        add_controller(key);
     }
 
     ~ConversationViewer() {
@@ -160,11 +163,6 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
         }
 
         if (kinetic) this.conversation_scroller.kinetic_scrolling = true;
-
-        // Set a minimal composer height
-        composer.set_size_request(
-            -1, this.conversation_scroller.get_height() / 3 * 2
-        );
     }
 
     /**
@@ -207,6 +205,23 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     public void enable_find() {
         this.conversation_find_bar.set_search_mode(true);
         this.conversation_find_entry.grab_focus();
+    }
+
+    /**
+     * Shows the next or previous match when finding something.
+     *
+     * If nothing is being looked for, this shows the find entry.
+     */
+    public void find_next_match(bool is_forward) {
+        if (!this.conversation_find_bar.search_mode_enabled) {
+            enable_find();
+        } else if (this.current_list != null) {
+            if (is_forward) {
+                this.current_list.search.show_next_match.begin();
+            } else {
+                this.current_list.search.show_previous_match.begin();
+            }
+        }
     }
 
     /**
@@ -346,14 +361,6 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     private async void update_find_results() {
         ConversationListBox? list = this.current_list;
         if (list != null) {
-            if (this.find_cancellable != null) {
-                this.find_cancellable.cancel();
-            }
-            GLib.Cancellable cancellable = new GLib.Cancellable();
-            cancellable.cancelled.connect(() => {
-                    list.search.cancel();
-                });
-            this.find_cancellable = cancellable;
             try {
                 var query = get_find_search_query(
                     list.conversation.base_folder.account
@@ -446,16 +453,28 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
 
     [GtkCallback]
     private void on_find_next(Gtk.Widget source) {
-         if (this.current_list != null) {
-             this.current_list.search.show_next_match.begin();
-         }
+        find_next_match(true);
     }
 
     [GtkCallback]
     private void on_find_prev(Gtk.Widget source) {
-        if (this.current_list != null) {
-            this.current_list.search.show_previous_match.begin();
+        find_next_match(false);
+    }
+
+    private bool on_key_pressed(uint keyval,
+                                uint keycode,
+                                Gdk.ModifierType state) {
+        if (keyval == Gdk.Key.Escape && this.current_composer != null) {
+            // This discards the composer when it has the focus. If
+            // something else in here has it, it would otherwise go back
+            // to the conversation list, closing the composer as well.
+            this.current_composer.set_focus();
+            if (this.current_list != null) {
+                this.current_list.scroll_to_composer();
+            }
+            return Gdk.EVENT_STOP;
         }
+        return Gdk.EVENT_PROPAGATE;
     }
 
     private void on_composer_closed() {

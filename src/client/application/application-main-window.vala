@@ -18,6 +18,8 @@ public class Application.MainWindow :
     public const string ACTION_CONVERSATION_UP = "up-conversation";
     public const string ACTION_DELETE_CONVERSATION = "delete-conversation";
     public const string ACTION_FIND_IN_CONVERSATION = "find-in-conversation";
+    public const string ACTION_FIND_NEXT = "find-next";
+    public const string ACTION_FIND_PREVIOUS = "find-previous";
     public const string ACTION_FORWARD_CONVERSATION = "forward-conversation";
     public const string ACTION_MARK_AS_READ = "mark-conversation-read";
     public const string ACTION_MARK_AS_STARRED = "mark-conversation-starred";
@@ -43,6 +45,8 @@ public class Application.MainWindow :
         { Action.Window.SHOW_MENU, on_show_window_menu },
 
         { ACTION_FIND_IN_CONVERSATION, on_find_in_conversation_action },
+        { ACTION_FIND_NEXT, on_find_next_action },
+        { ACTION_FIND_PREVIOUS, on_find_previous_action },
         { ACTION_SEARCH, on_search_activated },
         { ACTION_SELECT_ALL, on_select_all },
         { ACTION_CANCEL_SELECTION, on_cancel_selection },
@@ -1779,6 +1783,8 @@ public class Application.MainWindow :
             sensitive && !multiple && this.is_conversation_viewer_shown
         );
         get_window_action(ACTION_FIND_IN_CONVERSATION).set_enabled(find_in_enabled);
+        get_window_action(ACTION_FIND_NEXT).set_enabled(find_in_enabled);
+        get_window_action(ACTION_FIND_PREVIOUS).set_enabled(find_in_enabled);
 
         bool reply_sensitive = (
             sensitive &&
@@ -2321,6 +2327,14 @@ public class Application.MainWindow :
 
     private void on_find_in_conversation_action() {
         this.conversation_viewer.enable_find();
+    }
+
+    private void on_find_next_action() {
+        this.conversation_viewer.find_next_match(true);
+    }
+
+    private void on_find_previous_action() {
+        this.conversation_viewer.find_next_match(false);
     }
 
     private void on_search_activated() {

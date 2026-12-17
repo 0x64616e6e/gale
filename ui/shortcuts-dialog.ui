@@ -114,6 +114,18 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Find the next occurrence</property>
+            <property name="accelerator">&lt;Control&gt;g</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Find the previous occurrence</property>
+            <property name="accelerator">&lt;Control&gt;&lt;Shift&gt;g</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
             <property name="title" translatable="yes" context="shortcut window">Select previous conversation</property>
             <property name="accelerator">&lt;Control&gt;Page_Up &lt;Alt&gt;Up</property>
           </object>

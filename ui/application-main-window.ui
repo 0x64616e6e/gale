@@ -118,6 +118,18 @@
         </child>
         <child>
           <object class="GtkShortcut">
+            <property name="trigger">&lt;Control&gt;g</property>
+            <property name="action">action(win.find-next)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">&lt;Control&gt;&lt;Shift&gt;g</property>
+            <property name="action">action(win.find-previous)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
             <property name="trigger">&lt;Control&gt;s</property>
             <property name="action">action(win.search)</property>
           </object>
