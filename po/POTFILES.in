@@ -99,6 +99,7 @@ src/client/folder-list/folder-list-account-branch.vala
 src/client/folder-list/folder-list-folder-entry.vala
 src/client/folder-list/folder-list-inbox-folder-entry.vala
 src/client/folder-list/folder-list-inboxes-branch.vala
+src/client/folder-list/folder-list-merged-entry.vala
 src/client/folder-list/folder-list-search-branch.vala
 src/client/folder-list/folder-list-special-grouping.vala
 src/client/folder-list/folder-list-tree.vala

@@ -7,12 +7,17 @@
 public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
 
 
-    private const int INBOX_ORDINAL = -2; // First account branch is zero
+    private const int ALL_INBOXES_ORDINAL = -3; // First account branch is zero
+    private const int INBOX_ORDINAL = -2;
     private const int SEARCH_ORDINAL = -1;
 
 
     public signal void folder_selected(Geary.Folder? folder);
     public signal void folder_activated(Geary.Folder? folder);
+    /** Fired when an entry for all accounts was selected. */
+    public signal void merged_view_selected(Application.MergedView view);
+    /** Fired when an entry for all accounts was activated. */
+    public signal void merged_view_activated(Application.MergedView view);
     public signal void copy_conversation(Geary.Folder folder);
     public signal void move_conversation(Geary.Folder folder);
     /** Fired when a colour was chosen for a label, null is for none. */
@@ -22,8 +27,17 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
 
     public Geary.Folder? selected { get ; private set; default = null; }
 
+    /**
+     * Where the selected conversations are, if no folder is selected.
+     *
+     * This is null if they are in folders of several accounts.
+     */
+    public Geary.Folder? conversations_location { get; set; default = null; }
+
     private Gee.HashMap<Geary.Account, AccountBranch> account_branches
         = new Gee.HashMap<Geary.Account, AccountBranch>();
+    private AllInboxesEntry all_inboxes_entry = new AllInboxesEntry();
+    private Sidebar.Branch all_inboxes_branch;
     private InboxesBranch inboxes_branch = new InboxesBranch();
     private SearchBranch? search_branch = null;
 
@@ -32,6 +46,9 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
         base(typeof(ConversationList.View),
              Gdk.DragAction.COPY | Gdk.DragAction.MOVE);
         base_ref();
+        this.all_inboxes_branch = new Sidebar.RootOnlyBranch(
+            this.all_inboxes_entry
+        );
         entry_selected.connect(on_entry_selected);
         entry_activated.connect(on_entry_activated);
 
@@ -54,7 +71,25 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
             if (entry != null) {
                 entry.set_has_new(has_new);
             }
+            this.all_inboxes_entry.set_has_new(folder, has_new);
         }
+    }
+
+    /** Shows or hides the entry for the inboxes of all accounts. */
+    public void set_all_inboxes_visible(bool is_visible) {
+        if (is_visible && !has_branch(this.all_inboxes_branch)) {
+            graft(this.all_inboxes_branch, ALL_INBOXES_ORDINAL);
+        } else if (!is_visible && has_branch(this.all_inboxes_branch)) {
+            if (is_selected(this.all_inboxes_entry)) {
+                unselect_all();
+            }
+            prune(this.all_inboxes_branch);
+        }
+    }
+
+    /** Selects the entry for the inboxes of all accounts. */
+    public void select_all_inboxes() {
+        place_cursor(this.all_inboxes_entry, false);
     }
 
     private FolderEntry? get_folder_entry(Geary.Folder folder) {
@@ -74,11 +109,12 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
     /** Determines if the selected conversations can be dropped on an entry. */
     protected override bool accepts_drop(Sidebar.Entry entry) {
         var folder_entry = entry as FolderEntry;
+        Geary.Folder? location = this.selected ?? this.conversations_location;
         return (
             folder_entry != null &&
-            this.selected != null &&
-            folder_entry.folder != this.selected &&
-            folder_entry.folder.account == this.selected.account &&
+            location != null &&
+            folder_entry.folder != location &&
+            folder_entry.folder.account == location.account &&
             !folder_entry.folder.properties.is_local_only &&
             !folder_entry.folder.properties.is_virtual &&
             folder_entry.folder.used_as != DRAFTS
@@ -157,12 +193,21 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
             this.selected = entry.folder;
             folder_selected(entry.folder);
         }
+        MergedEntry? merged = selectable as MergedEntry;
+        if (merged != null) {
+            this.selected = null;
+            merged_view_selected(merged.view);
+        }
     }
 
     private void on_entry_activated(Sidebar.SelectableEntry selectable) {
         AbstractFolderEntry? entry = selectable as AbstractFolderEntry;
         if (entry != null) {
             folder_activated(entry.folder);
+        }
+        MergedEntry? merged = selectable as MergedEntry;
+        if (merged != null) {
+            merged_view_activated(merged.view);
         }
     }
 
@@ -186,8 +231,10 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
 
         if (account_branches.size > 1 && !has_branch(inboxes_branch))
             graft(inboxes_branch, INBOX_ORDINAL); // The Inboxes branch comes first.
-        if (folder.used_as == INBOX)
+        if (folder.used_as == INBOX) {
             inboxes_branch.add_inbox(context);
+            this.all_inboxes_entry.add_inbox(folder);
+        }
 
         account_branch.add_folder(context);
     }
@@ -214,8 +261,10 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
         }
 
         // if Inbox, remove from inboxes branch, selected or not
-        if (folder.used_as == INBOX)
+        if (folder.used_as == INBOX) {
             inboxes_branch.remove_inbox(account);
+            this.all_inboxes_entry.remove_inbox(account);
+        }
 
         account_branch.remove_folder(folder.path);
     }
@@ -237,6 +286,7 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
         }
 
         inboxes_branch.remove_inbox(account);
+        this.all_inboxes_entry.remove_inbox(account);
 
         if (account_branches.size <= 1 && has_branch(inboxes_branch))
             prune(inboxes_branch);
@@ -293,6 +343,17 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
         search_branch = new SearchBranch(search_folder, engine);
         graft(search_branch, SEARCH_ORDINAL);
         place_cursor(search_branch.get_root(), false);
+    }
+
+    /** Shows and selects the entry for searching all accounts. */
+    public void set_search_all() {
+        if (this.search_branch == null ||
+            this.search_branch.get_search_folder() != null) {
+            remove_search();
+            this.search_branch = new SearchBranch.for_all();
+            graft(this.search_branch, SEARCH_ORDINAL);
+        }
+        place_cursor(this.search_branch.get_root(), false);
     }
 
     public void remove_search() {

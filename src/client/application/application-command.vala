@@ -88,6 +88,9 @@ public abstract class Application.Command : GLib.Object {
      */
     public string? undone_label { get; protected set; default = null; }
 
+    // When this was last put on a stack compared to all other commands
+    internal uint64 serial = 0;
+
 
     /**
      * Emitted when the command was successfully executed.
@@ -360,6 +363,53 @@ public class Application.PropertyCommand<T> : Application.Command {
 public class Application.CommandStack : GLib.Object {
 
 
+    private static uint64 next_serial = 1;
+
+
+    /**
+     * Returns which of several stacks the next command to undo is on.
+     *
+     * That is the one whose command was executed or redone last. It is
+     * null if none of them has any commands to be un-done.
+     */
+    public static CommandStack?
+        get_last_undoable(Gee.Iterable<CommandStack> stacks) {
+        CommandStack? last = null;
+        foreach (var stack in stacks) {
+            if (!stack.undo_stack.is_empty &&
+                (last == null ||
+                 stack.peek_undo().serial > last.peek_undo().serial)) {
+                last = stack;
+            }
+        }
+        return last;
+    }
+
+    /**
+     * Returns which of several stacks the next command to redo is on.
+     *
+     * That is the one whose command was undone last. Like for a single
+     * stack, it is null if a new command was executed on any of them
+     * since then.
+     */
+    public static CommandStack?
+        get_last_redoable(Gee.Iterable<CommandStack> stacks) {
+        CommandStack? last = null;
+        uint64 executed = 0;
+        foreach (var stack in stacks) {
+            executed = uint64.max(executed, stack.last_executed_serial);
+            if (!stack.redo_stack.is_empty &&
+                (last == null ||
+                 stack.peek_redo().serial > last.peek_redo().serial)) {
+                last = stack;
+            }
+        }
+        return (
+            last != null && last.peek_redo().serial > executed ? last : null
+        );
+    }
+
+
     // The can_undo and can_redo are automatic properties so
     // applications can get notified when they change.
 
@@ -376,6 +426,11 @@ public class Application.CommandStack : GLib.Object {
     /** Stack of commands that can be redone. */
     protected Gee.Deque<Command> redo_stack = new Gee.LinkedList<Command>();
 
+    private uint64 last_executed_serial = 0;
+
+
+    /** Fired before a command is executed, un-done or re-executed */
+    public signal void starting(Command command);
 
     /** Fired when a command is first executed */
     public signal void executed(Command command);
@@ -396,8 +451,10 @@ public class Application.CommandStack : GLib.Object {
     public virtual async void execute(Command target, GLib.Cancellable? cancellable)
         throws GLib.Error {
         debug("Executing: %s", target.to_string());
+        starting(target);
         yield target.execute(cancellable);
 
+        target.serial = this.last_executed_serial = CommandStack.next_serial++;
         update_undo_stack(target);
         this.can_undo = !this.undo_stack.is_empty;
 
@@ -426,6 +483,7 @@ public class Application.CommandStack : GLib.Object {
             }
 
             debug("Undoing: %s", target.to_string());
+            starting(target);
             try {
                 yield target.undo(cancellable);
             } catch (Error err) {
@@ -434,6 +492,7 @@ public class Application.CommandStack : GLib.Object {
                 throw err;
             }
 
+            target.serial = CommandStack.next_serial++;
             update_redo_stack(target);
             this.can_redo = !this.redo_stack.is_empty;
 
@@ -460,6 +519,7 @@ public class Application.CommandStack : GLib.Object {
             }
 
             debug("Redoing: %s", target.to_string());
+            starting(target);
             try {
                 yield target.redo(cancellable);
             } catch (Error err) {
@@ -468,6 +528,7 @@ public class Application.CommandStack : GLib.Object {
                 throw err;
             }
 
+            target.serial = CommandStack.next_serial++;
             update_undo_stack(target);
             this.can_undo = !this.undo_stack.is_empty;
 

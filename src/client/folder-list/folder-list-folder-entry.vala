@@ -43,22 +43,29 @@ public class FolderList.FolderEntry :
     }
 
     public override string? get_sidebar_tooltip() {
+        return get_count_description(
+            this.folder.properties.email_total,
+            this.folder.properties.email_unread
+        );
+    }
+
+    internal static string get_count_description(int total, int unread) {
         // Translators: Label displaying total number of email
         // messages in a folder. String substitution is the actual
         // number.
         string total_msg = ngettext(
-            "%d message", "%d messages", folder.properties.email_total
-        ).printf(folder.properties.email_total);
+            "%d message", "%d messages", total
+        ).printf(total);
 
-        if (folder.properties.email_unread == 0)
+        if (unread == 0)
             return total_msg;
 
         // Translators: Label displaying number of unread email
         // messages in a folder. String substitution is the actual
         // number.
         string unread_msg = ngettext(
-            "%d unread", "%d unread", folder.properties.email_unread
-        ).printf(folder.properties.email_unread);
+            "%d unread", "%d unread", unread
+        ).printf(unread);
 
         // Translators: This string represents the divider between two
         // messages: "n messages" and "n unread", shown in the folder

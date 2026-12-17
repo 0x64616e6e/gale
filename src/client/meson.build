@@ -118,6 +118,7 @@ client_vala_sources = files(
   'folder-list/folder-list-account-branch.vala',
   'folder-list/folder-list-folder-entry.vala',
   'folder-list/folder-list-tree.vala',
+  'folder-list/folder-list-merged-entry.vala',
   'folder-list/folder-list-inboxes-branch.vala',
   'folder-list/folder-list-inbox-folder-entry.vala',
   'folder-list/folder-list-search-branch.vala',

@@ -150,6 +150,12 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Select all inboxes</property>
+            <property name="accelerator">&lt;Alt&gt;0</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
             <property name="title" translatable="yes" context="shortcut window">Next inbox category</property>
             <property name="accelerator">&lt;Control&gt;Tab</property>
           </object>

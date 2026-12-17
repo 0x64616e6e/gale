@@ -38,8 +38,6 @@ public class SearchBar : Adw.Bin {
 
         search_bar.notify["search-mode-enabled"].connect(on_search_mode_changed);
 
-        /// Translators: Search entry tooltip
-        this.entry.tooltip_text = _("Search all mail in account for keywords");
         this.entry.update_property(Gtk.AccessibleProperty.LABEL, _("Search"));
         this.entry.search_changed.connect(() => {
             search_text_changed(this.entry.text);
@@ -52,6 +50,8 @@ public class SearchBar : Adw.Bin {
         var column = new Adw.Clamp();
         column.maximum_size = 400;
         column.child = this.entry;
+
+        on_information_changed();
 
         search_bar.connect_entry(this.entry);
         search_bar.child = column;
@@ -88,15 +88,25 @@ public class SearchBar : Adw.Bin {
     }
 
     private void on_information_changed() {
-        this.entry.placeholder_text = (
-            this.current_account == null || this.engine.accounts_count == 1
-            ? DEFAULT_SEARCH_TEXT
-            /// Translators: Search entry placeholder, string
-            /// replacement is the name of an account
-            : _("Search %s account").printf(
-                this.current_account.information.display_name
-            )
-        );
+        if (this.engine.accounts_count < 2) {
+            this.entry.placeholder_text = DEFAULT_SEARCH_TEXT;
+        } else if (this.current_account == null) {
+            this.entry.placeholder_text =
+                /// Translators: Search entry placeholder
+                _("Search all accounts");
+            /// Translators: Search entry tooltip
+            this.entry.tooltip_text = _("Search all mail in all accounts for keywords");
+            return;
+        } else {
+            this.entry.placeholder_text =
+                /// Translators: Search entry placeholder, string
+                /// replacement is the name of an account
+                _("Search %s account").printf(
+                    this.current_account.information.display_name
+                );
+        }
+        /// Translators: Search entry tooltip
+        this.entry.tooltip_text = _("Search all mail in account for keywords");
     }
 
     private void on_search_mode_changed() {

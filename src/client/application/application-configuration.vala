@@ -21,6 +21,7 @@ public class Application.Configuration : Geary.BaseObject {
     public const string DISPLAY_PREVIEW_KEY = "display-preview";
     public const string UNSET_HTML_COLORS = "unset-html-colors";
     public const string FORMATTING_TOOLBAR_VISIBLE = "formatting-toolbar-visible";
+    public const string ALL_INBOXES_KEY = "all-inboxes";
     public const string INBOX_CATEGORIES_KEY = "inbox-categories";
     public const string OPTIONAL_PLUGINS = "optional-plugins";
     public const string QUICK_ACTIONS_KEY = "quick-actions";
@@ -205,6 +206,12 @@ public class Application.Configuration : Geary.BaseObject {
     /** Sets the saved size of the composer window. */
     public void set_composer_window_size(int[] value) {
         this.settings.set_value(COMPOSER_WINDOW_SIZE_KEY, value);
+    }
+
+    /** Determines if all inboxes together were chosen last. */
+    public bool all_inboxes {
+        get { return this.settings.get_boolean(ALL_INBOXES_KEY); }
+        set { this.settings.set_boolean(ALL_INBOXES_KEY, value); }
     }
 
     /**
