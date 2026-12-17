@@ -71,6 +71,7 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
     public bool hold_modify = false;
     /** The held batchModify request. */
     public Soup.ServerMessage? held = null;
+    private string held_body = "";
     /** Message for which minimal requests are refused. */
     public string? refuse_minimal = null;
     /** If true, a null colour is ignored rather than clearing it. */
@@ -120,6 +121,24 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
 
     public void stop() {
         this.server.disconnect();
+    }
+
+    /** Carries out the held request. */
+    public void release_held() {
+        var msg = this.held;
+        this.held = null;
+        batch_modify(this.held_body);
+        msg.set_status(204, null);
+        msg.unpause();
+    }
+
+    private void batch_modify(string body) {
+        var root = Json.from_string(body).get_object();
+        var add_labels = string_array(root, "addLabelIds");
+        var remove_labels = string_array(root, "removeLabelIds");
+        foreach (string id in string_array(root, "ids")) {
+            modify(id, add_labels, remove_labels);
+        }
     }
 
     /** Rejects the held request. */
@@ -457,6 +476,7 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
             if (this.hold_modify) {
                 this.hold_modify = false;
                 this.held = msg;
+                this.held_body = body;
                 msg.pause();
                 return null;
             }
@@ -464,12 +484,7 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
                 respond(msg, 400, """{"error": {"message": "rejected"}}""");
                 return null;
             }
-            var root = Json.from_string(body).get_object();
-            var add_labels = string_array(root, "addLabelIds");
-            var remove_labels = string_array(root, "removeLabelIds");
-            foreach (string id in string_array(root, "ids")) {
-                modify(id, add_labels, remove_labels);
-            }
+            batch_modify(body);
             msg.set_status(204, null);
             return null;
         }
@@ -760,6 +775,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("older_mail_retried", older_mail_retried);
         add_test("change_email_labels_revoke_committed", change_email_labels_revoke_committed);
         add_test("archive_revoke_restores", archive_revoke_restores);
+        add_test("sync_while_changing", sync_while_changing);
         add_test("search_server", search_server);
         add_test("search_replaced", search_replaced);
         add_test("search_folders", search_folders);
@@ -2511,6 +2527,43 @@ class Geary.GmailApi.AccountTest : TestCase {
         committed.commit_async.begin(null, this.async_completion);
         committed.commit_async.end(async_result());
         assert_null(last);
+    }
+
+    public void sync_while_changing() throws GLib.Error {
+        sync();
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        var m1 = get_email("m1").id;
+
+        // Make the server list it as changed, then sync while a local
+        // change is applied here, but not there yet
+        this.server.modify("m1", { "STARRED" }, {});
+        this.server.hold_modify = true;
+        ((FolderSupport.Archive) inbox).archive_email_async.begin(
+            Collection.single(m1), null, this.async_completion
+        );
+        wait_for(() => this.server.held != null);
+        assert_true("INBOX" in this.server.messages.get("m1").labels);
+        assert_equal<int?>(list(inbox).size, 1, "applied locally");
+        sync();
+        assert_equal<int?>(list(inbox).size, 1, "put back by a sync");
+
+        this.server.release_held();
+        var revokable = ((FolderSupport.Archive) inbox).archive_email_async.end(
+            async_result()
+        );
+        assert_non_null(revokable);
+
+        // Nothing is missed because of that
+        sync();
+        assert_equal<int?>(list(inbox).size, 1, "put back after the change");
+        assert_true(get_email("m1").email_flags.is_flagged());
+
+        revokable.revoke_async.begin(null, this.async_completion);
+        revokable.revoke_async.end(async_result());
+        assert_true("INBOX" in this.server.messages.get("m1").labels);
+        assert_equal<int?>(list(inbox).size, 2);
+        close_folder(inbox);
     }
 
     public void archive_revoke_restores() throws GLib.Error {

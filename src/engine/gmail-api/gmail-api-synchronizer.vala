@@ -425,6 +425,16 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     // listing from before a change can't undo it. Must be claimed
     // before the lock above if both are needed.
     private Nonblocking.Mutex labels_lock = new Nonblocking.Mutex();
+    // Changes made here are applied locally first, then sent. What the
+    // server says about a message in the meantime is already outdated,
+    // and must not replace the local change. These are the messages
+    // with such changes, and when one was last started or finished.
+    private Gee.Map<string,int> changing = new Gee.HashMap<string,int>();
+    private Gee.Map<string,int64?> last_changes =
+        new Gee.HashMap<string,int64?>();
+    private int64 change_count = 0;
+    // Messages a full sync has left alone because of that
+    private Gee.Set<string> to_recheck = new Gee.HashSet<string>();
     private TimeoutManager poll_timer;
     private TimeoutManager soon_timer;
     private GLib.Cancellable? running = null;
@@ -1111,6 +1121,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     private async void full_sync(GLib.Cancellable? cancellable)
         throws GLib.Error {
         debug("Starting full sync");
+        int64 since = this.change_count;
         int64 start_history = yield get_profile_history_id(cancellable);
 
         yield sync_labels(cancellable);
@@ -1174,7 +1185,11 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         removed = new Gee.ArrayList<Store.Entry>();
         foreach (var entry in local.values) {
             if (!(entry.gmail_id in seen)) {
-                removed.add(entry);
+                if (is_outdated(entry.gmail_id, since)) {
+                    this.to_recheck.add(entry.gmail_id);
+                } else {
+                    removed.add(entry);
+                }
             }
         }
         foreach (var entry in removed) {
@@ -1187,6 +1202,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
 
         // Messages whose labels have changed
         foreach (var entry in known.values) {
+            if (is_outdated(entry.gmail_id, since)) {
+                this.to_recheck.add(entry.gmail_id);
+                continue;
+            }
             var labels = labels_by_id.get(entry.gmail_id) ?? new Gee.HashSet<string>();
             var current = Labels.significant(
                 entry.label_ids, materialised, categories
@@ -1253,6 +1272,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             return;
         }
         debug("Full sync: checking %d older messages", ids.size);
+        int64 since = this.change_count;
         var current = yield fetch_messages(ids, "minimal", cancellable);
         int token = yield this.lock.claim_async(cancellable);
         var changes = new ChangeSet(this.account);
@@ -1262,6 +1282,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             foreach (var entry in entries.values) {
                 Message? message = current.get(entry.gmail_id);
                 if (message != null) {
+                    if (is_outdated(entry.gmail_id, since)) {
+                        this.to_recheck.add(entry.gmail_id);
+                        continue;
+                    }
                     yield reconcile(entry, message.label_ids, changes, cancellable);
                 } else {
                     yield remove_local(entry, changes, cancellable);
@@ -1582,6 +1606,9 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         } while (page != null);
 
         changed.add_all(added);
+        var rechecked = this.to_recheck;
+        this.to_recheck = new Gee.HashSet<string>();
+        changed.add_all(rechecked);
         changed.remove_all(deleted);
         added.remove_all(deleted);
 
@@ -1607,6 +1634,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         Gee.Map<string,Store.Entry> known = new Gee.HashMap<string,Store.Entry>();
         var changes = new ChangeSet(this.account);
         bool counts_changed = false;
+        bool is_complete = true;
         try {
         // Deleted
         Gee.Map<string,Store.Entry> deleted_entries =
@@ -1620,6 +1648,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         known = yield this.store.get_by_gmail_ids(changed, cancellable);
         var known_ids = new Gee.ArrayList<string>();
         known_ids.add_all(known.keys);
+        int64 since = this.change_count;
         var current = yield fetch_messages(known_ids, "minimal", cancellable);
         var gone = new Gee.ArrayList<string>();
         foreach (var entry in known.values) {
@@ -1628,6 +1657,12 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                 // Deleted in the meantime
                 yield remove_local(entry, changes, cancellable);
                 gone.add(entry.gmail_id);
+            } else if (is_outdated(entry.gmail_id, since)) {
+                // There is another sync once that change was made
+                is_complete = false;
+                if (entry.gmail_id in rechecked) {
+                    this.to_recheck.add(entry.gmail_id);
+                }
             } else {
                 yield reconcile(entry, message.label_ids, changes, cancellable);
             }
@@ -1660,9 +1695,12 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             yield sync_labels(cancellable);
         }
 
-        yield this.store.set_state(
-            Store.HISTORY_ID, latest.to_string(), cancellable
-        );
+        // Otherwise the next one has to go through the same changes
+        if (is_complete) {
+            yield this.store.set_state(
+                Store.HISTORY_ID, latest.to_string(), cancellable
+            );
+        }
     }
 
     /** Adds the labels of all messages in a history record. */
@@ -2002,6 +2040,8 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
 
         Gee.Map<int64?,Store.Entry>? entries = null;
         var old_labels = new Gee.HashMap<string,Gee.Set<string>>();
+        var gmail_ids = new Gee.ArrayList<string>();
+        try {
         int token = yield this.lock.claim_async(cancellable);
         try {
             // Get these with the lock held, otherwise another change
@@ -2017,6 +2057,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             if (entries.is_empty) {
                 return applied_to;
             }
+            foreach (var entry in entries.values) {
+                gmail_ids.add(entry.gmail_id);
+            }
+            begin_change(gmail_ids);
             // Not cancellable from here, so that it isn't left applied to
             // only some messages, and never sent
             var changes = new ChangeSet(this.account);
@@ -2034,10 +2078,6 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             release_lock(ref token);
         }
 
-        var gmail_ids = new Gee.ArrayList<string>();
-        foreach (var entry in entries.values) {
-            gmail_ids.add(entry.gmail_id);
-        }
         try {
             yield apply_remote(gmail_ids, change, cancellable);
         } catch (GLib.Error err) {
@@ -2072,6 +2112,11 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             // It may have been applied to some, or all if cancelled
             sync_soon();
             throw err;
+        }
+        } finally {
+            if (!gmail_ids.is_empty) {
+                end_change(gmail_ids);
+            }
         }
         sync_soon();
         return applied_to;
@@ -2114,6 +2159,40 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         foreach (var entry in inverses.entries) {
             yield apply_change(ids.get(entry.key), entry.value, cancellable);
         }
+    }
+
+    private void begin_change(Gee.Collection<string> gmail_ids) {
+        this.change_count++;
+        foreach (string id in gmail_ids) {
+            this.changing.set(
+                id, (this.changing.has_key(id) ? this.changing.get(id) : 0) + 1
+            );
+            this.last_changes.set(id, this.change_count);
+        }
+    }
+
+    private void end_change(Gee.Collection<string> gmail_ids) {
+        this.change_count++;
+        foreach (string id in gmail_ids) {
+            int others = this.changing.get(id) - 1;
+            if (others > 0) {
+                this.changing.set(id, others);
+            } else {
+                this.changing.unset(id);
+            }
+            this.last_changes.set(id, this.change_count);
+        }
+    }
+
+    /**
+     * Determines if a message was changed here since asking the server.
+     *
+     * The second parameter is the value of `change_count` from before
+     * doing that.
+     */
+    private bool is_outdated(string gmail_id, int64 since) {
+        int64? last = this.last_changes.get(gmail_id);
+        return this.changing.has_key(gmail_id) || (last != null && last > since);
     }
 
     private async void apply_remote(Gee.List<string> gmail_ids,
@@ -2483,6 +2562,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
             }
         }
         if (!stale.is_empty) {
+            int64 since = this.change_count;
             var current = yield fetch_messages(stale, "minimal", cancellable);
             int token = yield this.lock.claim_async(cancellable);
             try {
@@ -2490,7 +2570,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
                 var entries = yield this.store.get_by_gmail_ids(stale, cancellable);
                 foreach (var entry in entries.values) {
                     Message? message = current.get(entry.gmail_id);
-                    if (message != null) {
+                    if (message != null && !is_outdated(entry.gmail_id, since)) {
                         yield reconcile(entry, message.label_ids, changes, cancellable);
                     }
                 }
