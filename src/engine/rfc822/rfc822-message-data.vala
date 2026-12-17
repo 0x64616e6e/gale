@@ -498,6 +498,18 @@ public class Geary.RFC822.Header :
         return value;
     }
 
+    /** Returns the raw value of all headers with a name, in order. */
+    public string[] get_raw_headers(string name) {
+        string[] values = {};
+        for (int i = 0; i < this.headers.get_count(); i++) {
+            var header = this.headers.get_header_at(i);
+            if (Ascii.stri_equal(header.get_name(), name)) {
+                values += header.get_raw_value();
+            }
+        }
+        return values;
+    }
+
     public string[] get_header_names() {
         if (this.names == null) {
             var names = new string[this.headers.get_count()];

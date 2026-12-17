@@ -84,6 +84,7 @@ int main(string[] args) {
     engine.add_suite(new Geary.Inet.Test().steal_suite());
     engine.add_suite(new Geary.Mime.ContentTypeTest().steal_suite());
     engine.add_suite(new Geary.Outbox.EmailIdentifierTest().steal_suite());
+    engine.add_suite(new Geary.RFC822.ListUnsubscribeTest().steal_suite());
     engine.add_suite(new Geary.RFC822.MailboxAddressTest().steal_suite());
     engine.add_suite(new Geary.RFC822.MailboxAddressesTest().steal_suite());
     engine.add_suite(new Geary.RFC822.MessageDataTest().steal_suite());

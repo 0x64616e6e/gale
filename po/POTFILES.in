@@ -395,6 +395,7 @@ src/engine/rfc822/rfc822-error.vala
 src/engine/rfc822/rfc822-gmime-filter-blockquotes.vala
 src/engine/rfc822/rfc822-gmime-filter-flowed.vala
 src/engine/rfc822/rfc822-gmime-filter-plain.vala
+src/engine/rfc822/rfc822-list-unsubscribe.vala
 src/engine/rfc822/rfc822-mailbox-address.vala
 src/engine/rfc822/rfc822-mailbox-addresses.vala
 src/engine/rfc822/rfc822-message-data.vala

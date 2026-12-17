@@ -281,6 +281,7 @@ engine_vala_sources = files(
   'rfc822/rfc822-gmime-filter-flowed.vala',
   'rfc822/rfc822-gmime-filter-blockquotes.vala',
   'rfc822/rfc822-gmime-filter-plain.vala',
+  'rfc822/rfc822-list-unsubscribe.vala',
   'rfc822/rfc822-mailbox-addresses.vala',
   'rfc822/rfc822-mailbox-address.vala',
   'rfc822/rfc822-message.vala',

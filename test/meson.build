@@ -61,6 +61,7 @@ test_engine_sources = [
   'engine/imap-engine/imap-engine-generic-account-test.vala',
   'engine/mime/mime-content-type-test.vala',
   'engine/outbox/outbox-email-identifier-test.vala',
+  'engine/rfc822/rfc822-list-unsubscribe-test.vala',
   'engine/rfc822/rfc822-mailbox-address-test.vala',
   'engine/rfc822/rfc822-mailbox-addresses-test.vala',
   'engine/rfc822/rfc822-message-test.vala',
