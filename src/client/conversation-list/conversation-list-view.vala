@@ -258,7 +258,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
             // somewhere random, e.g. to the undo button of a toast
             this.restore_focus = has_focus_within();
             this.model = null;
-            this.list.bind_model(null, row_factory);
+            // The list would keep a reference to this if given a
+            // function, but never release it without a model
+            this.list.bind_model(null, null);
             if (this.restore_focus) {
                 this.list.grab_focus();
             }

@@ -331,10 +331,7 @@ public class Components.SearchFilters : Adw.Bin {
             Gtk.ScrolledWindow scrolled;
             this.list = new_list(out scrolled);
             this.list.update_property(Gtk.AccessibleProperty.LABEL, title);
-            this.list.set_filter_func((row) => {
-                return this.entry.text.strip().casefold() in
-                    row.get_data<string>("name").casefold();
-            });
+            this.list.set_filter_func(filter_row);
             this.list.row_activated.connect((row) => {
                 popdown();
                 chosen(row.get_data<Geary.Folder>("folder"));
@@ -363,6 +360,19 @@ public class Components.SearchFilters : Adw.Bin {
                     }
                 }
             });
+        }
+
+        // Static so that the list doesn't hold a reference to the
+        // popover, which would then never be released
+        private static bool filter_row(Gtk.ListBoxRow row) {
+            var popover = row.get_ancestor(
+                typeof(FolderPopover)
+            ) as FolderPopover;
+            return (
+                popover == null ||
+                popover.entry.text.strip().casefold() in
+                row.get_data<string>("name").casefold()
+            );
         }
 
         public void prepare(bool is_active) {

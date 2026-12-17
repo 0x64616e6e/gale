@@ -3208,18 +3208,25 @@ public class Application.MainWindow :
     }
 
     private Gtk.Shortcut new_inbox_category_shortcut(string trigger, int step) {
-        return new Gtk.Shortcut(
+        var shortcut = new Gtk.Shortcut(
             Gtk.ShortcutTrigger.parse_string(trigger),
-            new Gtk.CallbackAction(() => {
-                if (!this.inbox_category_bar.has_categories ||
-                    (this.focus_widget != null &&
-                     this.focus_widget.get_ancestor(typeof(Composer.Widget)) != null)) {
-                    return Gdk.EVENT_PROPAGATE;
-                }
-                choose_next_inbox_category(step);
-                return Gdk.EVENT_STOP;
-            })
+            new Gtk.CallbackAction(on_inbox_category_shortcut)
         );
+        shortcut.arguments = new GLib.Variant.int32(step);
+        return shortcut;
+    }
+
+    // Static since the action would otherwise keep the window alive
+    private static bool on_inbox_category_shortcut(Gtk.Widget widget,
+                                                   GLib.Variant? args) {
+        var main = (MainWindow) widget;
+        if (!main.inbox_category_bar.has_categories ||
+            (main.focus_widget != null &&
+             main.focus_widget.get_ancestor(typeof(Composer.Widget)) != null)) {
+            return Gdk.EVENT_PROPAGATE;
+        }
+        main.choose_next_inbox_category(args.get_int32());
+        return Gdk.EVENT_STOP;
     }
 
     private void on_next_inbox_category() {

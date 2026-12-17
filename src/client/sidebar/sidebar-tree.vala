@@ -372,10 +372,16 @@ public class Sidebar.Tree : Adw.Bin {
         return true;
     }
 
-    private bool on_menu_key() {
-        Gtk.Widget? item = this.list_view.get_focus_child();
+    // Static since the action would otherwise keep the tree alive
+    private static bool on_menu_key(Gtk.Widget list, GLib.Variant? args) {
+        var tree = list.get_ancestor(typeof(Tree)) as Tree;
+        Gtk.Widget? item = list.get_focus_child();
         var widget = item != null ? item.get_first_child() as RowWidget : null;
-        return widget != null && show_context_menu(widget, null);
+        return (
+            tree != null &&
+            widget != null &&
+            tree.show_context_menu(widget, null)
+        );
     }
 
     public bool has_branch(Sidebar.Branch branch) {
@@ -463,7 +469,8 @@ public class Sidebar.Tree : Adw.Bin {
         this.mask_entry_selected_signal = false;
     }
 
-    private GLib.ListModel? create_child_model(GLib.Object item) {
+    // Static since the model would otherwise keep the tree alive
+    private static GLib.ListModel? create_child_model(GLib.Object item) {
         TreeNode? node = item as TreeNode;
         if (node == null) {
             return null;

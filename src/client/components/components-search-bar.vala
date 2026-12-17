@@ -70,10 +70,7 @@ public class SearchBar : Adw.Bin {
         keys.add_shortcut(
             new Gtk.Shortcut(
                 new Gtk.KeyvalTrigger(Gdk.Key.Down, 0),
-                new Gtk.CallbackAction(() => {
-                    focus_results();
-                    return Gdk.EVENT_STOP;
-                })
+                new Gtk.CallbackAction(on_down_shortcut)
             )
         );
         this.entry.add_controller(keys);
@@ -92,10 +89,7 @@ public class SearchBar : Adw.Bin {
         filter_keys.add_shortcut(
             new Gtk.Shortcut(
                 new Gtk.KeyvalTrigger(Gdk.Key.Escape, 0),
-                new Gtk.CallbackAction(() => {
-                    this.search_mode_enabled = false;
-                    return Gdk.EVENT_STOP;
-                })
+                new Gtk.CallbackAction(on_escape_shortcut)
             )
         );
         this.filters.add_controller(filter_keys);
@@ -194,6 +188,22 @@ public class SearchBar : Adw.Bin {
         on_searching_remote_changed();
 
         on_information_changed(); // Set new account name.
+    }
+
+    // These are static since the actions would otherwise keep the bar
+    // alive
+
+    private static bool on_down_shortcut(Gtk.Widget widget,
+                                         GLib.Variant? args) {
+        ((SearchBar) widget.get_ancestor(typeof(SearchBar))).focus_results();
+        return Gdk.EVENT_STOP;
+    }
+
+    private static bool on_escape_shortcut(Gtk.Widget widget,
+                                           GLib.Variant? args) {
+        var bar = (SearchBar) widget.get_ancestor(typeof(SearchBar));
+        bar.search_mode_enabled = false;
+        return Gdk.EVENT_STOP;
     }
 
     private void on_information_changed() {
