@@ -95,6 +95,11 @@ internal class Geary.GmailApi.Message : BaseObject {
         }
         var message = new RFC822.Message.from_buffer(this.raw);
         var email = new Geary.Email.from_message(id, message);
+        if (!email.fields.fulfills(Geary.Email.Field.PREVIEW)) {
+            // Not set if the body is empty, but without it the email is
+            // incomplete and would not be listed
+            email.set_message_preview(new RFC822.PreviewText.from_string(""));
+        }
         email.set_flags(to_flags());
         email.set_email_properties(to_properties());
         return email;
