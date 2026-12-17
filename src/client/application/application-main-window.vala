@@ -860,6 +860,7 @@ public class Application.MainWindow :
                 this.folder_list.set_search(
                     this.application.engine, context.search
                 );
+                this.conversation_list_view.search_changed();
                 context.search.update_query(query);
             } catch (GLib.Error error) {
                 handle_error(context.account.information, error);

@@ -446,7 +446,11 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
                 // Not activated, since that would open it
                 Gtk.ListBoxRow? row = this.to_restore_row;
                 this.to_restore_row = null;
-                if (row != null && row.parent == this.list) {
+                if (row != null &&
+                    row.parent == this.list &&
+                    this.is_search_changed) {
+                    autoselect_first();
+                } else if (row != null && row.parent == this.list) {
                     this.list.select_row(row);
                     if (has_focus_within()) {
                         // GTK moved it when the old row was removed
@@ -574,11 +578,25 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     private int64 autoselect_settled = 0;
     private bool is_autoselecting = false;
 
+    // Set until the user selects something in the new results
+    private bool is_search_changed = false;
+
     /**
      * Informs the listbox to suppress autoactivate behavior on the next update
      */
     public void inhibit_next_autoselect() {
         should_inhibit_autoactivate = true;
+    }
+
+    /**
+     * Informs the list that its contents are about to be replaced.
+     *
+     * When the selected conversation goes away because of that, what
+     * gets selected instead was not asked for by the user, unlike when
+     * they have e.g. archived it.
+     */
+    public void search_changed() {
+        this.is_search_changed = true;
     }
 
     /**
@@ -830,6 +848,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         }
 
         this.selected = selected;
+        if (selected.size > 0 && !this.is_autoselecting) {
+            this.is_search_changed = false;
+        }
         // Don't notify about nothing being selected when another
         // conversation is about to be
         bool is_restoring = (
