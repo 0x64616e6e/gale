@@ -3045,6 +3045,8 @@ public class Application.MainWindow :
             }
             if (!email.is_selection && shows_folder(location)) {
                 // It wasn't selected before, so leave that alone
+            } else if (location.used_as == SEARCH && !shows_folder(location)) {
+                // The search was closed, so there is nothing to see there
             } else if (email.conversations.size > 1) {
                 this.show_conversations.begin(
                     location, email.conversations, false
