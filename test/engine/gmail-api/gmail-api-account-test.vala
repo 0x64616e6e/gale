@@ -763,6 +763,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("search_server", search_server);
         add_test("search_replaced", search_replaced);
         add_test("search_folders", search_folders);
+        add_test("search_unlabelled", search_unlabelled);
     }
 
     public override void set_up() throws GLib.Error {
@@ -2661,6 +2662,44 @@ class Geary.GmailApi.AccountTest : TestCase {
         );
         wait_for(() => folder.properties.email_total == 4);
         assert_equal<int?>(folder.properties.email_total, 4);
+        folder.clear_query();
+    }
+
+    public void search_unlabelled() throws GLib.Error {
+        sync();
+        var folder = new_search_folder();
+        folder.update_query(
+            new_query(new SearchQuery.EmailTextTerm(SUBJECT, EXACT, "m2"))
+        );
+        wait_for(() => folder.properties.email_total == 1);
+        assert_equal<int?>(folder.properties.email_total, 1);
+
+        // Still there if it is only removed from one folder
+        var labels = (AccountSupport.Labels) this.account;
+        var m2 = Collection.single(get_email("m2").id);
+        labels.change_email_labels.begin(
+            m2, null, Collection.single(labels.get_label("Label_1")),
+            null, this.async_completion
+        );
+        var revokable = labels.change_email_labels.end(async_result());
+        settle();
+        assert_equal<int?>(folder.properties.email_total, 1);
+        revokable.revoke_async.begin(null, this.async_completion);
+        revokable.revoke_async.end(async_result());
+        settle();
+        assert_equal<int?>(folder.properties.email_total, 1);
+
+        // But not when moved to somewhere that isn't searched, even if
+        // it is still in others
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        ((FolderSupport.Move) inbox).move_email_async.begin(
+            m2, get_folder("Trash").path, null, this.async_completion
+        );
+        ((FolderSupport.Move) inbox).move_email_async.end(async_result());
+        wait_for(() => folder.properties.email_total == 0);
+        assert_equal<int?>(folder.properties.email_total, 0);
+        close_folder(inbox);
         folder.clear_query();
     }
 

@@ -634,7 +634,12 @@ public class Geary.App.SearchFolder :
             );
             if (relevant_ids.size > 0) {
                 try {
-                    yield do_search_async(null, relevant_ids, cancellable);
+                    relevant_ids.remove_all(
+                        yield list_remaining(folder, relevant_ids, cancellable)
+                    );
+                    if (!relevant_ids.is_empty) {
+                        yield do_search_async(null, relevant_ids, cancellable);
+                    }
                 } catch (GLib.Error error) {
                     this.account.report_problem(
                         new AccountProblemReport(this.account.information, error)
@@ -648,6 +653,36 @@ public class Geary.App.SearchFolder :
         } catch (GLib.Error mutex_err) {
             warning("Error acquiring lock: %s", mutex_err.message);
         }
+    }
+
+    /**
+     * Returns the email that is still somewhere that is being searched.
+     *
+     * With labels, email can be removed from one folder only. That must
+     * not make it go away while someone is using it, even if it would
+     * not be found any more by the same query.
+     */
+    private async Gee.Collection<EmailIdentifier>
+        list_remaining(Folder removed_from,
+                       Gee.Collection<EmailIdentifier> ids,
+                       GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var remaining = new Gee.LinkedList<EmailIdentifier>();
+        Gee.MultiMap<EmailIdentifier,FolderPath>? folders =
+            yield this.account.get_containing_folders_async(ids, cancellable);
+        if (folders != null) {
+            var exclusions = get_exclusions();
+            foreach (var id in ids) {
+                var paths = traverse(folders.get(id)).filter(
+                    (path) => !path.equal_to(removed_from.path)
+                ).to_linked_list();
+                if (!paths.is_empty &&
+                    !traverse(paths).any((path) => path in exclusions)) {
+                    remaining.add(id);
+                }
+            }
+        }
+        return remaining;
     }
 
     // NOTE: you must call this ONLY after locking result_mutex_token.
