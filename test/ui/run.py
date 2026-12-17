@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Runs the app against fake_gmail.py on a private display and takes screenshots.
+
+Everything is isolated: HOME and all XDG directories are temporary, the
+D-Bus session has no activatable services (so no GNOME Online Accounts,
+keyring or calendars) and the display is a private Xvfb. Many copies
+can run at the same time.
+
+  run.py [options] STEP...
+
+Steps run in order once the main window is up:
+  size:WxH           resize the main window
+  wait:SECONDS       sleep
+  key:KEYS           xdotool key, e.g. key:ctrl+comma
+  type:TEXT          type text
+  click:X,Y          left click in window coordinates (also rclick:, dclick:)
+  move:X,Y           move the pointer
+  drag:X1,Y1,X2,Y2   drag with the left button
+  scroll:X,Y,N       scroll N notches down at a point (negative: up)
+  shot:NAME          save OUT/NAME.png of the whole display
+  deliver:JSON       deliver a new message (see fake_gmail.py)
+  requests:REGEX     print API requests whose "METHOD path" match
+  action:NAME        activate an application action over D-Bus, e.g. action:compose
+  cmd:SHELL          run a shell command (GEARY_FAKE_URL is set)
+
+The exit status is non-zero if the app crashed. The app's log is in
+OUT/app.log; CRITICAL and WARNING lines are summarised at the end.
+"""
+import argparse, collections, json, os, pathlib, re, shlex, shutil, signal
+import subprocess, sys, tempfile, time, urllib.request
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+
+BUS = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig><type>session</type><keep_umask/><listen>unix:tmpdir=/tmp</listen>
+<auth>EXTERNAL</auth><policy context="default"><allow send_destination="*" eavesdrop="true"/>
+<allow eavesdrop="true"/><allow own="*"/></policy></busconfig>"""
+
+ACCOUNT = """[Metadata]
+version=1
+status=enabled
+
+[Account]
+ordinal={ordinal}
+label={label}
+prefetch_days=-1
+save_drafts=true
+save_sent=false
+use_gmail_api=true
+use_signature=false
+signature=
+service_provider=gmail
+sender_mailboxes={name} <{address}>;
+
+[Folders]
+archive_folder=
+drafts_folder=
+sent_folder=
+junk_folder=
+trash_folder=
+
+[Incoming]
+login={address}
+remember_password=true
+
+[Outgoing]
+remember_password=true
+credentials=use-incoming
+"""
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--build", default=str(ROOT / "build"))
+    p.add_argument("--out", default="/tmp/gale-ui")
+    p.add_argument("--display-size", default="1600x1000")
+    p.add_argument("--dark", action="store_true")
+    p.add_argument("--high-contrast", action="store_true")
+    p.add_argument("--rtl", action="store_true", help="force right-to-left layout")
+    p.add_argument("--accounts", type=int, default=1, help="0, 1 or 2 accounts")
+    p.add_argument("--setting", action="append", default=[], metavar="KEY=VALUE",
+                   help="a GSettings key of the app, VALUE in GVariant text format")
+    p.add_argument("--settle", type=float, default=6, help="seconds to wait for the first sync")
+    p.add_argument("steps", nargs="*")
+    a = p.parse_args()
+
+    out = pathlib.Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    home = pathlib.Path(tempfile.mkdtemp(prefix="gale-ui-"))
+    procs = []
+    try:
+        sys.exit(run(a, out, home, procs))
+    finally:
+        for proc in reversed(procs):
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def run(a, out, home, procs):
+    build = pathlib.Path(a.build).resolve()
+    server = subprocess.Popen([sys.executable, str(HERE / "fake_gmail.py")],
+                              stdout=subprocess.PIPE, text=True)
+    procs.append(server)
+    url = "http://127.0.0.1:%d/" % int(server.stdout.readline())
+
+    r, w = os.pipe()
+    xvfb = subprocess.Popen(["Xvfb", "-displayfd", str(w), "-screen", "0",
+                             a.display_size + "x24", "-nolisten", "tcp"],
+                            pass_fds=[w], stderr=subprocess.DEVNULL)
+    procs.append(xvfb)
+    os.close(w)
+    display = ":" + os.fdopen(r).readline().strip()
+
+    (home / "bus.conf").write_text(BUS)
+    bus = subprocess.Popen(["dbus-daemon", "--config-file", str(home / "bus.conf"),
+                            "--nofork", "--print-address"],
+                           stdout=subprocess.PIPE, text=True)
+    procs.append(bus)
+
+    env = {k: v for k, v in os.environ.items()
+           if k in ("PATH", "LANG", "LD_LIBRARY_PATH", "USER", "LOGNAME", "XDG_DATA_DIRS")
+           or k.startswith("GTK_DEBUG") or k.startswith("G_DEBUG")}
+    runtime = home / "run"
+    runtime.mkdir(mode=0o700)
+    env.update(
+        HOME=str(home), DISPLAY=display, GDK_BACKEND="x11",
+        DBUS_SESSION_BUS_ADDRESS=bus.stdout.readline().strip(),
+        XDG_CONFIG_HOME=str(home / "config"), XDG_DATA_HOME=str(home / "data"),
+        XDG_CACHE_HOME=str(home / "cache"), XDG_RUNTIME_DIR=str(runtime),
+        XDG_STATE_HOME=str(home / "state"), GSETTINGS_BACKEND="keyfile",
+        GTK_A11Y="none", GDK_DISABLE="vulkan", GSK_RENDERER="cairo",
+        LIBGL_ALWAYS_SOFTWARE="1", WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="1",
+        WEBKIT_DISABLE_DMABUF_RENDERER="1",
+        GEARY_GMAIL_API_BASE_URL=url, GEARY_FAKE_URL=url,
+        GEARY_OAUTH_BROWSER="curl -sSL -o /dev/null",
+        ADW_DEBUG_COLOR_SCHEME="prefer-dark" if a.dark else "prefer-light",
+        ADW_DEBUG_HIGH_CONTRAST="1" if a.high_contrast else "0",
+    )
+    if a.rtl:
+        env["GTK_DEBUG"] = ",".join(filter(None, [env.get("GTK_DEBUG"), "invert-text-dir"]))
+    app_id = "geary-development"
+    config = home / "config" / app_id
+    config.mkdir(parents=True)
+    (home / "config" / "geary").mkdir()
+    (home / "config" / "geary" / "google-oauth-client.json").write_text(json.dumps({"installed": {
+        "client_id": "fake", "client_secret": "fake",
+        "auth_uri": url + "auth", "token_uri": url + "token"}}))
+    for i, (name, address) in enumerate([("Robin Example", "robin@example.com"),
+                                         ("Robin E.", "robin.home@example.org")][:a.accounts]):
+        d = config / ("account_%02d" % (i + 1))
+        d.mkdir()
+        (d / "geary.ini").write_text(ACCOUNT.format(
+            ordinal=i, label=["Work", "Home"][i], name=name, address=address))
+    settings = home / "config" / "glib-2.0" / "settings"
+    settings.mkdir(parents=True)
+    (settings / "keyfile").write_text(
+        "[org/gnome/Geary]\n" + "".join(s + "\n" for s in a.setting))
+
+    secrets = subprocess.Popen([sys.executable, str(HERE / "fake_secrets.py")],
+                               env=env, stdout=subprocess.PIPE, text=True)
+    procs.append(secrets)
+    secrets.stdout.readline()
+
+    log = open(out / "app.log", "w")
+    app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
+                           env=env, stdout=log, stderr=subprocess.STDOUT)
+    procs.append(app)
+
+    def xdo(*args):
+        return subprocess.run(["xdotool", *map(str, args)], env=env,
+                              capture_output=True, text=True).stdout.strip()
+
+    window = None
+    for _ in range(100):
+        found = xdo("search", "--onlyvisible", "--pid", app.pid).split()
+        if found:
+            window = found[0]
+            break
+        if app.poll() is not None:
+            break
+        time.sleep(0.2)
+    if window is None:
+        print("No window appeared. Log:\n" + (out / "app.log").read_text()[-4000:])
+        return 1
+    xdo("windowmove", window, 0, 0)
+    xdo("windowfocus", window)
+    time.sleep(a.settle)
+
+    for step in a.steps:
+        if app.poll() is not None:
+            print("App exited before step", step)
+            break
+        kind, _, arg = step.partition(":")
+        if kind == "size":
+            xdo("windowsize", window, *arg.split("x"))
+            time.sleep(0.8)
+        elif kind == "wait":
+            time.sleep(float(arg))
+        elif kind == "key":
+            xdo("key", "--clearmodifiers", *arg.split())
+            time.sleep(0.4)
+        elif kind == "type":
+            xdo("type", "--delay", 30, arg)
+            time.sleep(0.4)
+        elif kind in ("click", "rclick", "dclick"):
+            x, y = arg.split(",")
+            xdo("mousemove", x, y)
+            time.sleep(0.15)
+            xdo("click", *(["--repeat", 2, "--delay", 80] if kind == "dclick" else []),
+                3 if kind == "rclick" else 1)
+            time.sleep(0.6)
+        elif kind == "move":
+            x, y = map(int, arg.split(","))
+            xdo("mousemove", x - 3, y)
+            xdo("mousemove", x, y)
+            time.sleep(0.5)
+        elif kind == "drag":
+            x1, y1, x2, y2 = map(int, arg.split(","))
+            xdo("mousemove", x1, y1, "mousedown", 1)
+            for i in range(1, 13):
+                xdo("mousemove", x1 + (x2 - x1) * i // 12, y1 + (y2 - y1) * i // 12)
+                time.sleep(0.03)
+            xdo("mouseup", 1)
+            time.sleep(0.6)
+        elif kind == "scroll":
+            x, y, n = map(int, arg.split(","))
+            xdo("mousemove", x, y)
+            xdo("click", "--repeat", abs(n), "--delay", 30, 5 if n > 0 else 4)
+            time.sleep(0.5)
+        elif kind == "shot":
+            subprocess.run(["import", "-window", "root", str(out / (arg + ".png"))],
+                           env=env, check=True)
+            print("saved", out / (arg + ".png"))
+        elif kind == "deliver":
+            urllib.request.urlopen(url + "_test/deliver", data=arg.encode()).read()
+        elif kind == "requests":
+            for r in json.load(urllib.request.urlopen(url + "_test/requests")):
+                if re.search(arg, r["method"] + " " + r["path"]):
+                    print(json.dumps(r))
+        elif kind == "action":
+            subprocess.run(["gdbus", "call", "--session", "--dest", "org.gnome.Geary.Devel",
+                            "--object-path", "/org/gnome/Geary/Devel", "--method",
+                            "org.freedesktop.Application.ActivateAction", arg, "[]", "{}"],
+                           env=env, stdout=subprocess.DEVNULL)
+            time.sleep(0.8)
+        elif kind == "cmd":
+            subprocess.run(arg, shell=True, env=env)
+        else:
+            print("Unknown step", step)
+            return 2
+
+    code = app.poll()
+    if code is None:
+        app.send_signal(signal.SIGTERM)
+        try:
+            app.wait(5)
+        except subprocess.TimeoutExpired:
+            app.kill()
+    log.close()
+    lines = collections.Counter(
+        re.sub(r"0x[0-9a-f]+|\d\d:\d\d:\d\d\S*|:\d{3,}\)", "", l.strip())
+        for l in (out / "app.log").read_text(errors="replace").splitlines()
+        if "CRITICAL" in l or "WARNING" in l or "ERROR" in l or re.search(r"\[(wrn|crt|err)\]", l))
+    for line, n in lines.most_common(40):
+        print("%4d  %s" % (n, line[:300]))
+    if code is not None:
+        print("APP EXITED EARLY with status", code)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    main()

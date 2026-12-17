@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""A small in-memory fake of the Gmail REST API and Google's OAuth pages.
+
+Used by run.py to run the app against realistic mail without a network
+connection or a real account. Never point it at real data.
+
+Besides the Gmail API it serves:
+  GET  /_test/requests   every API request so far, as JSON
+  GET  /_test/state      all accounts' messages and labels, as JSON
+  POST /_test/deliver    adds a message: {"account", "from", "subject",
+                         "body", "labels": [...], "headers": {...}}
+"""
+import base64, email.message, email.policy, email.utils, itertools, json, re
+import sys, threading, time, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+LOCK = threading.RLock()
+REQUESTS = []
+ACCOUNTS = {}
+CODES = {}
+
+SYSTEM = ["INBOX", "SENT", "DRAFT", "SPAM", "TRASH", "STARRED", "IMPORTANT",
+          "UNREAD", "CHAT", "CATEGORY_PERSONAL", "CATEGORY_SOCIAL",
+          "CATEGORY_PROMOTIONS", "CATEGORY_UPDATES", "CATEGORY_FORUMS"]
+
+
+def b64(data):
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def unb64(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+class Account:
+    def __init__(self, address, name):
+        self.address, self.name = address, name
+        self.history_id = 1000
+        self.history = []
+        self.messages = {}
+        self.drafts = {}
+        self.ids = itertools.count(1)
+        self.labels = {i: {"id": i, "name": i, "type": "system"} for i in SYSTEM}
+        self.filters = []
+        self.vacation = {"enableAutoReply": False}
+        self.send_as = [{
+            "sendAsEmail": address, "displayName": name, "isPrimary": True,
+            "isDefault": True, "verificationStatus": "accepted",
+            "signature": "<div>%s<br><i>Sent from the fake server</i></div>" % name,
+        }]
+
+    def add_label(self, name, bg=None, fg=None, **extra):
+        id = "Label_%d" % (len(self.labels) + 1)
+        self.labels[id] = {"id": id, "name": name, "type": "user",
+                           "labelListVisibility": "labelShow",
+                           "messageListVisibility": "show", **extra}
+        if bg:
+            self.labels[id]["color"] = {"backgroundColor": bg, "textColor": fg}
+        return self.labels[id]
+
+    def bump(self, kind, message, **extra):
+        self.history_id += 1
+        message["historyId"] = str(self.history_id)
+        item = {"message": {"id": message["id"], "threadId": message["threadId"],
+                            "labelIds": list(message["labelIds"])}, **extra}
+        self.history.append({"id": str(self.history_id),
+                             "messages": [item["message"]], kind: [item]})
+
+    def add(self, raw, labels, thread=None, when=None):
+        n = next(self.ids)
+        id = "%016x" % (0x18C0000000000000 + n)
+        parsed = email.message_from_bytes(raw, policy=email.policy.default)
+        if thread is None:
+            refs = (parsed.get("References", "") + " " +
+                    parsed.get("In-Reply-To", "")).split()
+            for m in self.messages.values():
+                if m["_msgid"] in refs:
+                    thread = m["threadId"]
+        self.messages[id] = {
+            "id": id, "threadId": thread or id, "labelIds": list(labels),
+            "internalDate": str(int((when or time.time()) * 1000)),
+            "sizeEstimate": len(raw), "snippet": "", "_raw": raw,
+            "_msgid": (parsed.get("Message-ID") or "").strip(),
+        }
+        self.bump("messagesAdded", self.messages[id])
+        return self.messages[id]
+
+    def modify(self, id, add, remove):
+        m = self.messages[id]
+        added = [l for l in add if l not in m["labelIds"]]
+        removed = [l for l in remove if l in m["labelIds"]]
+        m["labelIds"] = [l for l in m["labelIds"] if l not in removed] + added
+        if added:
+            self.bump("labelsAdded", m, labelIds=added)
+        if removed:
+            self.bump("labelsRemoved", m, labelIds=removed)
+        return m
+
+    def delete(self, id):
+        m = self.messages.pop(id)
+        self.bump("messagesDeleted", m)
+
+    def view(self, m, fmt):
+        out = {k: v for k, v in m.items() if not k.startswith("_")}
+        if fmt == "raw":
+            out["raw"] = b64(m["_raw"])
+        elif fmt in ("metadata", "full"):
+            parsed = email.message_from_bytes(m["_raw"], policy=email.policy.default)
+            out["payload"] = {"headers": [
+                {"name": k, "value": str(v)} for k, v in parsed.items()]}
+        return out
+
+    def search(self, query):
+        labels = query.get("labelIds", [])
+        trash = query.get("includeSpamTrash", ["false"])[0] == "true"
+        q = query.get("q", [""])[0]
+        found = []
+        for m in sorted(self.messages.values(),
+                        key=lambda m: -int(m["internalDate"])):
+            if any(l not in m["labelIds"] for l in labels):
+                continue
+            if not trash and {"SPAM", "TRASH"} & set(m["labelIds"]):
+                continue
+            if all(self.matches(m, t) for t in re.findall(r'(?:[^\s"]|"[^"]*")+', q)):
+                found.append(m)
+        return found
+
+    def matches(self, m, term):
+        if term.startswith("-"):
+            return not self.matches(m, term[1:])
+        op, _, value = term.partition(":")
+        value = value.strip('"').lower()
+        parsed = email.message_from_bytes(m["_raw"], policy=email.policy.default)
+        when = int(m["internalDate"]) / 1000
+        def stamp(v):
+            if v.isdigit() and len(v) > 8:
+                return int(v)
+            return time.mktime(time.strptime(v.replace("-", "/"), "%Y/%m/%d"))
+        if op in ("after", "newer"):
+            return when >= stamp(value)
+        if op in ("before", "older"):
+            return when < stamp(value)
+        if op in ("from", "to", "cc", "subject"):
+            return value in str(parsed.get(op, "")).lower()
+        if op == "has" and value == "attachment":
+            return any(True for _ in parsed.iter_attachments())
+        if op == "is":
+            return {"unread": "UNREAD" in m["labelIds"],
+                    "read": "UNREAD" not in m["labelIds"],
+                    "starred": "STARRED" in m["labelIds"],
+                    "important": "IMPORTANT" in m["labelIds"]}.get(value, False)
+        if op in ("in", "label", "category"):
+            names = [self.labels[l]["name"].lower().replace("category_", "")
+                     for l in m["labelIds"]]
+            return value in names
+        return term.strip('"').lower() in m["_raw"].decode(errors="replace").lower()
+
+
+def message(sender, to, subject, body, html=None, headers=None, attach=(), when=None):
+    m = email.message.EmailMessage()
+    m["From"], m["To"], m["Subject"] = sender, to, subject
+    m["Date"] = email.utils.formatdate(when or time.time(), localtime=True)
+    m["Message-ID"] = email.utils.make_msgid(domain="example.com")
+    for k, v in (headers or {}).items():
+        m[k] = v
+    m.set_content(body)
+    if html:
+        m.add_alternative(html, subtype="html")
+    for name, mime, data in attach:
+        main, sub = mime.split("/")
+        m.add_attachment(data, maintype=main, subtype=sub, filename=name)
+    return m.as_bytes()
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, obj=None, status=200):
+        data = b"" if obj is None else json.dumps(obj).encode()
+        self.send_response(status if data or status != 200 else 204)
+        self.send_header("Content-Type", "application/json")
+        if data:
+            self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def error(self, status, message):
+        self.reply({"error": {"code": status, "message": message}}, status)
+
+    def do_GET(self):
+        self.handle_any("GET")
+
+    def do_POST(self):
+        self.handle_any("POST")
+
+    def do_PUT(self):
+        self.handle_any("PUT")
+
+    def do_PATCH(self):
+        self.handle_any("PATCH")
+
+    def do_DELETE(self):
+        self.handle_any("DELETE")
+
+    def handle_any(self, method):
+        url = urllib.parse.urlsplit(self.path)
+        query = urllib.parse.parse_qs(url.query)
+        data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        with LOCK:
+            try:
+                self.route(method, url.path, query, data)
+            except KeyError as err:
+                self.error(404, "Not found: %s" % err)
+
+    def route(self, method, path, query, data):
+        if path == "/auth":
+            code = "code-%d" % len(CODES)
+            CODES[code] = query.get("login_hint", [next(iter(ACCOUNTS))])[0]
+            self.send_response(302)
+            self.send_header("Location", query["redirect_uri"][0] + "?" +
+                             urllib.parse.urlencode(
+                                 {"code": code, "state": query["state"][0]}))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path == "/token":
+            form = urllib.parse.parse_qs(data.decode())
+            if form["grant_type"][0] == "authorization_code":
+                address = CODES[form["code"][0]]
+            else:
+                address = form["refresh_token"][0].partition(":")[2]
+            claims = b64(json.dumps({"email": address}).encode())
+            return self.reply({
+                "access_token": "access:" + address, "expires_in": 3600,
+                "refresh_token": "refresh:" + address, "token_type": "Bearer",
+                "scope": "https://mail.google.com/ openid email "
+                         "https://www.googleapis.com/auth/gmail.settings.basic",
+                "id_token": "e30.%s.x" % claims})
+        if path == "/_test/requests":
+            return self.reply(REQUESTS)
+        if path == "/_test/state":
+            return self.reply({a.address: {
+                "labels": list(a.labels.values()), "filters": a.filters,
+                "vacation": a.vacation,
+                "messages": [dict(a.view(m, "minimal"), subject=str(
+                    email.message_from_bytes(
+                        m["_raw"], policy=email.policy.default)["Subject"]))
+                    for m in a.messages.values()]} for a in ACCOUNTS.values()})
+        if path == "/_test/deliver":
+            body = json.loads(data)
+            a = ACCOUNTS[body["account"]]
+            m = a.add(message(body["from"], a.address, body["subject"],
+                              body.get("body", ""), body.get("html"),
+                              body.get("headers")),
+                      body.get("labels", ["INBOX", "UNREAD", "CATEGORY_PERSONAL"]))
+            return self.reply(a.view(m, "minimal"))
+
+        token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+        if not token.startswith("access:"):
+            return self.error(401, "Invalid credentials")
+        a = ACCOUNTS[token.partition(":")[2]]
+        upload = path.startswith("/upload/")
+        path = path.removeprefix("/upload").removeprefix("/gmail/v1/users/me/")
+        body = {}
+        if data and not upload:
+            body = json.loads(data)
+        REQUESTS.append({"account": a.address, "method": method, "path": path,
+                         "query": query, "body": body if not upload else None})
+        self.api(a, method, path.split("/"), query, body, data if upload else None)
+
+    def api(self, a, method, parts, query, body, upload):
+        fmt = query.get("format", ["full"])[0]
+        match (method, parts):
+            case ("GET", ["profile"]):
+                self.reply({"emailAddress": a.address,
+                            "historyId": str(a.history_id)})
+            case ("GET", ["labels"]):
+                self.reply({"labels": list(a.labels.values())})
+            case ("POST", ["labels"]):
+                self.reply(a.add_label(**{k: v for k, v in body.items()
+                                          if k not in ("id", "type")}))
+            case ("GET", ["labels", id]):
+                found = [m for m in a.messages.values() if id in m["labelIds"]]
+                unread = [m for m in found if "UNREAD" in m["labelIds"]]
+                self.reply(dict(
+                    a.labels[id], messagesTotal=len(found),
+                    messagesUnread=len(unread),
+                    threadsTotal=len({m["threadId"] for m in found}),
+                    threadsUnread=len({m["threadId"] for m in unread})))
+            case ("PATCH" | "PUT", ["labels", id]):
+                a.labels[id].update(body)
+                self.reply(a.labels[id])
+            case ("DELETE", ["labels", id]):
+                del a.labels[id]
+                self.reply()
+            case ("GET", ["messages"]):
+                found = a.search(query)
+                start = int(query.get("pageToken", ["0"])[0])
+                size = int(query.get("maxResults", ["100"])[0])
+                out = {"resultSizeEstimate": len(found)}
+                if found[start:start + size]:
+                    out["messages"] = [
+                        {"id": m["id"], "threadId": m["threadId"]}
+                        for m in found[start:start + size]]
+                if found[start + size:]:
+                    out["nextPageToken"] = str(start + size)
+                self.reply(out)
+            case ("POST", ["messages", "batchModify"]):
+                for id in body["ids"]:
+                    if id in a.messages:
+                        a.modify(id, body.get("addLabelIds", []),
+                                 body.get("removeLabelIds", []))
+                self.reply()
+            case ("POST", ["messages", "batchDelete"]):
+                for id in body["ids"]:
+                    a.messages.pop(id, None) and None
+                self.reply()
+            case ("POST", ["messages", "send"]):
+                raw = upload or unb64(body["raw"])
+                self.reply(a.view(a.add(raw, ["SENT"]), "minimal"))
+            case ("GET", ["messages", id]):
+                self.reply(a.view(a.messages[id], fmt))
+            case ("DELETE", ["messages", id]):
+                a.delete(id)
+                self.reply()
+            case ("POST", ["messages", id, "modify"]):
+                self.reply(a.view(a.modify(id, body.get("addLabelIds", []),
+                                           body.get("removeLabelIds", [])), "minimal"))
+            case ("POST", ["messages", id, "trash"]):
+                self.reply(a.view(a.modify(id, ["TRASH"], ["INBOX"]), "minimal"))
+            case ("POST", ["messages", id, "untrash"]):
+                self.reply(a.view(a.modify(id, [], ["TRASH"]), "minimal"))
+            case ("GET", ["history"]):
+                start = int(query["startHistoryId"][0])
+                out = {"historyId": str(a.history_id)}
+                new = [h for h in a.history if int(h["id"]) > start]
+                if new:
+                    out["history"] = new
+                self.reply(out)
+            case ("GET", ["drafts"]):
+                out = {}
+                if a.drafts:
+                    out["drafts"] = [{"id": d, "message": {"id": m}}
+                                     for d, m in a.drafts.items()]
+                self.reply(out)
+            case ("POST", ["drafts"]):
+                m = a.add(upload or unb64(body["message"]["raw"]), ["DRAFT"])
+                id = "r%s" % m["id"]
+                a.drafts[id] = m["id"]
+                self.reply({"id": id, "message": a.view(m, "minimal")})
+            case ("DELETE", ["drafts", id]):
+                a.delete(a.drafts.pop(id))
+                self.reply()
+            case ("GET", ["settings", "sendAs"]):
+                self.reply({"sendAs": a.send_as})
+            case ("GET", ["settings", "vacation"]):
+                self.reply(a.vacation)
+            case ("PUT", ["settings", "vacation"]):
+                a.vacation = body
+                self.reply(body)
+            case ("GET", ["settings", "filters"]):
+                self.reply({"filter": a.filters} if a.filters else {})
+            case ("POST", ["settings", "filters"]):
+                a.filters.append(dict(body, id="filter-%d" % len(a.filters)))
+                self.reply(a.filters[-1])
+            case ("DELETE", ["settings", "filters", id]):
+                a.filters[:] = [f for f in a.filters if f["id"] != id]
+                self.reply()
+            case _:
+                self.error(501, "Not faked: %s %s" % (method, "/".join(parts)))
+
+
+def populate():
+    now = time.time()
+    hour, day = 3600, 86400
+    work = ACCOUNTS["robin@example.com"] = Account("robin@example.com", "Robin Example")
+    home = ACCOUNTS["robin.home@example.org"] = Account("robin.home@example.org", "Robin E.")
+
+    project = work.add_label("Projects", "#4a86e8", "#ffffff")["id"]
+    launch = work.add_label("Projects/Launch", "#16a766", "#ffffff")["id"]
+    travel = work.add_label("Travel", "#fad165", "#594c05")["id"]
+    receipts = work.add_label("Receipts", "#f691b3", "#711a36")["id"]
+    work.add_label("Waiting for a reply from somebody")
+    work.add_label("Old stuff", labelListVisibility="labelHide")
+    work.send_as.append({
+        "sendAsEmail": "hello@example.com", "displayName": "Example Support",
+        "isPrimary": False, "isDefault": False, "verificationStatus": "accepted",
+        "signature": "<div>The support team</div>"})
+
+    def put(a, ago, sender, subject, body, labels, to=None, **kw):
+        when = now - ago
+        return a.add(message(sender, to or "%s <%s>" % (a.name, a.address),
+                             subject, body, when=when, **kw), labels, when=when)
+
+    P, S, M, U, F = ("CATEGORY_PERSONAL", "CATEGORY_SOCIAL", "CATEGORY_PROMOTIONS",
+                     "CATEGORY_UPDATES", "CATEGORY_FORUMS")
+    root = put(work, 5 * hour, "Ada Moreau <ada@example.net>", "Launch checklist for Thursday",
+               "Hi Robin,\n\nHere is the checklist. Could you look at the last two items?\n\n"
+               "- Release notes\n- Screenshots\n- Flathub submission\n\nThanks,\nAda",
+               ["INBOX", P, "IMPORTANT", project, launch],
+               attach=[("checklist.pdf", "application/pdf", b"%PDF-1.4 fake"),
+                       ("plan.txt", "text/plain", b"Plan\n")])
+    mine = put(work, 4 * hour, "Robin Example <robin@example.com>", "Re: Launch checklist for Thursday",
+               "Looks good, I'll take the screenshots.\n\nRobin\n\n> Here is the checklist.",
+               ["SENT"], to="Ada Moreau <ada@example.net>",
+               headers={"In-Reply-To": root["_msgid"], "References": root["_msgid"]})
+    put(work, 20 * 60, "Ada Moreau <ada@example.net>", "Re: Launch checklist for Thursday",
+        "Great, thank you! I have moved the Flathub item to Friday.\n\nAda",
+        ["INBOX", "UNREAD", P, "IMPORTANT", project, launch],
+        headers={"In-Reply-To": mine["_msgid"],
+                 "References": root["_msgid"] + " " + mine["_msgid"]})
+    start = time.strftime("%Y%m%dT150000Z", time.gmtime(now + 2 * day))
+    end = time.strftime("%Y%m%dT153000Z", time.gmtime(now + 2 * day))
+    ics = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//fake//EN\r\nMETHOD:REQUEST\r\n"
+           "BEGIN:VEVENT\r\nUID:sync-1@example.com\r\nDTSTAMP:%s\r\nDTSTART:%s\r\nDTEND:%s\r\n"
+           "SUMMARY:Design sync\r\nLOCATION:Room 4\r\nSEQUENCE:0\r\n"
+           "ORGANIZER;CN=Kofi Mensah:mailto:kofi@example.net\r\n"
+           "ATTENDEE;CN=Robin Example;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:robin@example.com\r\n"
+           "END:VEVENT\r\nEND:VCALENDAR\r\n" % (start, start, end)).encode()
+    put(work, 1 * hour, "Kofi Mensah <kofi@example.net>", "Invitation: Design sync",
+        "Kofi has invited you to Design sync.", ["INBOX", "UNREAD", P],
+        attach=[("invite.ics", "text/calendar", ics)])
+    put(work, 2 * day, "Sky Rail <tickets@rail.example>", "Your tickets to Lyon",
+        "Coach 12, seats 41 and 42.\nDeparts 08:14.", ["INBOX", U, travel, receipts, "STARRED"])
+    html = ("<html><body style='background:#f4f4f4'><table width='100%'><tr><td align='center'>"
+            "<h1 style='color:#b03060'>Autumn sale</h1><p>30% off all kettles until Sunday.</p>"
+            "<p><img src='https://shop.example/banner.png' width='400' height='120'></p>"
+            "<p><a href='https://shop.example/sale'>Shop now</a></p></td></tr></table></body></html>")
+    put(work, 3 * hour, "Kettle & Co <news@shop.example>", "30% off all kettles this week",
+        "30% off all kettles until Sunday.", ["INBOX", "UNREAD", M], html=html,
+        headers={"List-Unsubscribe": "<https://127.0.0.1:1/unsubscribe?u=1>, <mailto:leave@shop.example?subject=unsubscribe>",
+                 "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                 "List-Id": "Kettle news <news.shop.example>"})
+    put(work, 26 * hour, "Cinema Club <hello@cinema.example>", "This month's programme",
+        "Twelve films, two previews and a quiz.", ["INBOX", M],
+        headers={"List-Unsubscribe": "<mailto:leave@cinema.example?subject=unsubscribe>"})
+    put(work, 6 * hour, "Photo Circle <notify@photos.example>", "Mei commented on your photo",
+        "Mei: \"Lovely light!\"", ["INBOX", "UNREAD", S])
+    put(work, 7 * hour, "Build Bot <ci@example.net>", "[gale] Build 482 passed",
+        "All 7 suites passed in 4m 12s.", ["INBOX", U])
+    put(work, 9 * hour, "Desktop List <list@lists.example>", "[desktop] Adaptive dialogs",
+        "Has anybody tried this with a narrow window?", ["INBOX", "UNREAD", F],
+        headers={"List-Id": "Desktop <desktop.lists.example>",
+                 "List-Unsubscribe": "<mailto:desktop-leave@lists.example>"})
+    people = ["Noor Haddad", "Lucia Ferri", "Tom\u00e1\u0161 Dvo\u0159\u00e1k", "Yuki Sato", "Ines Costa",
+              "Samuel Okafor", "Greta Lind", "Pavel Novak"]
+    subjects = ["Lunch next week?", "Draft budget for review", "Notes from today's call",
+                "Question about the API", "Photos from the offsite",
+                "A rather long subject line that certainly will not fit in a narrow conversation list column",
+                "Contract renewal", "Re-scheduling our one-to-one"]
+    for i in range(48):
+        who = people[i % len(people)]
+        put(work, (i + 1) * 0.8 * day + hour,
+            "%s <%s@example.net>" % (who, who.split()[0].lower().encode("ascii", "ignore").decode()),
+            subjects[i % len(subjects)] + ("" if i < 8 else " (%d)" % (i // 8 + 1)),
+            "Hello Robin,\n\nThis is message number %d. It has a couple of sentences, so "
+            "the preview has something to show.\n\nBest,\n%s" % (i + 1, who),
+            ["INBOX", P] + (["UNREAD"] if i % 5 == 0 else []) +
+            ([receipts] if i % 7 == 0 else []) + (["STARRED"] if i % 11 == 3 else []))
+    put(work, 3 * day, "Prince of Somewhere <prince@spam.example>", "You have won",
+        "Please send your details.", ["SPAM", "UNREAD"])
+    put(work, 4 * day, "Old News <old@example.net>", "Last year's calendar",
+        "No longer needed.", ["TRASH"])
+
+    family = home.add_label("Family", "#ffad47", "#7a2e0b")["id"]
+    put(home, 2 * hour, "Mum <mum@example.org>", "Sunday lunch", "Are you coming on Sunday?",
+        ["INBOX", "UNREAD", P, family])
+    put(home, 30 * hour, "City Library <loans@library.example>", "Two books are due soon",
+        "Please return them by Friday.", ["INBOX", U])
+
+
+if __name__ == "__main__":
+    populate()
+    server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 0), Handler)
+    print(server.server_address[1], flush=True)
+    server.serve_forever()

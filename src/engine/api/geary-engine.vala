@@ -207,11 +207,7 @@ public class Geary.Engine : BaseObject {
                 config.data_dir.get_child(GmailApi.DATA_DIR_NAME),
                 this.resource_dir.get_child("sql")
             );
-            Endpoint api_remote = new Endpoint(
-                new NetworkAddress(GmailApi.API_HOST, GmailApi.API_PORT),
-                TlsNegotiationMethod.TRANSPORT,
-                GmailApi.TIMEOUT_SEC
-            );
+            Endpoint api_remote = GmailApi.RestClient.new_endpoint();
             Geary.Account api_account = new GmailApi.Account(
                 config, api_local, api_remote
             );

@@ -88,8 +88,59 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
         this.session.timeout = TIMEOUT_SEC;
         this.session.user_agent = "Geary/" + Config.VERSION;
         this.token_source = new MediatorTokenSource(account);
+        string? test_url = get_test_url();
+        if (test_url != null) {
+            this.base_url = test_url;
+        }
         GEARY_GMAIL_API_TRACE =
             GLib.Environment.get_variable("GEARY_GMAIL_API_TRACE") == "1";
+    }
+
+    /** Returns the address of the API, to check if it is reachable. */
+    internal static Endpoint new_endpoint() {
+        string host = API_HOST;
+        uint16 port = API_PORT;
+        TlsNegotiationMethod method = TRANSPORT;
+        string? test_url = get_test_url();
+        if (test_url != null) {
+            try {
+                var uri = GLib.Uri.parse(test_url, NONE);
+                host = uri.get_host();
+                port = (uint16) uri.get_port();
+                method = NONE;
+            } catch (GLib.UriError err) {
+                // Already parsed once, so can't happen
+            }
+        }
+        return new Endpoint(
+            new NetworkAddress(host, port), method, TIMEOUT_SEC
+        );
+    }
+
+    /** Returns `GEARY_GMAIL_API_BASE_URL` if it is usable. */
+    private static string? get_test_url() {
+        string? url = GLib.Environment.get_variable("GEARY_GMAIL_API_BASE_URL");
+        return (url != null && is_loopback_url(url)) ? url : null;
+    }
+
+    /**
+     * Determines if a URL is for a server on this computer.
+     *
+     * Only such a server may replace Google's, for testing, since it
+     * will be sent access tokens.
+     */
+    internal static bool is_loopback_url(string url) {
+        try {
+            var uri = GLib.Uri.parse(url, NONE);
+            return (
+                uri.get_scheme() == "http" &&
+                uri.get_userinfo() == null &&
+                uri.get_host() == "127.0.0.1" &&
+                url.has_suffix("/")
+            );
+        } catch (GLib.UriError err) {
+            return false;
+        }
     }
 
     /** Discards any cached access token. */
