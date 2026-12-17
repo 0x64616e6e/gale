@@ -67,6 +67,14 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
     public Gee.List<string> batch_modifies = new Gee.ArrayList<string>();
     /** Rejects batchModify requests with a client error. */
     public bool reject_modify = false;
+    /** If true, the next batchModify request is held. */
+    public bool hold_modify = false;
+    /** The held batchModify request. */
+    public Soup.ServerMessage? held = null;
+    /** Message for which minimal requests are refused. */
+    public string? refuse_minimal = null;
+    /** If true, a null colour is ignored rather than clearing it. */
+    public bool ignore_null_color = false;
     /** Signature of the primary send-as address. */
     public string send_as_signature = "";
     /** Verification status of the second send-as address, if not null. */
@@ -110,6 +118,14 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
 
     public void stop() {
         this.server.disconnect();
+    }
+
+    /** Rejects the held request. */
+    public void reject_held() {
+        var msg = this.held;
+        this.held = null;
+        respond(msg, 400, """{"error": {"message": "rejected"}}""");
+        msg.unpause();
     }
 
     public string base_url {
@@ -290,16 +306,30 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
                     return null;
                 }
             }
+            if (name.down() == "inbox/reserved") {
+                respond(msg, 400, """{"error": {"message": "invalid name"}}""");
+                return null;
+            }
             var created = new UserLabel("Label_%d".printf(this.next_id++), name);
             update_label(created, obj);
             this.user_labels.add(created);
             return label_json(created);
         }
-        if (method == "PATCH" && rest.has_prefix("labels/")) {
+        if ((method == "PATCH" || method == "PUT") &&
+            rest.has_prefix("labels/")) {
             string id = rest.substring("labels/".length);
             foreach (var label in this.user_labels) {
                 if (label.id == id) {
-                    update_label(label, Json.from_string(body).get_object());
+                    var obj = Json.from_string(body).get_object();
+                    if (method == "PUT") {
+                        assert(obj.get_string_member("name") == label.name);
+                        if (!obj.has_member("color")) {
+                            label.background = null;
+                        }
+                    }
+                    if (!(this.ignore_null_color && method == "PATCH")) {
+                        update_label(label, obj);
+                    }
                     return label_json(label);
                 }
             }
@@ -418,6 +448,12 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
         }
         if (method == "POST" && rest == "messages/batchModify") {
             this.batch_modifies.add(body);
+            if (this.hold_modify) {
+                this.hold_modify = false;
+                this.held = msg;
+                msg.pause();
+                return null;
+            }
             if (this.reject_modify) {
                 respond(msg, 400, """{"error": {"message": "rejected"}}""");
                 return null;
@@ -458,6 +494,10 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
             }
             if (method == "GET" && parts.length == 1) {
                 string format = query != null ? (query.get("format") ?? "full") : "full";
+                if (format == "minimal" && message.id == this.refuse_minimal) {
+                    respond(msg, 400, """{"error": {"message": "refused"}}""");
+                    return null;
+                }
                 return message_json(message, format);
             }
         }
@@ -699,6 +739,13 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("category_older_mail", category_older_mail);
         add_test("category_older_unread", category_older_unread);
         add_test("older_mail_gap", older_mail_gap);
+        add_test("change_email_labels_rejected_late", change_email_labels_rejected_late);
+        add_test("clear_label_color", clear_label_color);
+        add_test("interrupted_sync", interrupted_sync);
+        add_test("relabelled_old_mail", relabelled_old_mail);
+        add_test("full_sync_older_mail", full_sync_older_mail);
+        add_test("full_sync_trashed_labels", full_sync_trashed_labels);
+        add_test("older_mail_bounded", older_mail_bounded);
         add_test("send_as", send_as);
     }
 
@@ -1407,6 +1454,12 @@ class Geary.GmailApi.AccountTest : TestCase {
                 ('INBOX', 'INBOX', 1), ('Label_1', 'Work/Clients', 0)
         """);
         db.exec("DELETE FROM GmailApiStateTable WHERE key='schema_version'");
+        // Messages without a body had no preview, so were not listed
+        db.exec(
+            "UPDATE MessageTable SET preview = NULL, fields = fields & ~%d ".printf(
+                Email.Field.PREVIEW
+            ) + "WHERE subject = 'Message m1'"
+        );
         db.close();
 
         this.server.user_labels[0].background = "#4986e7";
@@ -1418,6 +1471,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         assert_true(label.is_shown_on_email);
         assert_null(label.color);
         assert_equal<int?>(get_folder("INBOX").properties.email_total, 2);
+        assert_equal(subjects(get_folder("INBOX")), "m2 m1");
 
         // Colours are picked up at once, without another full sync
         int lists = this.server.list_queries.size;
@@ -1624,7 +1678,9 @@ class Geary.GmailApi.AccountTest : TestCase {
         this.account.change_email_labels.end(async_result());
         assert_equal<int?>(get_folder("Work", "New").properties.email_total, 1);
 
-        foreach (string name in new string[] { "work/new", "", "  ", "a//b", "/a" }) {
+        foreach (string name in new string[] {
+                "work/new", "", "  ", "a//b", "/a", "Inbox/Reserved"
+            }) {
             this.account.create_label.begin(name, null, null, this.async_completion);
             try {
                 this.account.create_label.end(async_result());
@@ -1859,6 +1915,13 @@ class Geary.GmailApi.AccountTest : TestCase {
         var social = get_category(SOCIAL);
         var log = new Gee.ArrayList<string>();
         log_changes(social, log);
+        int flags_changed = 0;
+        social.email_flags_changed.connect((map) => {
+            foreach (var flags in map.values) {
+                assert_false(flags.is_unread());
+                flags_changed++;
+            }
+        });
         open_folder(social);
         var id = list(social)[0].id;
 
@@ -1868,6 +1931,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         );
         ((FolderSupport.Mark) social).mark_email_async.end(async_result());
         assert_equal<int?>(social.properties.email_unread, 0);
+        assert_equal<int?>(flags_changed, 1);
 
         ((FolderSupport.Archive) social).archive_email_async.begin(
             Collection.single(id), null, this.async_completion
@@ -2029,6 +2093,8 @@ class Geary.GmailApi.AccountTest : TestCase {
         assert_equal<int?>(list(primary).size, 2);
         close_folder(primary);
         assert_equal<int?>(primary.properties.email_unread, 1);
+        // Nor for the inbox, which has s1, m1 and no others by now
+        assert_equal<int?>(get_folder("INBOX").properties.email_unread, 2);
     }
 
     public void older_mail_gap() throws GLib.Error {
@@ -2050,6 +2116,153 @@ class Geary.GmailApi.AccountTest : TestCase {
         wait_for(() => monitor.size == 5 && !monitor.can_load_more);
         assert_equal<int?>(monitor.size, 5);
         assert_equal<int?>(inbox.properties.email_total, 5);
+        stop_monitor(monitor);
+    }
+
+    public void change_email_labels_rejected_late() throws GLib.Error {
+        sync();
+        var m1 = get_email("m1").id;
+        this.server.hold_modify = true;
+        this.account.change_email_labels.begin(
+            Collection.single(m1),
+            Collection.single(this.account.get_label("Label_1")),
+            null, null, this.async_completion
+        );
+        wait_for(() => this.server.held != null);
+        assert_equal<int?>(labels_of(m1).size, 1);
+
+        // Another change is made and synced in the meantime
+        var inbox = (FolderSupport.Mark) get_folder("INBOX");
+        open_folder(inbox);
+        inbox.mark_email_async.begin(
+            Collection.single(m1), null, new EmailFlags.with(EmailFlags.UNREAD),
+            null, this.async_completion
+        );
+        inbox.mark_email_async.end(async_result());
+        sync();
+
+        this.server.reject_held();
+        try {
+            this.account.change_email_labels.end(async_result());
+            assert_not_reached();
+        } catch (ApiError.BAD_REQUEST err) {
+            // expected
+        }
+        // Only the rejected change is undone
+        assert_true(labels_of(m1).is_empty);
+        assert_false(get_email("m1").email_flags.is_unread());
+        close_folder(inbox);
+    }
+
+    public void clear_label_color() throws GLib.Error {
+        this.server.user_labels[0].background = "#4986e7";
+        this.server.user_labels[0].text = "#ffffff";
+        this.server.ignore_null_color = true;
+        sync();
+        var label = this.account.get_label("Label_1");
+        assert_non_null(label.color);
+        this.account.set_label_color.begin(
+            label, null, null, this.async_completion
+        );
+        this.account.set_label_color.end(async_result());
+        assert_null(label.color);
+        assert_null(this.server.user_labels[0].background);
+    }
+
+    public void interrupted_sync() throws GLib.Error {
+        sync();
+        var inbox = get_folder("INBOX");
+        int removed = 0;
+        inbox.email_removed.connect((ids) => { removed += ids.size; });
+        // The removal is stored before finding that the other change
+        // can't be obtained, so must still be notified
+        this.server.remove_message("m2");
+        this.server.modify("m1", { "Label_1" }, {});
+        this.server.refuse_minimal = "m1";
+        sync();
+        assert_equal<int?>(removed, 1);
+        assert_equal<int?>(inbox.properties.email_total, 1);
+        assert_equal<int?>(labels_of(get_email("m1").id).size, 1);
+    }
+
+    public void relabelled_old_mail() throws GLib.Error {
+        use_window(30);
+        sync();
+        var inbox = get_folder("INBOX");
+        int appended = 0;
+        int inserted = 0;
+        inbox.email_appended.connect((ids) => { appended += ids.size; });
+        inbox.email_inserted.connect((ids) => { inserted += ids.size; });
+        // Not new mail, even though it wasn't known
+        this.server.modify("m1", { "Label_1" }, {});
+        sync();
+        assert_equal<int?>(appended, 0);
+        assert_equal<int?>(inserted, 1);
+        this.server.add(
+            "n1", GLib.get_real_time() / GLib.TimeSpan.SECOND, { "INBOX" }
+        );
+        sync();
+        assert_equal<int?>(appended, 1);
+    }
+
+    public void full_sync_older_mail() throws GLib.Error {
+        use_window(30);
+        sync();
+        // Store some from before the window
+        var inbox = get_folder("INBOX");
+        assert_equal<int?>(list(inbox).size, 2);
+        assert_equal(subjects(get_category(PRIMARY)), "m2 m1");
+
+        this.server.modify("m1", { "CATEGORY_SOCIAL", "Label_1" }, {});
+        this.server.remove_message("m2");
+        this.server.min_history_id = this.server.history_id + 1;
+        sync();
+        assert_equal(subjects(get_category(PRIMARY)), "");
+        assert_equal(subjects(get_category(SOCIAL)), "m1");
+        assert_equal<int?>(labels_of(get_email("m1").id).size, 1);
+        assert_equal<int?>(inbox.properties.email_total, 1);
+    }
+
+    public void full_sync_trashed_labels() throws GLib.Error {
+        this.server.modify("m4", { "Label_1" }, {});
+        sync();
+        var trash = get_folder("Trash");
+        var id = list(trash)[0].id;
+        assert_equal<int?>(labels_of(id).size, 1);
+        int changed = 0;
+        this.account.email_labels_changed.connect(() => { changed++; });
+        this.server.min_history_id = this.server.history_id + 1;
+        sync();
+        assert_equal<int?>(labels_of(id).size, 1);
+        assert_equal<int?>(changed, 0);
+    }
+
+    public void older_mail_bounded() throws GLib.Error {
+        // A single stored message is much older than all the others, so
+        // mail that is fetched is never older than what is listed
+        use_window(30);
+        int64 now = GLib.get_real_time() / GLib.TimeSpan.SECOND;
+        for (int i = 0; i < 70; i++) {
+            this.server.add(
+                "o%d".printf(i), now - (40 + i) * 86400, { "INBOX" }, false
+            );
+        }
+        sync();
+        this.server.modify("m1", { "STARRED" }, {});
+        sync();
+        var inbox = get_folder("INBOX");
+        assert_equal<int?>(inbox.properties.email_total, 1);
+
+        var monitor = start_monitor(inbox, 10);
+        wait_for(() => monitor.size >= 10);
+        settle();
+        assert_true(monitor.size >= 10);
+        assert_true(inbox.properties.email_total < 50);
+        assert_true(monitor.can_load_more);
+        // Still gets the rest if wanted
+        monitor.min_window_count = 100;
+        wait_for(() => monitor.size == 72 && !monitor.can_load_more);
+        assert_equal<int?>(monitor.size, 72);
         stop_monitor(monitor);
     }
 
