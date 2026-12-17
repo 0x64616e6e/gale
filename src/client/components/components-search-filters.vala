@@ -794,6 +794,12 @@ public class Components.SearchFilters : Adw.Bin {
         this.until = null;
         string[] labels = {};
 
+        bool has_folders = (
+            this.account != null && !list_folders(this.account).is_empty
+        );
+        this.label.visible = has_folders && this.has_labels;
+        this.folder.visible = has_folders && !this.has_labels;
+
         if (this.factory != null) {
             foreach (var token in list_filters(this.query)) {
                 if (!set_token(token)) {
@@ -842,11 +848,6 @@ public class Components.SearchFilters : Adw.Bin {
             scroll_to_start();
         }
 
-        bool has_folders = (
-            this.account != null && !list_folders(this.account).is_empty
-        );
-        this.label.visible = has_folders && this.has_labels;
-        this.folder.visible = has_folders && !this.has_labels;
         this.sensitive = (this.factory != null);
     }
 
@@ -931,7 +932,7 @@ public class Components.SearchFilters : Adw.Bin {
             }
             return false;
         }
-        if (chip == null || chip.token != null) {
+        if (chip == null || !chip.visible || chip.token != null) {
             return false;
         }
         chip.token = token;
