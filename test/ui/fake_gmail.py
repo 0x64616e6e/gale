@@ -15,7 +15,8 @@ Besides the Gmail API it serves:
   POST /_test/modify     changes labels as if done elsewhere: {"account",
                          "subject", "add": [...], "remove": [...]}
   POST /_test/fail       answers all later requests with an HTTP status,
-                         until it is reset: {"status": 401 or null}
+                         until it is reset: {"status": 401 or null}, if
+                         "account" is also given just those for that one
   GET  /_test/raw/LABEL  the RFC 822 source of all messages with a label,
                          e.g. SENT, as JSON
   GET  /_test/image/NAME a PNG image, for remote images in messages
@@ -30,7 +31,7 @@ REQUESTS = []
 IMAGES = []
 ACCOUNTS = {}
 CODES = {}
-FAIL = {"status": None}
+FAIL = {"status": None, "account": None}
 
 SYSTEM = ["INBOX", "SENT", "DRAFT", "SPAM", "TRASH", "STARRED", "IMPORTANT",
           "UNREAD", "CHAT", "CATEGORY_PERSONAL", "CATEGORY_SOCIAL",
@@ -250,9 +251,10 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/token":
-            if FAIL["status"]:
-                return self.reply({"error": "invalid_grant"}, 400)
             form = urllib.parse.parse_qs(data.decode())
+            refreshed = form.get("refresh_token", [""])[0].partition(":")[2]
+            if FAIL["status"] and FAIL["account"] in (None, refreshed):
+                return self.reply({"error": "invalid_grant"}, 400)
             if form["grant_type"][0] == "authorization_code":
                 address = CODES[form["code"][0]]
             else:
@@ -292,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
                         m["_raw"], policy=email.policy.default)["Subject"]))
                     for m in a.messages.values()]} for a in ACCOUNTS.values()})
         if path == "/_test/fail":
-            FAIL.update(json.loads(data))
+            FAIL.update({"account": None, **json.loads(data)})
             return self.reply(FAIL)
         if path == "/_test/deliver":
             url = "http://127.0.0.1:%d/" % self.server.server_address[1]
@@ -314,9 +316,9 @@ class Handler(BaseHTTPRequestHandler):
                     a.modify(m["id"], body.get("add", []), body.get("remove", []))
             return self.reply({})
 
-        if FAIL["status"]:
-            return self.error(FAIL["status"], "Failing as requested")
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+        if FAIL["status"] and FAIL["account"] in (None, token.partition(":")[2]):
+            return self.error(FAIL["status"], "Failing as requested")
         if not token.startswith("access:"):
             return self.error(401, "Invalid credentials")
         a = ACCOUNTS[token.partition(":")[2]]
@@ -570,6 +572,11 @@ def populate(more_mail=False):
         ["INBOX", "UNREAD", P, family])
     put(home, 30 * hour, "City Library <loans@library.example>", "Two books are due soon",
         "Please return them by Friday.", ["INBOX", U])
+    # A page of these goes back much further than one of the other account
+    for i in range(80 if more_mail else 0):
+        put(home, (2.5 + i * 1.3) * day, "Aunt Vera <vera@example.org>",
+            "Postcard (%d)" % (i + 1), "This is postcard number %d." % (i + 1),
+            ["INBOX", P])
 
 
 if __name__ == "__main__":
