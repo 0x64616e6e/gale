@@ -701,6 +701,11 @@ public class Application.MainWindow :
                                     bool is_interactive,
                                     bool inhibit_autoselect = false) {
         if (this.selected_folder != to_select || this.merged_view != NONE) {
+            bool is_leaving_search = (
+                to_select != null &&
+                to_select.used_as != SEARCH &&
+                this.is_search_shown
+            );
             close_selected();
             var cancellable = this.folder_open;
 
@@ -746,6 +751,9 @@ public class Application.MainWindow :
                     this.conversation_list_view.inhibit_next_autoselect();
                 }
                 this.conversation_list_view.set_monitor(this.conversations);
+                if (is_leaving_search) {
+                    close_search_bar();
+                }
 
                 yield open_conversation_monitor(this.conversations, cancellable);
                 yield this.controller.process_pending_composers();
@@ -766,6 +774,9 @@ public class Application.MainWindow :
                                          bool inhibit_autoselect = false)
         requires (to_select != NONE) {
         if (this.merged_view != to_select) {
+            bool is_leaving_search = (
+                to_select != SEARCH && this.is_search_shown
+            );
             close_selected();
 
             select_account(null);
@@ -786,6 +797,9 @@ public class Application.MainWindow :
             debug("Merged view selected: %s", to_select.to_string());
 
             update_merged_monitors();
+            if (is_leaving_search) {
+                close_search_bar();
+            }
 
             yield this.controller.process_pending_composers();
         }
@@ -793,6 +807,18 @@ public class Application.MainWindow :
         this.outer_view.show_content = false;
         this.inner_view.show_content = true;
         update_headerbar();
+    }
+
+    /**
+     * Closes the search bar after something else was selected.
+     *
+     * Otherwise the filters would seem to apply to that. It stays open if
+     * the query was only deleted to enter another one.
+     */
+    private void close_search_bar() {
+        if (this.search_bar.entry.text != "") {
+            this.search_bar.search_mode_enabled = false;
+        }
     }
 
     /** Determines if a folder is selected or part of the merged view. */
@@ -3130,32 +3156,19 @@ public class Application.MainWindow :
     }
 
     private void on_folder_selected(Geary.Folder? folder) {
-        bool is_leaving_search = (
-            folder != null &&
-            folder.used_as != SEARCH &&
-            this.is_search_shown
-        );
         if (folder != null &&
             folder.used_as == INBOX &&
             this.selected_actual_folder != folder) {
             this.application.config.all_inboxes = false;
         }
         this.select_folder.begin(get_preferred_folder(folder), true);
-        if (is_leaving_search) {
-            // Otherwise the filters would seem to apply to this folder
-            this.search_bar.search_mode_enabled = false;
-        }
     }
 
     private void on_merged_view_selected(MergedView view) {
         if (view == INBOXES && this.merged_view != INBOXES) {
             this.application.config.all_inboxes = true;
         }
-        bool is_leaving_search = view != SEARCH && this.is_search_shown;
         this.select_merged_view.begin(view);
-        if (is_leaving_search) {
-            this.search_bar.search_mode_enabled = false;
-        }
     }
 
     private void on_merged_view_activated(MergedView view) {
