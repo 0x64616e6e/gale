@@ -301,7 +301,7 @@ public abstract class Components.WebView : WebKit.WebView, Geary.BaseInterface {
     }
     private string _monospace_font;
 
-    private weak string? body = null;
+    private string? body = null;
 
     private Application.Configuration config;
 

@@ -33,7 +33,8 @@ public class Composer.EntrySpellChecker : Geary.BaseObject {
     }
     private string? _language = null;
 
-    private weak Adw.EntryRow entry;
+    // Updates are run when idle, by then the entry may be gone already
+    private GLib.WeakRef entry;
     private weak Gtk.Text? text;
     private Spelling.Checker? checker = null;
     private GLib.SimpleActionGroup actions = new GLib.SimpleActionGroup();
@@ -47,7 +48,7 @@ public class Composer.EntrySpellChecker : Geary.BaseObject {
 
 
     public EntrySpellChecker(Adw.EntryRow entry) {
-        this.entry = entry;
+        this.entry = GLib.WeakRef(entry);
         this.text = entry.get_delegate() as Gtk.Text;
 
         var correct = new GLib.SimpleAction(ACTION_CORRECT, VariantType.STRING);
@@ -91,7 +92,7 @@ public class Composer.EntrySpellChecker : Geary.BaseObject {
     }
 
     private void update() {
-        Adw.EntryRow? entry = this.entry;
+        var entry = this.entry.get() as Adw.EntryRow;
         if (entry == null) {
             return;
         }
@@ -235,7 +236,7 @@ public class Composer.EntrySpellChecker : Geary.BaseObject {
     }
 
     private void on_correct(GLib.SimpleAction action, GLib.Variant? param) {
-        Adw.EntryRow? entry = this.entry;
+        var entry = this.entry.get() as Adw.EntryRow;
         if (entry != null) {
             int position = this.word_start;
             entry.delete_text(this.word_start, this.word_end);
