@@ -83,6 +83,47 @@ namespace Live {
 
     }
 
+    /**
+     * Uses the sign-ins of an installed build of the app.
+     *
+     * These are only read. Nothing is saved or removed, so this can't
+     * sign the app out.
+     */
+    private class ReadOnlyTokenStore :
+        GLib.Object, Geary.GmailApi.RefreshTokenStore {
+
+        private Secret.Schema schema;
+        private string client_id;
+
+        public ReadOnlyTokenStore(string schema, string client_id) {
+            this.client_id = client_id;
+            this.schema = new Secret.Schema(
+                schema, Secret.SchemaFlags.NONE,
+                "account", Secret.SchemaAttributeType.STRING,
+                "client", Secret.SchemaAttributeType.STRING
+            );
+        }
+
+        public async string? load(string key, GLib.Cancellable? cancellable)
+            throws GLib.Error {
+            return yield Secret.password_lookup(
+                this.schema, cancellable,
+                "account", key, "client", this.client_id
+            );
+        }
+
+        public async void save(string key,
+                               string token,
+                               GLib.Cancellable? cancellable)
+            throws GLib.Error {
+        }
+
+        public async void clear(string key, GLib.Cancellable? cancellable)
+            throws GLib.Error {
+        }
+
+    }
+
     private class Box : GLib.Object {
 
         public string name;
@@ -113,11 +154,21 @@ namespace Live {
             var account = new Geary.GmailApi.Account(
                 this.info, local, Geary.GmailApi.RestClient.new_endpoint()
             );
-            var oauth = account.client.token_source
-                as Geary.GmailApi.OAuthTokenSource;
-            if (oauth != null) {
+            string schema = GLib.Environment.get_variable("GALE_LIVE_SCHEMA")
+                ?? "org.gnome.Geary.GmailApi.RefreshToken";
+            try {
+                var client = Geary.GmailApi.OAuthClient.load_default();
+                var oauth = new Geary.GmailApi.OAuthTokenSource(
+                    client,
+                    new ReadOnlyTokenStore(schema, client.client_id),
+                    this.info.id,
+                    this.info.primary_mailbox.address
+                );
                 // There is nobody to sign in
                 oauth.sign_in_timeout_sec = 3;
+                account.client.token_source = oauth;
+            } catch (GLib.Error err) {
+                check(false, "load the OAuth client: " + err.message);
             }
             return account;
         }

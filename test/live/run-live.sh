@@ -4,7 +4,8 @@
 #   run-live.sh BUILDDIR CLIENT-JSON ID-A ADDRESS-A ID-B ADDRESS-B
 #
 # ID is the app's id for the account, which its sign-in is stored
-# under in the keyring. Sends a message each way between the accounts.
+# under in the keyring. Set GALE_LIVE_SCHEMA to the name of the keyring
+# schema if that is not this build's. The sign-ins are only read. Sends a message each way between the accounts.
 set -e
 build=$(realpath "$1"); client=$(realpath "$2"); shift 2
 dir=$(mktemp -d "${TMPDIR:-/tmp}/gale-live-XXXXXX")
