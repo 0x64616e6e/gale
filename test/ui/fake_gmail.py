@@ -9,6 +9,8 @@ Besides the Gmail API it serves:
   GET  /_test/state      all accounts' messages and labels, as JSON
   POST /_test/deliver    adds a message: {"account", "from", "subject",
                          "body", "labels": [...], "headers": {...}}
+  POST /_test/fail       answers all later requests with an HTTP status,
+                         until it is reset: {"status": 401 or null}
 """
 import base64, email.message, email.policy, email.utils, itertools, json, re
 import sys, threading, time, urllib.parse
@@ -18,6 +20,7 @@ LOCK = threading.RLock()
 REQUESTS = []
 ACCOUNTS = {}
 CODES = {}
+FAIL = {"status": None}
 
 SYSTEM = ["INBOX", "SENT", "DRAFT", "SPAM", "TRASH", "STARRED", "IMPORTANT",
           "UNREAD", "CHAT", "CATEGORY_PERSONAL", "CATEGORY_SOCIAL",
@@ -227,6 +230,8 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/token":
+            if FAIL["status"]:
+                return self.reply({"error": "invalid_grant"}, 400)
             form = urllib.parse.parse_qs(data.decode())
             if form["grant_type"][0] == "authorization_code":
                 address = CODES[form["code"][0]]
@@ -249,6 +254,9 @@ class Handler(BaseHTTPRequestHandler):
                     email.message_from_bytes(
                         m["_raw"], policy=email.policy.default)["Subject"]))
                     for m in a.messages.values()]} for a in ACCOUNTS.values()})
+        if path == "/_test/fail":
+            FAIL.update(json.loads(data))
+            return self.reply(FAIL)
         if path == "/_test/deliver":
             body = json.loads(data)
             a = ACCOUNTS[body["account"]]
@@ -258,6 +266,8 @@ class Handler(BaseHTTPRequestHandler):
                       body.get("labels", ["INBOX", "UNREAD", "CATEGORY_PERSONAL"]))
             return self.reply(a.view(m, "minimal"))
 
+        if FAIL["status"]:
+            return self.error(FAIL["status"], "Failing as requested")
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
         if not token.startswith("access:"):
             return self.error(401, "Invalid credentials")
