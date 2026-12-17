@@ -86,6 +86,7 @@
                       <object class="GtkBox">
                         <child>
                           <object class="GtkToggleButton" id="bold_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Bold text</property>
                             <property name="action-name">edt.bold</property>
                             <property name="icon-name">format-text-bold-symbolic</property>
@@ -96,6 +97,7 @@
                         </child>
                         <child>
                           <object class="GtkToggleButton" id="italics_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Italic text</property>
                             <property name="action-name">edt.italic</property>
                             <property name="icon-name">format-text-italic-symbolic</property>
@@ -106,6 +108,7 @@
                         </child>
                         <child>
                           <object class="GtkToggleButton" id="underline_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Underline text</property>
                             <property name="action-name">edt.underline</property>
                             <property name="icon-name">format-text-underline-symbolic</property>
@@ -116,6 +119,7 @@
                         </child>
                         <child>
                           <object class="GtkToggleButton" id="strikethrough_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Strikethrough text</property>
                             <property name="action-name">edt.strikethrough</property>
                             <property name="icon-name">format-text-strikethrough-symbolic</property>
@@ -130,6 +134,7 @@
                       <object class="GtkBox">
                         <child>
                           <object class="GtkButton" id="ulist_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Insert bulleted list</property>
                             <property name="action-name">edt.ulist</property>
                             <property name="icon-name">format-unordered-list-symbolic</property>
@@ -140,6 +145,7 @@
                         </child>
                         <child>
                           <object class="GtkButton" id="olist_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Insert numbered list</property>
                             <property name="action-name">edt.olist</property>
                             <property name="icon-name">format-ordered-list-symbolic</property>
@@ -154,6 +160,7 @@
                       <object class="GtkBox">
                         <child>
                           <object class="GtkButton" id="indent_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Indent or quote text</property>
                             <property name="action-name">edt.indent</property>
                             <property name="icon-name">format-indent-more-symbolic</property>
@@ -164,6 +171,7 @@
                         </child>
                         <child>
                           <object class="GtkButton" id="outdent_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Un-indent or unquote text</property>
                             <property name="action-name">edt.outdent</property>
                             <property name="icon-name">format-indent-less-symbolic</property>
@@ -176,6 +184,7 @@
                     </child>
                     <child>
                       <object class="GtkButton" id="remove_format_button">
+                        <property name="focus-on-click">False</property>
                         <property name="tooltip-text" translatable="yes">Remove text formatting</property>
                         <property name="action-name">edt.remove-format</property>
                         <property name="icon-name">format-text-remove-symbolic</property>
@@ -186,6 +195,7 @@
                     </child>
                     <child>
                       <object class="GtkMenuButton" id="font_button">
+                        <property name="focus-on-click">False</property>
                         <property name="menu-model">font_menu</property>
                         <property name="tooltip-text" translatable="yes">Change font type</property>
                         <property name="direction">up</property>
@@ -236,6 +246,7 @@
                       <object class="GtkBox">
                         <child>
                           <object class="GtkButton" id="font_color_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Change font color</property>
                             <property name="action-name">edt.color</property>
                             <style>
@@ -246,6 +257,7 @@
                         </child>
                         <child>
                           <object class="GtkMenuButton" id="font_size_button">
+                            <property name="focus-on-click">False</property>
                             <property name="menu-model">font_size_menu</property>
                             <property name="tooltip-text" translatable="yes">Change font size</property>
                             <property name="icon-name">font-size-symbolic</property>
@@ -262,6 +274,7 @@
                       <object class="GtkBox">
                         <child>
                           <object class="GtkButton" id="insert_link_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Insert or update text link</property>
                             <property name="action-name">edt.insert-link</property>
                             <property name="icon-name">insert-link-symbolic</property>
@@ -272,6 +285,7 @@
                         </child>
                         <child>
                           <object class="GtkButton" id="insert_image_button">
+                            <property name="focus-on-click">False</property>
                             <property name="tooltip-text" translatable="yes">Insert an image</property>
                             <property name="action-name">edt.insert-image</property>
                             <property name="icon-name">insert-image-symbolic</property>
@@ -292,6 +306,7 @@
                   <object class="GtkBox">
                     <child>
                       <object class="GtkButton">
+                        <property name="focus-on-click">False</property>
                         <property name="tooltip-text" translatable="yes">Undo last edit</property>
                         <property name="action-name">edt.undo</property>
                         <property name="icon-name">edit-undo-symbolic</property>
@@ -302,6 +317,7 @@
                     </child>
                     <child>
                       <object class="GtkButton">
+                        <property name="focus-on-click">False</property>
                         <property name="tooltip-text" translatable="yes">Redo last edit</property>
                         <property name="action-name">edt.redo</property>
                         <property name="icon-name">edit-redo-symbolic</property>
@@ -314,6 +330,7 @@
                 </child>
                 <child>
                   <object class="GtkButton" id="new_message_attach_button">
+                    <property name="focus-on-click">False</property>
                     <property name="tooltip-text" translatable="yes">Attach a file</property>
                     <property name="action-name">win.add-attachment</property>
                     <property name="icon-name">mail-attachment-symbolic</property>
@@ -327,6 +344,7 @@
                     <property name="visible">False</property>
                     <child>
                       <object class="GtkButton" id="conversation_attach_new_button">
+                        <property name="focus-on-click">False</property>
                         <property name="tooltip-text" translatable="yes">Attach a file</property>
                         <property name="action-name">win.add-attachment</property>
                         <property name="icon-name">mail-attachment-symbolic</property>
@@ -337,6 +355,7 @@
                     </child>
                     <child>
                       <object class="GtkButton" id="conversation_attach_original_button">
+                        <property name="focus-on-click">False</property>
                         <property name="tooltip-text" translatable="yes">Add original attachments</property>
                         <property name="action-name">win.add-original-attachments</property>
                         <property name="icon-name">edit-copy-symbolic</property>
@@ -362,6 +381,7 @@
                   <object class="GtkBox">
                     <child>
                       <object class="GtkMenuButton" id="select_dictionary_button">
+                        <property name="focus-on-click">False</property>
                         <property name="tooltip-text" translatable="yes">Select spell checking languages</property>
                         <property name="icon-name">tools-check-spelling-symbolic</property>
                         <property name="direction">up</property>
@@ -372,6 +392,7 @@
                     </child>
                     <child>
                       <object class="GtkToggleButton" id="show_formatting_button">
+                        <property name="focus-on-click">False</property>
                         <property name="tooltip-text" translatable="yes">Show formatting toolbar</property>
                         <property name="action-name">edt.show-formatting</property>
                         <property name="icon-name">format-toolbar-toggle-symbolic</property>
@@ -382,6 +403,7 @@
                     </child>
                     <child>
                       <object class="GtkMenuButton" id="more_options_button">
+                        <property name="focus-on-click">False</property>
                         <property name="menu-model">more_options_menu</property>
                         <property name="tooltip-text" translatable="yes">More options</property>
                         <property name="icon-name">view-more-symbolic</property>

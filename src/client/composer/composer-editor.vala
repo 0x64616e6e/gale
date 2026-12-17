@@ -275,6 +275,17 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
             config.set_spell_check_languages(active_langs);
         });
 
+        // Go back to writing after choosing something from a menu,
+        // instead of leaving the focus on its button
+        foreach (var button in new Gtk.MenuButton[] {
+                this.font_button,
+                this.font_size_button,
+                this.more_options_button,
+                this.select_dictionary_button
+            }) {
+            button.popover.closed.connect(on_menu_closed);
+        }
+
         this.show_background_work_timeout = new Geary.TimeoutManager.milliseconds(
             Util.Gtk.SHOW_PROGRESS_TIMEOUT_MSEC, this.on_background_work_timeout
         );
@@ -307,6 +318,18 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
         if (menu != null) {
             menu.insert_section(0, null, section);
         }
+    }
+
+    private void on_menu_closed() {
+        // The popover restores the focus itself after this
+        GLib.Idle.add(() => {
+                unowned var focus = get_root() != null
+                    ? get_root().get_focus() : null;
+                if (focus != null && focus.is_ancestor(this.action_bar_box)) {
+                    this.body.grab_focus();
+                }
+                return GLib.Source.REMOVE;
+            });
     }
 
     /** Displays the given human readable text in the UI */

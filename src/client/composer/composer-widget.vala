@@ -1042,7 +1042,9 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
             this.current_mode != INLINE &&
             this.current_mode != INLINE_COMPACT
         );
-        if (not_inline && Geary.String.is_empty(to)) {
+        // The recipients are missing when forwarding inline, too
+        if (this.current_mode != INLINE_COMPACT &&
+            Geary.String.is_empty(to)) {
             this.to_row.grab_focus();
         } else if (not_inline && Geary.String.is_empty(subject)) {
             this.subject_row.grab_focus();

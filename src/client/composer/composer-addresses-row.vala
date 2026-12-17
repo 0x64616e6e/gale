@@ -77,6 +77,14 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
         key.propagation_phase = CAPTURE;
         key.key_pressed.connect(on_key_pressed);
         ((Gtk.Widget) this).add_controller(key);
+
+        // Text entries copy text dragged from other entries, but
+        // addresses should be moved when dragged between rows
+        var drop = new Gtk.DropTarget(typeof(string), MOVE);
+        drop.propagation_phase = CAPTURE;
+        drop.accept.connect(is_drag_from_other_row);
+        drop.drop.connect(on_addresses_dropped);
+        ((Gtk.Widget) this).add_controller(drop);
     }
 
     public AddressesRow(string title) {
@@ -193,6 +201,45 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
         this.is_inserting = false;
 
         clear_suggestions();
+    }
+
+    private bool is_drag_from_other_row(Gdk.Drop drop) {
+        // The text being dragged is always the focused one's selection
+        Gtk.Widget? focus = get_root().get_focus();
+        var source = (
+            focus != null ? focus.get_ancestor(typeof(AddressesRow)) : null
+        );
+        return (
+            drop.drag != null &&
+            source != null &&
+            source != this &&
+            MOVE in drop.actions &&
+            drop.formats.contain_gtype(typeof(string))
+        );
+    }
+
+    private bool on_addresses_dropped(GLib.Value value, double x, double y) {
+        string dropped = value.get_string().strip();
+        while (dropped.has_prefix(",") || dropped.has_suffix(",")) {
+            dropped = dropped.has_prefix(",")
+                ? dropped.substring(1) : dropped.slice(0, -1);
+            dropped = dropped.strip();
+        }
+        if (dropped == "") {
+            return false;
+        }
+
+        string current = this.text.chomp();
+        if (current != "" && !current.has_suffix(",")) {
+            current += ",";
+        }
+        if (current != "") {
+            current += " ";
+        }
+        this.is_inserting = true;
+        this.text = current + dropped;
+        this.is_inserting = false;
+        return true;
     }
 
     private void on_changed() {

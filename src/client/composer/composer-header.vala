@@ -45,9 +45,37 @@ public class Composer.Header : Adw.Bin {
 
     public Header(Application.Configuration config) {
         this.config = config;
+        // Otherwise the methods below would not be used
+        this.layout_manager = null;
         this.breakpoint_bin.notify["current-breakpoint"].connect(
             update_visibility
         );
+    }
+
+    // A breakpoint bin doesn't ask for the space its child needs, and
+    // the height of a header bar depends on the font size
+    public override void measure(Gtk.Orientation orientation,
+                                 int for_size,
+                                 out int minimum,
+                                 out int natural,
+                                 out int minimum_baseline,
+                                 out int natural_baseline) {
+        this.breakpoint_bin.measure(
+            orientation, for_size,
+            out minimum, out natural,
+            out minimum_baseline, out natural_baseline
+        );
+        if (orientation == VERTICAL) {
+            this.headerbar.measure(
+                orientation, -1,
+                out minimum, out natural,
+                out minimum_baseline, out natural_baseline
+            );
+        }
+    }
+
+    public override void size_allocate(int width, int height, int baseline) {
+        this.breakpoint_bin.allocate(width, height, baseline, null);
     }
 
     public void set_title(string title) {
@@ -63,6 +91,10 @@ public class Composer.Header : Adw.Bin {
         this.mode = mode;
         update_visibility();
 
+        // Going back would leave the conversation when not a pane
+        this.headerbar.show_back_button = (
+            mode == Widget.PresentationMode.PANED
+        );
         this.headerbar.show_start_title_buttons = (
             mode == Widget.PresentationMode.DETACHED
         );
