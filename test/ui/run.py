@@ -22,6 +22,7 @@ Steps run in order once the main window is up:
   requests:REGEX     print API requests whose "METHOD path" match
   action:NAME        activate an application action over D-Bus, e.g. action:compose
   cmd:SHELL          run a shell command (GEARY_FAKE_URL is set)
+  restart:SECONDS    quit the app and start it again, then wait
 
 With --wayland the app runs in a private headless compositor that has a
 touchscreen and a touchpad, maximized since there is no way of resizing
@@ -260,9 +261,13 @@ def run(a, out, home, procs):
         env = dict(compositor.env, GDK_BACKEND="wayland", WAYLAND_DISPLAY="gale-ui")
 
     log = open(out / "app.log", "w")
-    app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
-                           env=env, stdout=log, stderr=subprocess.STDOUT)
-    procs.append(app)
+    def start_app():
+        app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
+                               env=env, stdout=log, stderr=subprocess.STDOUT)
+        procs.append(app)
+        return app
+
+    app = start_app()
 
     def xdo(*args):
         return subprocess.run(["xdotool", *map(str, args)], env=env,
@@ -272,20 +277,22 @@ def run(a, out, home, procs):
         time.sleep(3 + a.settle)
         return finish(a, out, app, log, run_steps(a, out, url, env, app, compositor))
 
-    window = None
-    for _ in range(100):
-        found = xdo("search", "--onlyvisible", "--pid", app.pid).split()
-        if found:
-            window = found[0]
-            break
-        if app.poll() is not None:
-            break
-        time.sleep(0.2)
-    if window is None:
+    def find_window(app):
+        for _ in range(100):
+            found = xdo("search", "--onlyvisible", "--pid", app.pid).split()
+            if found:
+                xdo("windowmove", found[0], 0, 0)
+                xdo("windowfocus", found[0])
+                return found[0]
+            if app.poll() is not None:
+                break
+            time.sleep(0.2)
         print("No window appeared. Log:\n" + (out / "app.log").read_text()[-4000:])
+        return None
+
+    window = find_window(app)
+    if window is None:
         return 1
-    xdo("windowmove", window, 0, 0)
-    xdo("windowfocus", window)
     time.sleep(a.settle)
 
     for step in a.steps:
@@ -334,6 +341,14 @@ def run(a, out, home, procs):
             subprocess.run(["import", "-window", "root", str(out / (arg + ".png"))],
                            env=env, check=True)
             print("saved", out / (arg + ".png"))
+        elif kind == "restart":
+            app.terminate()
+            app.wait(20)
+            app = start_app()
+            window = find_window(app)
+            if window is None:
+                return 1
+            time.sleep(float(arg))
         elif not run_common_step(kind, arg, url, env):
             print("Unknown step", step)
             return 2

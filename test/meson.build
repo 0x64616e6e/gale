@@ -228,7 +228,9 @@ test_integration_bin = executable('test-integration',
 test(
   'engine-tests',
   test_engine_bin,
-  depends: [ engine_lib ]
+  depends: [ engine_lib ],
+  # Takes close to the default of 30 s even when nothing else is running
+  timeout: 120
 )
 test(
   'client-tests',
