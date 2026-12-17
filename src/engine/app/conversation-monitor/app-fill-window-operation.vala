@@ -38,6 +38,7 @@ private class Geary.App.FillWindowOperation : ConversationOperation {
         }
 
         int loaded = 0;
+        int old_total = this.monitor.base_folder.properties.email_total;
 
         try {
             loaded = yield this.monitor.load_by_id_async(
@@ -89,6 +90,14 @@ private class Geary.App.FillWindowOperation : ConversationOperation {
         if (loaded == num_to_load) {
             // Loaded the maximum number of messages, so go see if
             // there are any more needed.
+            this.monitor.check_window_count();
+        } else if (this.monitor.base_folder.may_have_older_email &&
+                   this.monitor.base_folder.properties.email_total > old_total) {
+            // Email obtained from the remote that isn't older than the
+            // window is inserted separately, so not having loaded
+            // enough does not mean there isn't any more. Must stop if
+            // none was found though, otherwise this would keep trying
+            // when there is a network problem.
             this.monitor.check_window_count();
         } else {
             this.monitor.fill_complete = true;

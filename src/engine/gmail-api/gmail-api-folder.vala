@@ -185,17 +185,20 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         );
 
         int listed = list != null ? list.size : 0;
-        while (listed < count &&
-               !flags.is_local_only() &&
-               flags.is_newest_to_oldest() &&
-               this._account.is_online &&
-               (yield this._account.synchronizer.try_fetch_older(
-                   this.older, count - listed, cancellable
-               ))) {
+        // Only try once even if there still aren't enough after that:
+        // what was fetched may be newer than the initial email if that
+        // is much older than the rest, so this could otherwise go on
+        // until everything has been downloaded
+        if (listed < count &&
+            !flags.is_local_only() &&
+            flags.is_newest_to_oldest() &&
+            this._account.is_online &&
+            (yield this._account.synchronizer.try_fetch_older(
+                this.older, count - listed, cancellable
+            ))) {
             list = yield this.local_folder.list_email_by_id_async(
                 local_id, count, required_fields, local_flags, cancellable
             );
-            listed = list != null ? list.size : 0;
         }
         return (list != null && !list.is_empty) ? list : null;
     }
@@ -395,6 +398,18 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
         this.remote_unread_local_base =
             this.local_folder.get_properties().email_unread;
         refresh_unread();
+    }
+
+    /**
+     * Notes that a message already on the server is now stored locally.
+     *
+     * The count reported by Gmail includes it if it is unread, so it
+     * must not be counted again.
+     */
+    internal void note_unread_stored() {
+        if (this.remote_unread >= 0) {
+            this.remote_unread_local_base++;
+        }
     }
 
     private void refresh_unread() {

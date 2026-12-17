@@ -185,17 +185,18 @@ internal class Geary.GmailApi.CategoryFolder : Geary.InboxCategoryFolder,
                     "Not a Gmail API email: %s", initial_id.to_string()
                 );
             }
-            start = imapdb.uid;
+            // The id may be from another folder, where its UID can be
+            // different
+            var in_inbox = yield this._inbox.local_folder.get_ids_for_message_async(
+                imapdb.message_id, cancellable
+            );
+            start = (in_inbox != null && !in_inbox.is_empty)
+                ? Geary.Collection.first(in_inbox).uid
+                : imapdb.uid;
             if (start == null) {
-                var in_inbox = yield this._inbox.local_folder.get_ids_for_message_async(
-                    imapdb.message_id, cancellable
+                throw new EngineError.NOT_FOUND(
+                    "Email %s not in the inbox", initial_id.to_string()
                 );
-                if (in_inbox == null) {
-                    throw new EngineError.NOT_FOUND(
-                        "Email %s not in the inbox", initial_id.to_string()
-                    );
-                }
-                start = Geary.Collection.first(in_inbox).uid;
             }
             if (!flags.is_including_id()) {
                 start = flags.is_oldest_to_newest()
@@ -207,13 +208,14 @@ internal class Geary.GmailApi.CategoryFolder : Geary.InboxCategoryFolder,
         }
 
         var ids = yield list_ids(start, count, flags, cancellable);
-        while (ids.size < count &&
-               !flags.is_local_only() &&
-               flags.is_newest_to_oldest() &&
-               this._account.is_online &&
-               (yield this._account.synchronizer.try_fetch_older(
-                   this.older, count - ids.size, cancellable
-               ))) {
+        // Only once, see Folder.list_email_by_id_async()
+        if (ids.size < count &&
+            !flags.is_local_only() &&
+            flags.is_newest_to_oldest() &&
+            this._account.is_online &&
+            (yield this._account.synchronizer.try_fetch_older(
+                this.older, count - ids.size, cancellable
+            ))) {
             ids = yield list_ids(start, count, flags, cancellable);
         }
         return yield list_from_inbox(ids, required_fields, flags, cancellable);
@@ -311,13 +313,14 @@ internal class Geary.GmailApi.CategoryFolder : Geary.InboxCategoryFolder,
         }
     }
 
-    /** Fires signals for messages that entered or left this category. */
+    /** Fires signals for messages in, entering or leaving this category. */
     internal async void labels_changed(Gee.Collection<LabelsChanged> changes,
                                        GLib.Cancellable? cancellable)
         throws GLib.Error {
         var appended = new Gee.ArrayList<Geary.EmailIdentifier>();
         var inserted = new Gee.ArrayList<Geary.EmailIdentifier>();
         var removed = new Gee.ArrayList<Geary.EmailIdentifier>();
+        var flags = new Gee.HashMap<Geary.EmailIdentifier,Geary.EmailFlags>();
         foreach (var change in changes) {
             bool was_here = (
                 change.before != null &&
@@ -328,6 +331,15 @@ internal class Geary.GmailApi.CategoryFolder : Geary.InboxCategoryFolder,
                 Labels.is_in_category(change.after, this._category)
             );
             if (was_here == is_here) {
+                if (is_here) {
+                    var after = Labels.flags_for(change.after);
+                    if (!after.equal_to(Labels.flags_for(change.before))) {
+                        flags.set(
+                            new ImapDB.EmailIdentifier(change.message_id, null),
+                            after
+                        );
+                    }
+                }
                 continue;
             }
             ImapDB.EmailIdentifier? id = change.inbox_id;
@@ -366,6 +378,9 @@ internal class Geary.GmailApi.CategoryFolder : Geary.InboxCategoryFolder,
             notify_email_appended(appended);
             notify_email_locally_appended(appended);
             notify_email_count_changed(total, APPENDED);
+        }
+        if (!flags.is_empty) {
+            notify_email_flags_changed(flags);
         }
     }
 
