@@ -46,6 +46,11 @@ Conversations older than that are loaded, but held back.
 * At first nothing is shown until all sources have looked at what is in
   their database, but for at most 1.5 s.
 
+Items are kept sorted by the date they had when they were put in place,
+since several conversations may have changed already when the model is told
+about the first one. One that changed is moved by itself, leaving all other
+rows, and hence the selection and focus, alone.
+
 The engine's only addition is `ConversationMonitor.oldest_loaded_date`.
 Search folders have no useful order in their monitor, but load all of
 their results at once, so these never limit the horizon.
@@ -79,7 +84,8 @@ some accounts only, the error is reported and the rest can be undone.
 
 While looking at all accounts, undo and redo apply to whatever was done
 last in any of them (`CommandStack.get_last_undoable()`). Elsewhere they
-keep applying to the selected account only.
+apply to the last command involving the selected account, so that can also
+be one for several.
 
 Things which belong to an account, i.e. labels and other folders, are
 disabled if conversations of several are selected.

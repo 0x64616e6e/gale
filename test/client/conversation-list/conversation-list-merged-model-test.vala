@@ -148,6 +148,8 @@ public class ConversationList.MergedModelTest : TestCase {
         add_test("remove_source", remove_source);
         add_test("remove_source_unblocks", remove_source_unblocks);
         add_test("update_moves", update_moves);
+        add_test("update_moves_only_one", update_moves_only_one);
+        add_test("update_several", update_several);
         add_test("update_held", update_held);
         add_test("update_keeps_old", update_keeps_old);
     }
@@ -434,6 +436,47 @@ public class ConversationList.MergedModelTest : TestCase {
         item.time = 1;
         this.model.update_item(a, item);
         assert_shown("a9 b8 a7 b6 b4 a5");
+    }
+
+    public void update_moves_only_one() throws GLib.Error {
+        var a = add_source("a", { 9, 7, 5, 3 });
+        a.load(this.model, 4);
+        string log = "";
+        this.model.items_changed.connect((position, removed, added) => {
+                log += "%u-%u+%u ".printf(position, removed, added);
+            });
+        var item = (Item) this.model.get_item(2);
+        item.time = 10;
+        this.model.update_item(a, item);
+        assert_shown("a5 a9 a7 a3");
+        // The others may be selected or focused
+        assert_equal(log, "2-1+0 0-0+1 ");
+
+        // No need to move
+        log = "";
+        item.time = 11;
+        this.model.update_item(a, item);
+        assert_equal(log, "");
+    }
+
+    public void update_several() throws GLib.Error {
+        var a = add_source("a", { 9, 7, 5, 3, 1 });
+        a.load(this.model, 5);
+        var first = (Item) this.model.get_item(1);
+        var second = (Item) this.model.get_item(3);
+
+        // Changes of several items, and new ones, are only notified one
+        // after the other
+        first.time = 2;
+        second.time = 10;
+        this.model.add_items(a, Geary.Collection.single(new Item("new", 8)));
+        assert_shown("a9 new a7 a5 a3 a1");
+        this.model.update_item(a, first);
+        assert_shown("a9 new a5 a3 a7 a1");
+        this.model.update_item(a, second);
+        assert_shown("a3 a9 new a5 a7 a1");
+        this.model.remove_items(a, Geary.Collection.single(first));
+        assert_shown("a3 a9 new a5 a1");
     }
 
     public void update_held() throws GLib.Error {

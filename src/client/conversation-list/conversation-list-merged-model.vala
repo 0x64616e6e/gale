@@ -85,6 +85,11 @@ public abstract class ConversationList.MergedModel : GLib.Object, GLib.ListModel
     private GLib.GenericArray<GLib.Object> items =
         new GLib.GenericArray<GLib.Object>();
 
+    // What items are sorted by. Others may have changed already when being
+    // told about one of them, so this must not be looked up again.
+    private Gee.Map<GLib.Object,GLib.DateTime?> dates =
+        new Gee.HashMap<GLib.Object,GLib.DateTime?>();
+
     // The number of items that have been asked for
     private uint wanted = 0;
 
@@ -92,8 +97,15 @@ public abstract class ConversationList.MergedModel : GLib.Object, GLib.ListModel
     /** Emitted before and after items are removed. */
     public signal void items_removed(bool start);
 
+    /**
+     * Emitted before and after an item is moved.
+     *
+     * For anything displaying the list, it is gone in between.
+     */
+    public signal void item_moving(GLib.Object item, bool start);
 
-    /** Compares two items for sorting, newest first. */
+
+    /** Compares two items with the same date, the first one first. */
     protected abstract int compare(GLib.Object a, GLib.Object b);
 
     /** Returns the date an item is sorted by. */
@@ -181,20 +193,27 @@ public abstract class ConversationList.MergedModel : GLib.Object, GLib.ListModel
 
         // If it is now older than the horizon it is still kept, since
         // things must not disappear while someone is using them
-        this.items.sort_with_data(compare);
-
-        uint final_index;
-        if (!this.items.find(item, out final_index) ||
-            initial_index == final_index) {
+        GLib.DateTime? date = get_date(item);
+        GLib.DateTime? previous = this.dates.get(item);
+        if (date == previous ||
+            (date != null && previous != null && date.equal(previous))) {
+            return;
+        }
+        this.items.remove_index(initial_index);
+        int final_index = find_position(item, date);
+        if (final_index == initial_index) {
+            place(item);
             return;
         }
 
-        uint count = initial_index > final_index ?
-            initial_index + 1 - final_index :
-            final_index + 1 - initial_index;
-        this.items_changed(
-            uint.min(initial_index, final_index), count, count
-        );
+        // All others stay as they are, so they can be used meanwhile
+        this.items.insert((int) initial_index, item);
+        item_moving(item, true);
+        this.items.remove_index(initial_index);
+        this.items_changed(initial_index, 1, 0);
+        place(item);
+        this.items_changed(final_index, 0, 1);
+        item_moving(item, false);
     }
 
     /**
@@ -369,10 +388,9 @@ public abstract class ConversationList.MergedModel : GLib.Object, GLib.ListModel
                            Gee.Collection<GLib.Object> to_add) {
         if (!to_add.is_empty) {
             foreach (var item in to_add) {
-                this.items.add(item);
+                place(item);
             }
             source.shown.add_all(to_add);
-            this.items.sort_with_data(compare);
             update_added(get_indexes(to_add));
         }
     }
@@ -389,11 +407,44 @@ public abstract class ConversationList.MergedModel : GLib.Object, GLib.ListModel
 
         foreach (var item in to_remove) {
             this.items.remove(item);
+            this.dates.unset(item);
             source.shown.remove(item);
         }
         update_removed(indexes);
 
         items_removed(false);
+    }
+
+    /** Adds an item to where it belongs. */
+    private void place(GLib.Object item) {
+        GLib.DateTime? date = get_date(item);
+        this.items.insert(find_position(item, date), item);
+        this.dates.set(item, date);
+    }
+
+    private int find_position(GLib.Object item, GLib.DateTime? date) {
+        int start = 0;
+        int end = this.items.length;
+        while (start < end) {
+            int middle = (start + end) / 2;
+            GLib.Object other = this.items.get(middle);
+            GLib.DateTime? other_date = this.dates.get(other);
+            int order = 0;
+            if (date != null && other_date != null) {
+                order = date.compare(other_date);
+            } else if (date != null || other_date != null) {
+                order = date != null ? 1 : -1;
+            }
+            if (order == 0) {
+                order = compare(other, item);
+            }
+            if (order <= 0) {
+                start = middle + 1;
+            } else {
+                end = middle;
+            }
+        }
+        return start;
     }
 
     private GLib.GenericArray<uint>

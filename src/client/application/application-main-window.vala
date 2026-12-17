@@ -2187,9 +2187,13 @@ public class Application.MainWindow :
 
         if (selected.size > 1 || this.is_conversation_viewer_shown) {
             // If nobody asked for this conversation, seeing it
-            // doesn't mean it was read
+            // doesn't mean it was read. That's also the case if it just
+            // happens to be the only one selected for doing something.
             select_conversations.begin(
-                selected, Gee.Collection.empty(), !is_automatic
+                selected,
+                Gee.Collection.empty(),
+                !is_automatic &&
+                !this.conversation_list_view.selection_mode_enabled
             );
             if (selected.is_empty &&
                 this.outer_view.collapsed &&
