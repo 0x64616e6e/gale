@@ -94,6 +94,7 @@ client_vala_sources = files(
   'composer/composer-window.vala',
   'composer/spell-check-popover.vala',
 
+  'conversation-list/conversation-list-merged-model.vala',
   'conversation-list/conversation-list-model.vala',
   'conversation-list/conversation-list-participant.vala',
   'conversation-list/conversation-list-row.vala',

@@ -66,6 +66,9 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
     [GtkChild] unowned Gtk.Box subject_line;
     [GtkChild] unowned Gtk.Box preview_line;
 
+    // Only created if the list has conversations of several accounts
+    private Gtk.Label? account_label = null;
+
     // Only created when needed, since most conversations have no labels
     private Components.LabelStrip? label_strip = null;
 
@@ -100,7 +103,8 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
 
     internal Row(Application.Configuration config,
                  Geary.App.Conversation conversation,
-                 bool selection_mode_enabled) {
+                 bool selection_mode_enabled,
+                 bool show_account) {
         this.config = config;
         this.conversation = conversation;
 
@@ -111,6 +115,19 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
         config.bind(Application.Configuration.DISPLAY_PREVIEW_KEY,
                     this.preview, "visible");
         this.preview.notify["visible"].connect(update_label_strip_position);
+
+        if (show_account) {
+            this.account_label = new Gtk.Label(null);
+            this.account_label.ellipsize = END;
+            this.account_label.max_width_chars = 16;
+            this.account_label.add_css_class("account");
+            this.account_label.add_css_class("tertiary");
+            conversation.base_folder.account.information.changed.connect(
+                update_account
+            );
+            update_account();
+            update_label_strip_position();
+        }
 
         if (selection_mode_enabled) {
             set_selection_enabled(true);
@@ -585,21 +602,31 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
         }
     }
 
+    private void update_account() {
+        string name = (
+            this.conversation.base_folder.account.information.display_name
+        );
+        this.account_label.label = name;
+        this.account_label.tooltip_text = name;
+        update_accessible_description();
+    }
+
     /**
      * Adds the labels to the least important line that is visible.
+     *
+     * The same goes for the name of the account, if shown.
      */
     private void update_label_strip_position() {
-        if (this.label_strip != null) {
-            bool has_preview = this.preview.visible;
-            Gtk.Box line = has_preview ? this.preview_line : this.subject_line;
-            if (this.label_strip.get_parent() != line) {
-                if (this.label_strip.get_parent() != null) {
-                    this.label_strip.unparent();
+        bool has_preview = this.preview.visible;
+        Gtk.Box line = has_preview ? this.preview_line : this.subject_line;
+        Gtk.Widget before = has_preview ? this.preview : this.subject;
+        foreach (var widget in new Gtk.Widget?[] {
+                this.account_label, this.label_strip }) {
+            if (widget != null && widget.get_parent() != line) {
+                if (widget.get_parent() != null) {
+                    widget.unparent();
                 }
-                line.insert_child_after(
-                    this.label_strip,
-                    has_preview ? this.preview : this.subject
-                );
+                line.insert_child_after(widget, before);
             }
         }
     }
@@ -637,6 +664,12 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
             parts += ngettext("%d message", "%d messages", count).printf(count);
         }
         parts += this.date.get_text();
+        if (this.account_label != null) {
+            /// Translators: Part of a conversation's accessible
+            /// description, the substitution is the name of the account
+            /// that has received it
+            parts += _("Account: %s").printf(this.account_label.label);
+        }
         var labels = get_shown_labels();
         if (!labels.is_empty) {
             /// Translators: Part of a conversation's accessible

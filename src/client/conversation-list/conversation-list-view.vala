@@ -144,16 +144,110 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
      */
     private Model? model;
 
+    // Set if conversations of several accounts may be shown
+    private bool is_merged = false;
+
+    /** Determines if there are older conversations to be shown. */
+    public bool can_load_more {
+        get { return this.model != null && this.model.can_load_more; }
+    }
+
+    /** The number of conversations in the list. */
+    public uint conversation_count {
+        get { return this.model != null ? this.model.get_n_items() : 0; }
+    }
+
+    /**
+     * Determines if conversations are held back for other monitors.
+     *
+     * This is only the case shortly after {@link set_merged_monitors}.
+     */
+    public bool is_waiting_for_monitors {
+        get {
+            return (
+                this.is_merged &&
+                this.model != null &&
+                this.model.is_waiting
+            );
+        }
+    }
+
+    /**
+     * Emitted when more conversations were loaded into a merged list.
+     *
+     * This is not emitted for each of its monitors' signals, but also
+     * when there are more since all monitors have been loaded.
+     */
+    public signal void merged_conversations_loaded();
+
     /**
      * Set the conversation monitor which the listview is displaying
      */
     public void set_monitor(Geary.App.ConversationMonitor? monitor) {
+        this.is_merged = false;
+        set_model(monitor != null ? new Model(monitor) : null);
+    }
+
+    /**
+     * Displays conversations from a number of monitors.
+     *
+     * Their accounts are shown as well. Use {@link add_merged_monitor} to
+     * add them and {@link set_awaiting_monitors} once that is done.
+     */
+    public void set_merged_monitors() {
+        this.is_merged = true;
+        set_model(null);
+        var model = new Model.merged();
+        model.is_awaiting_sources = true;
+        set_model(model);
+    }
+
+    /** Also displays the conversations from another monitor. */
+    public void add_merged_monitor(Geary.App.ConversationMonitor monitor) {
+        this.model.add_monitor(monitor);
+    }
+
+    /** Sets if more monitors are known to be added soon. */
+    public void set_awaiting_monitors(bool is_awaiting) {
+        if (this.model.is_awaiting_sources != is_awaiting) {
+            this.model.is_awaiting_sources = is_awaiting;
+        }
+    }
+
+    /** Stops displaying conversations from a monitor. */
+    public void remove_merged_monitor(Geary.App.ConversationMonitor monitor) {
+        this.expected_removals.clear();
+        this.model.remove_monitor(monitor);
+    }
+
+    /**
+     * Informs the list that the user is acting on some conversations.
+     *
+     * If the selected one goes away for any other reason, e.g. since
+     * that was done elsewhere, then nobody has asked for what gets
+     * selected instead.
+     */
+    public void expect_removal(
+        Gee.Collection<Geary.App.Conversation> conversations
+    ) {
+        this.expected_removals.clear();
+        this.expected_removals.add_all(conversations);
+        this.expected_until = (
+            GLib.get_monotonic_time() + EXPECT_REMOVAL_USEC
+        );
+    }
+
+    private void set_model(Model? model) {
+        this.expected_removals.clear();
+        // A row that is gone still claims to be selected
+        this.autoselected_row = null;
         if (this.model != null) {
             this.model.conversations_loaded.disconnect(on_conversations_loaded);
-            this.model.conversations_removed.disconnect(on_conversations_removed);
+            this.model.items_removed.disconnect(on_conversations_removed);
             this.model.conversation_updated.disconnect(on_conversation_updated);
+            this.model.close();
         }
-        if (monitor == null) {
+        if (model == null) {
             // Otherwise removing the focused row would move the focus
             // somewhere random, e.g. to the undo button of a toast
             this.restore_focus = has_focus_within();
@@ -163,10 +257,10 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
                 this.list.grab_focus();
             }
         } else {
-            this.model = new Model(monitor);
+            this.model = model;
             this.list.bind_model(this.model, row_factory);
             this.model.conversations_loaded.connect(on_conversations_loaded);
-            this.model.conversations_removed.connect(on_conversations_removed);
+            this.model.items_removed.connect(on_conversations_removed);
             this.model.conversation_updated.connect(on_conversation_updated);
         }
     }
@@ -201,7 +295,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
 
     private Gtk.Widget row_factory(Object convo_obj) {
         var convo = (Geary.App.Conversation) convo_obj;
-        var row = new Row(config, convo, this.selection_mode_enabled);
+        var row = new Row(
+            config, convo, this.selection_mode_enabled, this.is_merged
+        );
         row.toggle_flag.connect(on_toggle_flags);
         row.toggle_selection.connect(on_toggle_selection);
         row.action_activated.connect(on_row_action_activated);
@@ -410,6 +506,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
             Geary.App.Conversation conversation = row.conversation;
             if (selection.contains(conversation)) {
                 this.list.select_row(row);
+            } else if (selection.size > 1) {
+                // May be left from before, e.g. when undoing something
+                this.list.unselect_row(row);
             }
             i++;
             row = this.list.get_row_at_index(i) as Row;
@@ -563,6 +662,20 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         if (this.is_visible() && adjustment.get_value() >= threshold) {
             this.load_more(LOAD_MORE_COUNT);
         }
+        fill_gaps();
+    }
+
+    /** Loads what is missing among the conversations that can be seen. */
+    private void fill_gaps() {
+        if (this.is_merged && this.model != null) {
+            Gtk.Adjustment adjustment = this.scrolled_window.vadjustment;
+            Gtk.ListBoxRow? last = this.list.get_row_at_y(
+                (int) (adjustment.value + adjustment.page_size)
+            );
+            this.model.fill_gaps(
+                last != null ? last.get_index() : uint.MAX, LOAD_MORE_COUNT
+            );
+        }
     }
 
     /**
@@ -625,6 +738,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     private const int64 AUTOSELECT_SETTLE_USEC = 3 * 1000 * 1000;
     private Gtk.ListBoxRow? autoselected_row = null;
 
+    // For how long an action may take to remove conversations
+    private const int64 EXPECT_REMOVAL_USEC = 5 * 1000 * 1000;
+
     // Rows that were touched and may still seem to be hovered
     private Gee.List<Row> touched_rows = new Gee.LinkedList<Row>();
 
@@ -640,6 +756,10 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     // Such a conversation that was acted on from its row. If that makes
     // it go away, nobody has asked for the next one either.
     private Geary.App.Conversation? unopened_target = null;
+    // Conversations that the user has acted on just now
+    private Gee.Set<Geary.App.Conversation> expected_removals =
+        new Gee.HashSet<Geary.App.Conversation>();
+    private int64 expected_until = 0;
     private bool is_restoring_automatic = false;
 
     /**
@@ -699,6 +819,11 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
                 grab_focus();
             }
         }
+
+        if (this.is_merged) {
+            fill_gaps();
+            merged_conversations_loaded();
+        }
     }
 
     private bool has_focus_within() {
@@ -735,8 +860,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
                 this.should_autoselect ? get_next_conversation() : null
             );
             this.is_restoring_automatic = (
-                this.unopened_target != null &&
-                this.unopened_target in this.selected
+                !is_removal_expected() ||
+                (this.unopened_target != null &&
+                 this.unopened_target in this.selected)
             );
             this.unopened_target = null;
             // If the focused row gets removed, GTK focuses and hence
@@ -761,6 +887,15 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
                 grab_focus();
             }
         }
+    }
+
+    private bool is_removal_expected() {
+        return (
+            GLib.get_monotonic_time() < this.expected_until &&
+            Geary.traverse(this.selected).any(
+                (conversation) => conversation in this.expected_removals
+            )
+        );
     }
 
     /*
