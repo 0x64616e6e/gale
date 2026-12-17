@@ -258,6 +258,8 @@ class Geary.GmailApi.OAuthTest : TestCase {
         add_test("forged_state_ignored", forged_state_ignored);
         add_test("gmail_scope_not_granted", gmail_scope_not_granted);
         add_test("sign_in_timeout", sign_in_timeout);
+        add_test("add_account_sign_in", add_account_sign_in);
+        add_test("add_account_sign_in_denied", add_account_sign_in_denied);
         add_test("rest_client_refreshes", rest_client_refreshes);
         add_test("rest_client_rate_limited", rest_client_rate_limited);
     }
@@ -515,6 +517,30 @@ class Geary.GmailApi.OAuthTest : TestCase {
         assert_equal<int?>(this.google.code_exchanges, 0);
     }
 
+    public void add_account_sign_in() throws GLib.Error {
+        // Left behind by a removed account with the same id
+        this.google.valid_refresh_tokens.add("stale");
+        this.store.tokens.set(KEY, "stale");
+
+        add_account();
+        assert_equal<int?>(this.browser.opened, 1);
+        assert_equal<int?>(this.google.refreshes, 0);
+        assert_equal<int?>(this.google.profile_requests, 1);
+        assert_equal(this.store.tokens.get(KEY), "refresh-1");
+    }
+
+    public void add_account_sign_in_denied() throws GLib.Error {
+        this.store.tokens.set(KEY, "stale");
+        this.browser.deny = "access_denied";
+        try {
+            add_account();
+            assert_not_reached();
+        } catch (ApiError.AUTHENTICATION_FAILED err) {
+            // expected
+        }
+        assert_false(this.store.tokens.has_key(KEY));
+    }
+
     public void rest_client_refreshes() throws GLib.Error {
         var config = new AccountInformation(
             "test",
@@ -569,6 +595,22 @@ class Geary.GmailApi.OAuthTest : TestCase {
         } catch (ApiError.RATE_LIMITED err) {
             // expected
         }
+    }
+
+    private void add_account() throws GLib.Error {
+        var client = new RestClient(
+            new AccountInformation(
+                KEY,
+                ServiceProvider.GMAIL,
+                new Mock.CredentialsMediator(),
+                new RFC822.MailboxAddress(null, "test@example.com")
+            )
+        );
+        client.base_url = this.google.base_url;
+        GmailApi.sign_in.begin(
+            client, this.source, this.store, null, this.async_completion
+        );
+        GmailApi.sign_in.end(async_result());
     }
 
     private string get_token(bool force = false) throws GLib.Error {

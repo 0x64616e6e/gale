@@ -99,6 +99,46 @@ namespace Geary.GmailApi {
         return obj.has_member("email") ? obj.get_string_member("email") : null;
     }
 
+    /**
+     * Interactively signs in to the account of a client.
+     *
+     * On success the refresh token is in the store and the client is
+     * known to be able to use the API. Otherwise, nothing is left in
+     * the store.
+     */
+    internal async void sign_in(RestClient client,
+                                OAuthTokenSource source,
+                                RefreshTokenStore store,
+                                GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        string key = client.account.id;
+        // Account ids are re-used, so a token left behind by a removed
+        // account must not be used to sign in to this one
+        yield forget_sign_in(store, key, cancellable);
+
+        client.token_source = source;
+        try {
+            // Signing in succeeds even if the API has been disabled for
+            // the OAuth client's project, so use it once to make sure
+            yield client.call("GET", "profile", null, null, cancellable);
+        } catch (GLib.Error err) {
+            yield forget_sign_in(store, key, null);
+            throw err;
+        }
+    }
+
+    private async void forget_sign_in(RefreshTokenStore store,
+                                      string key,
+                                      GLib.Cancellable? cancellable) {
+        try {
+            yield store.clear(key, cancellable);
+        } catch (GLib.Error err) {
+            // Signing in also works without a usable keyring, but only
+            // until the app is closed
+            debug("Unable to forget Gmail sign-in: %s", err.message);
+        }
+    }
+
 }
 
 

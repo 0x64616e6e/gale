@@ -385,6 +385,55 @@ public class Geary.Engine : BaseObject {
     }
 
     /**
+     * Determines if Geary itself can sign in to Google for Gmail.
+     *
+     * If not, Gmail accounts can only be added using GNOME Online
+     * Accounts, or IMAP and a password.
+     */
+    public bool can_sign_in_to_gmail {
+        get { return GmailApi.OAuthClient.default_file().query_exists(); }
+    }
+
+    /**
+     * Signs in to a Gmail account and checks that its mail can be read.
+     *
+     * This opens Google's sign-in page in the web browser, and waits
+     * for the user to complete it. On success the sign-in is stored,
+     * so that the account can be added without signing in again.
+     */
+    public async void sign_in_to_gmail(AccountInformation account,
+                                       GLib.Cancellable? cancellable = null)
+        throws GLib.Error {
+        check_opened();
+
+        GmailApi.OAuthClient? oauth = GmailApi.OAuthClient.load_default();
+        if (oauth == null) {
+            throw new EngineError.UNSUPPORTED("No Google OAuth client");
+        }
+        var store = new GmailApi.SecretTokenStore(oauth.client_id);
+        yield GmailApi.sign_in(
+            new GmailApi.RestClient(account),
+            new GmailApi.OAuthTokenSource(
+                oauth, store, account.id, account.primary_mailbox.address
+            ),
+            store,
+            cancellable
+        );
+    }
+
+    /** Forgets a sign-in made by {@link sign_in_to_gmail}, if any. */
+    public static async void sign_out_of_gmail(AccountInformation account,
+                                               GLib.Cancellable? cancellable = null)
+        throws GLib.Error {
+        GmailApi.OAuthClient? oauth = GmailApi.OAuthClient.load_default();
+        if (oauth != null) {
+            yield new GmailApi.SecretTokenStore(
+                oauth.client_id
+            ).clear(account.id, cancellable);
+        }
+    }
+
+    /**
      * Changes the service configuration for an account.
      *
      * This updates an account's service configuration with the given
