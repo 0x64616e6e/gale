@@ -421,6 +421,7 @@ public class AddressSuggestionPopover : Gtk.Popover {
     private GLib.ListStore model;
     private Gtk.SingleSelection selection;
     private Gtk.ListView list;
+    private Gtk.ScrolledWindow scroller;
 
     /**
      * Fired when the user has selected an address suggestion
@@ -445,12 +446,12 @@ public class AddressSuggestionPopover : Gtk.Popover {
         this.list.single_click_activate = true;
         this.list.activate.connect(on_activate);
 
-        var scroller = new Gtk.ScrolledWindow();
-        scroller.hscrollbar_policy = NEVER;
-        scroller.propagate_natural_height = true;
-        scroller.max_content_height = 300;
-        scroller.child = this.list;
-        this.child = scroller;
+        this.scroller = new Gtk.ScrolledWindow();
+        this.scroller.hscrollbar_policy = NEVER;
+        this.scroller.propagate_natural_height = true;
+        this.scroller.max_content_height = 300;
+        this.scroller.child = this.list;
+        this.child = this.scroller;
     }
 
     public void select_next() {
@@ -508,6 +509,10 @@ public class AddressSuggestionPopover : Gtk.Popover {
                     this.model.remove_all();
                 }
             }
+            // A scrollbar needs more space than a single row does
+            this.scroller.vscrollbar_policy = (
+                this.model.get_n_items() > 1 ? Gtk.PolicyType.AUTOMATIC : Gtk.PolicyType.NEVER
+            );
             if (this.model.get_n_items() > 0) {
                 select(0);
             }

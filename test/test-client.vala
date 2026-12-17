@@ -50,6 +50,7 @@ int main(string[] args) {
 #if WITH_CALENDAR
     client.add_suite(new Calendar.InvitationTest().steal_suite());
 #endif
+    client.add_suite(new Components.EntryUndoTest().steal_suite());
     client.add_suite(new Components.WebViewTest().steal_suite());
     client.add_suite(new Components.ValidatorTest().steal_suite());
     client.add_suite(new Composer.WebViewTest().steal_suite());

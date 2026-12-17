@@ -87,6 +87,7 @@ test_client_sources = [
   'client/application/application-certificate-manager-test.vala',
   'client/application/application-client-test.vala',
   'client/application/application-configuration-test.vala',
+  'client/components/components-entry-undo-test.vala',
   'client/components/components-validator-test.vala',
   'client/components/components-web-view-test-case.vala',
   'client/components/components-web-view-test.vala',

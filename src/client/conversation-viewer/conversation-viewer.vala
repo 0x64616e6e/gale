@@ -423,6 +423,7 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
         this.current_composer = null;
         if (get_visible_child() == this.composer_page) {
             set_visible_child(this.conversation_page);
+            this.composer_page.child = null;
 
             // Restore the old selection
             var main_window = get_root() as Application.MainWindow;

@@ -120,6 +120,46 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
     private enum DraftPolicy { DISCARD, KEEP }
 
+    /** Displays a file that will be sent along with the message. */
+    private class AttachmentRow : Adw.ActionRow {
+
+        /** The attached file. */
+        public GLib.File file { get; private set; }
+
+        /** Emitted when the person asks for the file to be removed. */
+        public signal void removed();
+
+        public AttachmentRow(GLib.File file, GLib.FileInfo info) {
+            this.file = file;
+            this.use_markup = false;
+            this.title = file.get_basename();
+            this.title_lines = 1;
+            this.subtitle = Files.get_filesize_as_string(info.get_size());
+            this.tooltip_text = this.title;
+
+            string? content_type = info.get_content_type();
+            add_prefix(
+                new Gtk.Image.from_gicon(
+                    content_type != null
+                    ? GLib.ContentType.get_symbolic_icon(content_type)
+                    : new GLib.ThemedIcon("mail-attachment-symbolic")
+                )
+            );
+
+            var remove_button = new Gtk.Button.from_icon_name(
+                "window-close-symbolic"
+            );
+            /// Translators: Tooltip for the button that removes an
+            /// attachment from a message being composed
+            remove_button.tooltip_text = _("Remove attachment");
+            remove_button.valign = CENTER;
+            remove_button.add_css_class("flat");
+            remove_button.clicked.connect(() => this.removed());
+            add_suffix(remove_button);
+        }
+
+    }
+
     private class FromAddressMap : GLib.Object {
         public Application.AccountContext account;
         public Geary.RFC822.MailboxAddresses from;
@@ -1512,26 +1552,27 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         }
 
         GLib.Cancellable internal_cancellable = new GLib.Cancellable();
-        this.sender_context.cancellable.cancelled.connect(
-            () => { internal_cancellable.cancel(); }
-        );
         this.draft_manager_opening = internal_cancellable;
-
-        Geary.Folder? target = this.save_to;
-        if (target == null) {
-            target = yield this.sender_context.account.get_required_special_folder_async(
-                DRAFTS, internal_cancellable
-            );
-        }
-
-        Geary.EmailFlags? flags = (
-            target.used_as == DRAFTS
-            ? new Geary.EmailFlags.with(Geary.EmailFlags.DRAFT)
-            : new Geary.EmailFlags()
-        );
+        // Don't use a closure here, since the account would then keep
+        // the composer alive
+        GLib.Cancellable account_cancellable = this.sender_context.cancellable;
+        account_cancellable.cancelled.connect(on_account_cancelled);
 
         bool opened = false;
         try {
+            Geary.Folder? target = this.save_to;
+            if (target == null) {
+                target = yield this.sender_context.account.get_required_special_folder_async(
+                    DRAFTS, internal_cancellable
+                );
+            }
+
+            Geary.EmailFlags? flags = (
+                target.used_as == DRAFTS
+                ? new Geary.EmailFlags.with(Geary.EmailFlags.DRAFT)
+                : new Geary.EmailFlags()
+            );
+
             var new_manager = yield new Geary.App.DraftManager(
                 this.sender_context.account,
                 target,
@@ -1557,7 +1598,10 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
             this.header.show_save_and_close = false;
             throw err;
         } finally {
-            this.draft_manager_opening = null;
+            account_cancellable.cancelled.disconnect(on_account_cancelled);
+            if (this.draft_manager_opening == internal_cancellable) {
+                this.draft_manager_opening = null;
+            }
         }
 
         this.header.show_save_and_close = opened;
@@ -1789,35 +1833,14 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                 );
         }
 
-        var row = new Adw.ActionRow();
-        row.use_markup = false;
-        row.title = target.get_basename();
-        row.title_lines = 1;
-        row.subtitle = Files.get_filesize_as_string(target_info.get_size());
-        row.tooltip_text = row.title;
-
-        string? content_type = target_info.get_content_type();
-        row.add_prefix(
-            new Gtk.Image.from_gicon(
-                content_type != null
-                ? GLib.ContentType.get_symbolic_icon(content_type)
-                : new GLib.ThemedIcon("mail-attachment-symbolic")
-            )
-        );
-
-        var remove_button = new Gtk.Button.from_icon_name(
-            "window-close-symbolic"
-        );
-        /// Translators: Tooltip for the button that removes an
-        /// attachment from a message being composed
-        remove_button.tooltip_text = _("Remove attachment");
-        remove_button.valign = CENTER;
-        remove_button.add_css_class("flat");
-        remove_button.clicked.connect(() => remove_attachment(target, row));
-        row.add_suffix(remove_button);
-
+        var row = new AttachmentRow(target, target_info);
+        row.removed.connect(on_attachment_row_removed);
         this.editor.attachments_list.append(row);
         this.editor.update_attachments_visible();
+    }
+
+    private void on_attachment_row_removed(AttachmentRow row) {
+        remove_attachment(row.file, row);
     }
 
     private void add_inline_part(Geary.Memory.Buffer target, string content_id, out string unique_contentid)
@@ -1973,7 +1996,11 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                     attach_files(files);
                 } else {
                     // Could have been a link
-                    this.editor.body.paste_plain_text();
+                    if (this.editor.body.is_rich_text) {
+                        this.editor.body.paste_rich_text();
+                    } else {
+                        this.editor.body.paste_plain_text();
+                    }
                 }
             }
         );
@@ -2470,6 +2497,12 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                 }
             }
         );
+    }
+
+    private void on_account_cancelled() {
+        if (this.draft_manager_opening != null) {
+            this.draft_manager_opening.cancel();
+        }
     }
 
     private void on_account_available() {

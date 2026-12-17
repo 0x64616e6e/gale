@@ -92,10 +92,11 @@ public class Composer.Embed : Adw.Bin, Container {
             update_body_height
         );
         this.composer.free_header();
-
-        vanished();
-
         this.child = null;
+
+        // This must come last, since it causes the embed to be removed
+        // from its parent, which may well hold the only reference to it
+        vanished();
     }
 
     private void update_body_height() {

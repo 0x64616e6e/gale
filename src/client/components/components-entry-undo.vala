@@ -99,8 +99,12 @@ public class Components.EntryUndo : Geary.BaseObject {
     }
 
 
-    /** The entry being managed */
-    public Gtk.Editable target { get; private set; }
+    /**
+     * The entry being managed.
+     *
+     * This is weak since the entry usually owns this object.
+     */
+    public weak Gtk.Editable target { get; private set; }
 
     // The widget that actually emits editing signals, for widgets
     // such as Gtk.Entry and Adw.EntryRow this is an internal one.

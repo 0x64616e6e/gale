@@ -51,11 +51,12 @@ public class Composer.Box : Gtk.Frame, Composer.Container {
 
     /** {@inheritDoc} */
     public void close() {
-        vanished();
-
         this.headerbar.remove_conversation_header(composer.header);
         this.child = null;
-        destroy();
+
+        // This must come last, since it causes the box to be removed
+        // from its parent, which may well hold the only reference to it
+        vanished();
     }
 
 }

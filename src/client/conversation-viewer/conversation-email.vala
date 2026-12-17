@@ -315,15 +315,7 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
         // Build the menu on demand, since that is comparatively
         // expensive and there may be a lot of these
         this.email_menubutton.menu_model = this.email_menu;
-        this.email_menubutton.set_create_popup_func((button) => {
-                // Don't use `this`, it would be kept alive by the button
-                var view = button.get_ancestor(
-                    typeof(ConversationEmail)
-                ) as ConversationEmail;
-                if (view != null) {
-                    view.update_email_menu();
-                }
-            });
+        this.email_menubutton.set_create_popup_func(on_create_email_menu);
 
         append(this.primary_message);
         update_email_state();
@@ -624,10 +616,7 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
             });
         view.internal_resource_loaded.connect(on_resource_loaded);
         view.save_image.connect(on_save_image);
-        view.selection_changed.connect((has_selection) => {
-                this.body_selection_message = has_selection ? view : null;
-                body_selection_changed(has_selection);
-            });
+        view.selection_changed.connect(on_selection_changed);
     }
 
     private async void fetch_remote_body() {
@@ -754,6 +743,17 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
 
         if (this.email_menubutton.active) {
             update_email_menu();
+        }
+    }
+
+    // This is static since the button would keep this view alive if it
+    // had a reference to it
+    private static void on_create_email_menu(Gtk.MenuButton button) {
+        var view = button.get_ancestor(
+            typeof(ConversationEmail)
+        ) as ConversationEmail;
+        if (view != null) {
+            view.update_email_menu();
         }
     }
 
@@ -908,6 +908,12 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
     private void activate_email_action(string name) {
         string action_name = ConversationListBox.EMAIL_ACTION_GROUP_NAME + "." + name;
         activate_action_variant(action_name, this.email.id.to_variant());
+    }
+
+    private void on_selection_changed(ConversationMessage view,
+                                      bool has_selection) {
+        this.body_selection_message = has_selection ? view : null;
+        body_selection_changed(has_selection);
     }
 
     private void on_shift_changed() {

@@ -218,7 +218,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             });
             this.flowbox.append(this.show_less);
 
-            this.flowbox.set_filter_func(this.filter_func);
+            this.flowbox.set_filter_func(ContactList.filter_func);
         }
 
 
@@ -254,14 +254,20 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             this.flowbox.invalidate_filter();
         }
 
-        private bool filter_func(Gtk.FlowBoxChild child) {
-            bool is_expandable = this.children > SHORT_RESULTS + 1;
+        // This is static since the flow box would keep this list alive
+        // if it had a reference to it
+        private static bool filter_func(Gtk.FlowBoxChild child) {
+            var list = child.get_ancestor(typeof(ContactList)) as ContactList;
+            if (list == null) {
+                return true;
+            }
+            bool is_expandable = list.children > SHORT_RESULTS + 1;
 
-            if (child.get_child() == this.show_more) {
-                return !this.expanded && is_expandable;
-            } else if (child.get_child() == this.show_less) {
-                return this.expanded;
-            } else if (!this.expanded && is_expandable) {
+            if (child.get_child() == list.show_more) {
+                return !list.expanded && is_expandable;
+            } else if (child.get_child() == list.show_less) {
+                return list.expanded;
+            } else if (!list.expanded && is_expandable) {
                 return child.get_index() < SHORT_RESULTS;
             } else {
                 return true;
@@ -310,6 +316,8 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
 
     // The message headers represented by this view
     private Geary.EmailHeaderSet headers;
+
+    private GLib.Cancellable avatar_cancellable = new GLib.Cancellable();
 
     private Application.Configuration config;
 
@@ -622,11 +630,15 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
 
     public override void dispose() {
         if (this.context_menu != null) {
-            if (this.context_menu.get_parent() != null) {
-                this.context_menu.unparent();
-            }
+            Util.Gtk.dispose_popover(this.context_menu);
             this.context_menu = null;
         }
+        if (this.primary_contact != null) {
+            this.primary_contact.notify["avatar"].disconnect(
+                on_avatar_changed
+            );
+        }
+        this.avatar_cancellable.cancel();
         this.show_progress_timeout.reset();
         this.hide_progress_timeout.reset();
         this.progress_pulse.reset();
@@ -843,13 +855,10 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
                                                        "text",
                                                        BindingFlags.SYNC_CREATE);
 
-                    if (this.primary_contact.avatar != null) {
-                        var icon_stream = yield this.primary_contact.avatar.load_async(48, null);
-                        var pixbuf = yield new Gdk.Pixbuf.from_stream_at_scale_async(icon_stream, 48, 48, true);
-                        this.avatar.custom_image = Util.Gtk.to_texture(pixbuf);
-                    } else {
-                        this.avatar.custom_image = null;
-                    }
+                    this.primary_contact.notify["avatar"].connect(
+                        on_avatar_changed
+                    );
+                    on_avatar_changed();
                 }
             }
 
@@ -875,6 +884,28 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             yield fill_header_addresses(
                 this.bcc_list, headers.bcc, cancellable
             );
+        }
+    }
+
+    private async void load_avatar(GLib.Cancellable cancellable) {
+        Gdk.Texture? image = null;
+        GLib.LoadableIcon? icon = this.primary_contact.avatar;
+        if (icon != null) {
+            int size = this.avatar.size * get_scale_factor();
+            try {
+                GLib.InputStream stream = yield icon.load_async(
+                    size, cancellable
+                );
+                var pixbuf = yield new Gdk.Pixbuf.from_stream_at_scale_async(
+                    stream, size, size, true, cancellable
+                );
+                image = Util.Gtk.to_texture(pixbuf);
+            } catch (GLib.Error err) {
+                debug("Couldn't load avatar for contact: %s", err.message);
+            }
+        }
+        if (!cancellable.is_cancelled()) {
+            this.avatar.custom_image = image;
         }
     }
 
@@ -1287,6 +1318,12 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             });
     }
 
+    private void on_avatar_changed() {
+        this.avatar_cancellable.cancel();
+        this.avatar_cancellable = new GLib.Cancellable();
+        this.load_avatar.begin(this.avatar_cancellable);
+    }
+
     [GtkCallback]
     private void on_address_box_child_activated(Gtk.Widget _unused,
                                                 Gtk.FlowBoxChild child) {
@@ -1313,9 +1350,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             popover.closed.connect(() => {
                     address_child.unset_state_flags(Gtk.StateFlags.CHECKED);
                     GLib.Idle.add(() => {
-                        if (popover.get_parent() != null) {
-                            popover.unparent();
-                        }
+                        Util.Gtk.dispose_popover(popover);
                         return GLib.Source.REMOVE;
                     });
                 });
@@ -1372,17 +1407,15 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             model.append_section(null, context_menu_inspector);
         }
 
-        if (this.context_menu != null && this.context_menu.get_parent() != null) {
-            this.context_menu.unparent();
+        if (this.context_menu != null) {
+            Util.Gtk.dispose_popover(this.context_menu);
         }
         var menu = new Gtk.PopoverMenu.from_model(model);
         this.context_menu = menu;
         menu.set_parent(this);
         menu.closed.connect(() => {
             GLib.Idle.add(() => {
-                if (menu.get_parent() != null) {
-                    menu.unparent();
-                }
+                Util.Gtk.dispose_popover(menu);
                 if (this.context_menu == menu) {
                     this.context_menu = null;
                 }
@@ -1479,9 +1512,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
         link_popover.set_pointing_to(location);
         link_popover.closed.connect_after(() => {
             GLib.Idle.add(() => {
-                if (link_popover.get_parent() != null) {
-                    link_popover.unparent();
-                }
+                Util.Gtk.dispose_popover(link_popover);
                 return GLib.Source.REMOVE;
             });
         });
