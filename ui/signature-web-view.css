@@ -1,0 +1,21 @@
+/*
+ * Copyright 2026 Geary contributors
+ *
+ * This software is licensed under the GNU Lesser General Public License
+ * (version 2.1 or later). See the COPYING file in this distribution.
+ */
+
+/*
+ * Unlike email messages, signatures should look like other text that
+ * can be edited in the accounts editor.
+ */
+body {
+  background-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    color-scheme: dark;
+    --fg-color: white;
+  }
+}

@@ -2,109 +2,118 @@
 <interface>
   <template class="AccountsEditorServersPane" parent="AccountsEditorPane">
     <property name="title" translatable="yes">Server Settings</property>
-    <style>
-      <class name="geary-accounts-editor-pane"/>
-    </style>
 
     <property name="child">
       <object class="AdwToolbarView">
 
         <child type="top">
-          <object class="AdwHeaderBar" id="header">
+          <object class="AdwHeaderBar">
+            <property name="title-widget">
+              <object class="AdwWindowTitle" id="window_title">
+                <property name="title" translatable="yes">Server Settings</property>
+              </object>
+            </property>
+            <child>
+              <object class="GtkButton" id="cancel_button">
+                <property name="visible">False</property>
+                <property name="label" translatable="yes">_Cancel</property>
+                <property name="use_underline">True</property>
+                <signal name="clicked" handler="on_cancel_button_clicked"/>
+              </object>
+            </child>
             <child type="end">
               <object class="GtkButton" id="apply_button">
-                <property name="label" translatable="yes">Apply</property>
+                <property name="label" translatable="yes">_Apply</property>
                 <property name="sensitive">False</property>
-                <property name="receives_default">True</property>
-                <property name="action-name">apply</property>
+                <property name="use_underline">True</property>
+                <signal name="clicked" handler="on_apply_button_clicked"/>
                 <style>
                   <class name="suggested-action"/>
                 </style>
               </object>
             </child>
             <child type="end">
-              <object class="GtkSpinner" id="apply_spinner">
+              <object class="AdwSpinner" id="apply_spinner">
+                <property name="visible">False</property>
               </object>
             </child>
           </object>
         </child>
 
         <property name="content">
-          <object class="GtkScrolledWindow" id="accounts_list_scrolled">
-            <property name="hexpand">True</property>
-            <property name="vexpand">True</property>
-            <property name="hscrollbar_policy">never</property>
-            <property name="min_content_height">300</property>
+          <object class="AdwPreferencesPage" id="page">
             <child>
-              <object class="AdwClamp">
-                <property name="margin-top">24</property>
-                <property name="margin-bottom">24</property>
-                <property name="margin-start">24</property>
-                <property name="margin-end">24</property>
+              <object class="AdwPreferencesGroup">
                 <child>
-                  <object class="GtkBox" id="pane_content">
-                    <property name="orientation">vertical</property>
+                  <object class="AdwActionRow" id="account_provider_row">
+                    <!-- Translators: This label describes the program that created the account, e.g. an SSO service like GOA, or locally by Geary -->
+                    <property name="title" translatable="yes">Account Source</property>
+                    <property name="subtitle" translatable="yes">GNOME Online Accounts</property>
+                    <property name="tooltip-text" translatable="yes">Open in GNOME Online Accounts</property>
+                    <property name="activatable">True</property>
+                    <signal name="activated" handler="on_account_provider_activated"/>
+                    <child type="suffix">
+                      <object class="GtkImage">
+                        <property name="icon-name">adw-external-link-symbolic</property>
+                        <property name="accessible-role">presentation</property>
+                      </object>
+                    </child>
                     <style>
-                      <class name="geary-accounts-editor-pane-content"/>
+                      <class name="property"/>
                     </style>
-                    <child>
-                      <object class="AdwPreferencesGroup">
-                        <child>
-                          <object class="AdwActionRow" id="account_provider_row">
-                            <!-- Translators: This label describes the program that created the account, e.g. an SSO service like GOA, or locally by Geary-->
-                            <property name="title" translatable="yes">Account Source</property>
-                            <property name="subtitle" translatable="yes">Geary</property>
-                            <style>
-                              <class name="property"/>
-                            </style>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="AdwActionRow" id="service_provider_row">
-                            <property name="title" translatable="yes">Service Provider</property>
-                            <style>
-                              <class name="property"/>
-                            </style>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="AdwActionRow" id="mail_access_row">
-                            <property name="visible">False</property>
-                            <!-- Translators: This label describes how the account's mail is accessed, the value is e.g. "Gmail API". -->
-                            <property name="title" translatable="yes">Mail access</property>
-                            <!-- Translators: Describes an account whose mail is read and sent using Google's Gmail API instead of IMAP and SMTP. -->
-                            <property name="subtitle" translatable="yes">Gmail API (no IMAP or SMTP)</property>
-                            <style>
-                              <class name="property"/>
-                            </style>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="AdwSwitchRow" id="save_drafts_row">
-                            <!-- Translators: This label describes an account preference -->
-                            <property name="title" translatable="yes">Save draft email on server</property>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="AdwSwitchRow" id="save_sent_row">
-                            <!-- Translators: This label describes an account preference -->
-                            <property name="title" translatable="yes">Save sent email on server</property>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="AccountsServiceInformationWidget" id="receiving_service_widget">
-                        <property name="title" translatable="yes">Receiving</property>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="AccountsServiceInformationWidget" id="sending_service_widget">
-                        <property name="title" translatable="yes">Sending</property>
-                      </object>
-                    </child>
                   </object>
                 </child>
+                <child>
+                  <object class="AdwActionRow" id="service_provider_row">
+                    <!-- Translators: Label describes the service provider hosting the email account, e.g. Gmail, Yahoo, or some other generic IMAP service. -->
+                    <property name="title" translatable="yes">Service Provider</property>
+                    <style>
+                      <class name="property"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow" id="mail_access_row">
+                    <property name="visible">False</property>
+                    <!-- Translators: This label describes how the account's mail is accessed, the value is e.g. "Gmail API". -->
+                    <property name="title" translatable="yes">Mail Access</property>
+                    <!-- Translators: Describes an account whose mail is read and sent using Google's Gmail API instead of IMAP and SMTP. -->
+                    <property name="subtitle" translatable="yes">Gmail API (no IMAP or SMTP)</property>
+                    <style>
+                      <class name="property"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <child>
+                  <object class="AdwSwitchRow" id="save_drafts_row">
+                    <!-- Translators: This label describes an account preference -->
+                    <property name="title" translatable="yes">Save Drafts on Server</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwSwitchRow" id="save_sent_row">
+                    <!-- Translators: This label describes an account preference -->
+                    <property name="title" translatable="yes">Save Sent Email on Server</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AccountsServiceInformationWidget" id="receiving_service_widget">
+                <property name="title" translatable="yes">Receiving</property>
+                <signal name="changed" handler="on_service_changed"/>
+                <signal name="activated" handler="on_service_activated"/>
+              </object>
+            </child>
+            <child>
+              <object class="AccountsServiceInformationWidget" id="sending_service_widget">
+                <property name="title" translatable="yes">Sending</property>
+                <signal name="changed" handler="on_service_changed"/>
+                <signal name="activated" handler="on_service_activated"/>
               </object>
             </child>
           </object>

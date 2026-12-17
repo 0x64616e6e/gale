@@ -83,7 +83,9 @@ test_client_sources = [
   'test-case.vala',
   'test-client.vala',
 
+  'client/accounts/accounts-autoconfig-test.vala',
   'client/accounts/accounts-manager-test.vala',
+  'client/accounts/accounts-service-information-widget-test.vala',
   'client/application/application-certificate-manager-test.vala',
   'client/application/application-client-test.vala',
   'client/application/application-configuration-test.vala',

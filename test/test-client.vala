@@ -43,7 +43,9 @@ int main(string[] args) {
 
     // Keep this before other ClientWebView based tests since it tests
     // WebContext init
+    client.add_suite(new Accounts.AutoConfigTest().steal_suite());
     client.add_suite(new Accounts.ManagerTest().steal_suite());
+    client.add_suite(new Accounts.ServiceInformationWidgetTest().steal_suite());
     client.add_suite(new Application.CertificateManagerTest().steal_suite());
     client.add_suite(new Application.ClientTest().steal_suite());
     client.add_suite(new Application.ConfigurationTest().steal_suite());

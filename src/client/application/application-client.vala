@@ -545,10 +545,22 @@ public class Application.Client : Adw.Application {
         yield this.present();
 
         Accounts.Editor editor = new Accounts.Editor(this);
+        // Callers need to know if any accounts were added, so wait for
+        // the editor to be closed
+        editor.closed.connect(() => { show_accounts.callback(); });
         editor.present(get_active_main_window());
-        editor.closed.connect((editor) => {
+        yield;
+
+        // The app may have been quit in the meantime
+        if (this.controller != null) {
             this.controller.expunge_accounts.begin();
-        });
+
+            // Nothing is selected if there were no accounts before
+            MainWindow? main = this.last_active_main_window;
+            if (main != null && main.selected_folder == null) {
+                select_first_inbox(main);
+            }
+        }
     }
 
     /**
@@ -928,25 +940,29 @@ public class Application.Client : Adw.Application {
         focus_controller.enter.connect(on_main_window_focus_enter);
         ((Gtk.Widget) window).add_controller(focus_controller);
         if (select_first_inbox) {
-            if (!window.select_first_inbox(true)) {
-                // The first inbox wasn't selected, so the account is
-                // likely still loading folders after being
-                // opened. Add a listener to try again later.
-                try {
-                    Geary.Account? first = Geary.Collection.first<Geary.Account>(
-                        this.engine.get_accounts()
-                    );
-                    if (first != null) {
-                        first.folders_available_unavailable.connect_after(
-                            on_folders_first_available
-                        );
-                    }
-                } catch (GLib.Error error) {
-                    debug("Error getting Inbox for first account");
-                }
-            }
+            this.select_first_inbox(window);
         }
         return window;
+    }
+
+    private void select_first_inbox(MainWindow window) {
+        if (!window.select_first_inbox(true)) {
+            // The first inbox wasn't selected, so the account is
+            // likely still loading folders after being
+            // opened. Add a listener to try again later.
+            try {
+                Geary.Account? first = Geary.Collection.first<Geary.Account>(
+                    this.engine.get_accounts()
+                );
+                if (first != null) {
+                    first.folders_available_unavailable.connect_after(
+                        on_folders_first_available
+                    );
+                }
+            } catch (GLib.Error error) {
+                debug("Error getting Inbox for first account");
+            }
+        }
     }
 
     // Opens the controller

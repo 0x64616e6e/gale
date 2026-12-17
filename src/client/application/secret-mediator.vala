@@ -85,7 +85,8 @@ public class SecretMediator : Geary.CredentialsMediator, Object {
                                    Geary.ServiceInformation service,
                                    Cancellable? cancellable)
         throws GLib.Error {
-        if (service.credentials != null) {
+        // Accounts that sign in to Google themselves have no password
+        if (service.credentials != null && service.credentials.token != null) {
             yield do_store(service, service.credentials.token, cancellable);
         }
     }

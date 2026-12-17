@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="AccountsEditorAddServersPane" parent="AccountsEditorPane">
+    <property name="title" translatable="yes">Add Account</property>
+
+    <property name="child">
+      <object class="AdwToolbarView">
+
+        <child type="top">
+          <object class="AdwHeaderBar">
+            <child>
+              <object class="GtkButton" id="cancel_button">
+                <property name="visible">False</property>
+                <property name="label" translatable="yes">_Cancel</property>
+                <property name="use_underline">True</property>
+                <signal name="clicked" handler="on_cancel_button_clicked"/>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkButton" id="create_button">
+                <property name="label" translatable="yes">_Add</property>
+                <property name="sensitive">False</property>
+                <property name="use_underline">True</property>
+                <signal name="clicked" handler="on_create_button_clicked"/>
+                <style>
+                  <class name="suggested-action"/>
+                </style>
+              </object>
+            </child>
+            <child type="end">
+              <object class="AdwSpinner" id="spinner">
+                <property name="visible">False</property>
+              </object>
+            </child>
+          </object>
+        </child>
+
+        <property name="content">
+          <object class="AdwPreferencesPage" id="page">
+            <child>
+              <object class="AccountsServiceInformationWidget" id="receiving">
+                <signal name="changed" handler="on_service_changed"/>
+                <signal name="activated" handler="on_service_activated"/>
+              </object>
+            </child>
+            <child>
+              <object class="AccountsServiceInformationWidget" id="sending">
+                <property name="title" translatable="yes">Sending</property>
+                <signal name="changed" handler="on_service_changed"/>
+                <signal name="activated" handler="on_service_activated"/>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup" id="show_servers_group">
+                <child>
+                  <object class="AdwButtonRow">
+                    <!-- Translators: Button label for changing the server names, etc, that were found for a new account -->
+                    <property name="title" translatable="yes">_Edit Server Settings</property>
+                    <property name="use-underline">True</property>
+                    <signal name="activated" handler="on_show_servers_activated"/>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </template>
+</interface>

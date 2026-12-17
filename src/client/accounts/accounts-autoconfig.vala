@@ -30,6 +30,40 @@ internal class Accounts.AutoConfigValues {
         get; set; default = Geary.TlsNegotiationMethod.TRANSPORT;
     }
 
+    /** The built-in service provider the configuration is for. */
+    public Geary.ServiceProvider provider {
+        get {
+            switch (this.id) {
+            case "googlemail.com":
+                return GMAIL;
+            case "hotmail.com":
+                return OUTLOOK;
+            default:
+                return OTHER;
+            }
+        }
+    }
+
+
+    /** Updates a service with the values for its protocol. */
+    public void apply_to(Geary.ServiceInformation service) {
+        switch (service.protocol) {
+        case IMAP:
+            service.host = this.imap_server;
+            service.transport_security = this.imap_tls_method;
+            service.port = (uint16) uint.parse(this.imap_port);
+            break;
+        case SMTP:
+            service.host = this.smtp_server;
+            service.transport_security = this.smtp_tls_method;
+            service.port = (uint16) uint.parse(this.smtp_port);
+            break;
+        }
+        if (service.port == 0) {
+            service.port = service.get_default_port();
+        }
+    }
+
 }
 
 internal errordomain Accounts.AutoConfigError {
@@ -44,7 +78,11 @@ internal class Accounts.AutoConfig {
     private static string AUTOCONFIG_BASE_URI = "https://autoconfig.thunderbird.net/v1.1/";
     private static string AUTOCONFIG_PATH = "/mail/config-v1.1.xml";
 
-    private unowned GLib.Cancellable cancellable;
+    // Many domains have no autoconfig server, so don't keep people
+    // waiting if it can't be determined quickly
+    private const uint TIMEOUT_SEC = 10;
+
+    private GLib.Cancellable cancellable;
 
     internal AutoConfig(GLib.Cancellable auto_config_cancellable) {
         cancellable = auto_config_cancellable;
@@ -53,6 +91,14 @@ internal class Accounts.AutoConfig {
     public async AutoConfigValues get_config(string hostname)
             throws AutoConfigError {
         AutoConfigValues auto_config_values;
+
+        // Allows a local server to be used for testing
+        string? test_uri = GLib.Environment.get_variable(
+            "GEARY_AUTOCONFIG_BASE_URI"
+        );
+        if (test_uri != null) {
+            return yield get_config_for_uri(test_uri + hostname);
+        }
 
         // First try to get config from mail domain, then from thunderbird
         try {
@@ -71,6 +117,7 @@ internal class Accounts.AutoConfig {
             throws AutoConfigError {
         GLib.InputStream stream;
         var session = new Soup.Session();
+        session.timeout = TIMEOUT_SEC;
         var msg = new Soup.Message("GET", uri);
 
         try {
@@ -111,30 +158,54 @@ internal class Accounts.AutoConfig {
         }
     }
 
-    private AutoConfigValues get_config_for_xml(string xml_data)
+    /** Parses a configuration file. */
+    internal AutoConfigValues get_config_for_xml(string xml_data)
             throws AutoConfigError {
-        unowned Xml.Doc doc = Xml.Parser.parse_memory(xml_data, xml_data.length);
+        // Anything may be received here, e.g. the domain's web site, so
+        // don't print errors
+        Xml.Doc* doc = Xml.Parser.read_memory(
+            xml_data,
+            xml_data.length,
+            null,
+            null,
+            Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING |
+            Xml.ParserOption.NONET
+        );
         if (doc == null) {
             throw new AutoConfigError.ERROR("Invalid XML");
         }
 
-        unowned Xml.Node root = doc.get_root_element();
-        unowned Xml.Node email_provider = get_node(root, "emailProvider");
-        unowned Xml.Node incoming_server = get_node(email_provider, "incomingServer");
-        unowned Xml.Node outgoing_server = get_node(email_provider, "outgoingServer");
+        try {
+            return get_config_for_doc(doc);
+        } finally {
+            delete doc;
+        }
+    }
 
-        if (incoming_server == null || outgoing_server == null) {
-            throw new AutoConfigError.ERROR("Invalid XML");
+    private AutoConfigValues get_config_for_doc(Xml.Doc* doc)
+            throws AutoConfigError {
+        Xml.Node* root = doc->get_root_element();
+        Xml.Node* email_provider = (root != null)
+            ? get_node(root, "emailProvider") : null;
+        if (email_provider == null) {
+            throw new AutoConfigError.ERROR("Not an autoconfig file");
         }
 
-        if (incoming_server.get_prop("type") != "imap" ||
-                outgoing_server.get_prop("type") != "smtp") {
-            throw new AutoConfigError.ERROR("Unsupported protocol");
+        // Servers are listed in order of preference, but there may also
+        // be some for other protocols
+        Xml.Node* incoming_server = get_node(
+            email_provider, "incomingServer", "imap"
+        );
+        Xml.Node* outgoing_server = get_node(
+            email_provider, "outgoingServer", "smtp"
+        );
+        if (incoming_server == null || outgoing_server == null) {
+            throw new AutoConfigError.ERROR("No IMAP and SMTP servers");
         }
 
         var auto_config_values = new AutoConfigValues();
 
-        auto_config_values.id = email_provider.get_prop("id");
+        auto_config_values.id = email_provider->get_prop("id") ?? "";
 
         auto_config_values.imap_server = get_node_value(incoming_server, "hostname");
         auto_config_values.imap_port = get_node_value(incoming_server, "port");
@@ -151,20 +222,22 @@ internal class Accounts.AutoConfig {
         return auto_config_values;
     }
 
-    private unowned Xml.Node? get_node(Xml.Node root, string name) {
-        for (unowned Xml.Node entry = root.children; entry != null; entry = entry.next) {
-            if (entry.type == Xml.ElementType.ELEMENT_NODE && entry.name == name) {
+    private Xml.Node* get_node(Xml.Node* root,
+                               string name,
+                               string? type = null) {
+        for (Xml.Node* entry = root->children; entry != null; entry = entry->next) {
+            if (entry->type == Xml.ElementType.ELEMENT_NODE &&
+                entry->name == name &&
+                (type == null || entry->get_prop("type") == type)) {
                 return entry;
             }
         }
         return null;
     }
 
-    private string get_node_value(Xml.Node root, string name) {
-        unowned Xml.Node? node = get_node(root, name);
-        if (node == null)
-          return "";
-        return node.get_content();
+    private string get_node_value(Xml.Node* root, string name) {
+        Xml.Node* node = get_node(root, name);
+        return (node != null) ? node->get_content().strip() : "";
     }
 
     private Geary.TlsNegotiationMethod get_tls_method(string method) {

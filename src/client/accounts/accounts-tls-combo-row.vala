@@ -2,54 +2,60 @@
  * Copyright 2025 Niels De Graef <nielsdegraef@gmail.com>
  *
  * This software is licensed under the GNU Lesser General Public License
- * (version 2.1 or later).  See the COPYING file in this distribution.
+ * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-[GtkTemplate (ui = "/org/gnome/Geary/accounts-tls-combo-row.ui")]
+/**
+ * Selects the transport security used by a mail service.
+ */
 internal class Accounts.TlsComboRow : Adw.ComboRow {
 
-    private const string INSECURE_ICON = "channel-insecure-symbolic";
-    private const string SECURE_ICON = "channel-secure-symbolic";
+
+    // In the order shown to the user: most secure first
+    private const Geary.TlsNegotiationMethod[] METHODS = {
+        TRANSPORT, START_TLS, NONE
+    };
 
 
     public Geary.TlsNegotiationMethod method {
-        get { return ((Adw.EnumListItem) this.selected_item).value; }
-        set { this.selected = value; }
+        get { return METHODS[this.selected]; }
+        set {
+            for (uint i = 0; i < METHODS.length; i++) {
+                if (METHODS[i] == value) {
+                    this.selected = i;
+                }
+            }
+        }
     }
 
-    [GtkCallback]
-    private void on_factory_setup(Gtk.SignalListItemFactory factory,
-                                  GLib.Object object) {
-        unowned var item = (Gtk.ListItem) object;
 
-        var image = new Gtk.Image();
+    construct {
+        // Translators: This label describes what form of transport
+        // security (TLS, StartTLS, etc) used by an account's IMAP or
+        // SMTP service.
+        this.title = _("Connection Security");
 
-        var label = new Gtk.Label(null);
-        label.xalign = 1.0f;
+        var labels = new Gtk.StringList(null);
+        foreach (Geary.TlsNegotiationMethod method in METHODS) {
+            labels.append(method.to_string());
+        }
+        this.model = labels;
 
-        var box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
-        box.append(image);
-        box.append(label);
-
-        item.child = box;
+        this.notify["selected"].connect(on_selected_changed);
     }
 
-    [GtkCallback]
-    private void on_factory_bind(Gtk.SignalListItemFactory factory,
-                                 GLib.Object object) {
-        unowned var item = (Gtk.ListItem) object;
-        unowned var enum_item = (Adw.EnumListItem) item.item;
-        var method = (Geary.TlsNegotiationMethod) enum_item.get_value();
-
-        unowned var box = (Gtk.Box) item.child;
-
-        unowned var image = (Gtk.Image) box.get_first_child();
-        if (method == Geary.TlsNegotiationMethod.NONE)
-            image.icon_name = "channel-insecure-symbolic";
-        else
-            image.icon_name = "channel-secure-symbolic";
-
-        unowned var label = (Gtk.Label) image.get_next_sibling();
-        label.label = method.to_string();
+    private void on_selected_changed() {
+        bool is_insecure = (this.method == NONE);
+        this.subtitle = is_insecure
+            // Translators: Shown when no transport security is
+            // selected for an account's IMAP or SMTP service.
+            ? _("Passwords and messages are sent unencrypted")
+            : "";
+        if (is_insecure) {
+            add_css_class("warning");
+        } else {
+            remove_css_class("warning");
+        }
     }
+
 }

@@ -24,16 +24,6 @@ public class Accounts.Editor : Adw.Dialog {
     };
 
 
-    internal static void seperator_headers(Gtk.ListBoxRow row,
-                                           Gtk.ListBoxRow? first) {
-        if (first == null) {
-            row.set_header(null);
-        } else if (row.get_header() == null) {
-            row.set_header(new Gtk.Separator(Gtk.Orientation.HORIZONTAL));
-        }
-    }
-
-
     /** Returns the editor's associated client application instance. */
     public Application.Client application { get; private set; }
 
@@ -58,41 +48,110 @@ public class Accounts.Editor : Adw.Dialog {
         this.accounts = application.controller.account_manager;
         this.certificates = application.controller.certificate_manager;
 
-        this.accounts = application.controller.account_manager;
-
         this.edit_actions.add_action_entries(EDIT_ACTIONS, this);
         insert_action_group(Action.Edit.GROUP_NAME, this.edit_actions);
+
+        // Application accelerators activate the actions of the main
+        // window, even if there is a dialog
+        var shortcuts = new Gtk.ShortcutController();
+        foreach (string action in new string[] {
+                Action.Edit.UNDO, Action.Edit.REDO }) {
+            string name = Action.Edit.prefix(action);
+            foreach (string accel in application.get_accels_for_action(name)) {
+                shortcuts.add_shortcut(
+                    new Gtk.Shortcut(
+                        Gtk.ShortcutTrigger.parse_string(accel),
+                        new Gtk.NamedAction(name)
+                    )
+                );
+            }
+        }
+        ((Gtk.Widget) this).add_controller(shortcuts);
 
         this.editor_list_pane = new EditorListPane(this);
         push_pane(this.editor_list_pane);
 
+        this.view.notify["visible-page"].connect(update_command_actions);
         update_command_actions();
+
+        this.map.connect(on_map);
+        this.unmap.connect(on_unmap);
+    }
+
+    private void on_map() {
+        this.root.notify["focus-widget"].connect(on_focus_changed);
+    }
+
+    private void on_unmap() {
+        this.root.notify["focus-widget"].disconnect(on_focus_changed);
+    }
+
+    private void on_focus_changed() {
+        // The focused widget may go away or become insensitive, e.g.
+        // when undoing the only change. Key presses such as Escape
+        // would not get here anymore if nothing else was focused.
+        GLib.Idle.add(() => {
+            if (!ensure_focus()) {
+                // Not possible while still changing to another pane
+                GLib.Timeout.add(250, () => {
+                    ensure_focus();
+                    return GLib.Source.REMOVE;
+                });
+            }
+            return GLib.Source.REMOVE;
+        });
+    }
+
+    private bool ensure_focus() {
+        var window = this.root as Adw.ApplicationWindow;
+        if (!this.get_mapped() ||
+            window == null ||
+            window.visible_dialog != this) {
+            return true;
+        }
+        Gtk.Widget? focus = window.get_focus();
+        if (focus != null && !this.view.is_ancestor(focus)) {
+            return true;
+        }
+
+        // Start from the beginning, not after what was last focused,
+        // which may not even be visible anymore
+        Gtk.Widget? last = this.view;
+        while (last != null) {
+            Gtk.Widget? child = last.get_focus_child();
+            last.set_focus_child(null);
+            last = child;
+        }
+        return this.view.child_focus(TAB_FORWARD);
+    }
+
+    /** {@inheritDoc} */
+    public override void closed() {
+        EditorPane? current_pane = get_current_pane();
+        if (current_pane != null && current_pane.is_operation_running) {
+            current_pane.cancel_operation();
+        }
+        var edit_pane = current_pane as EditorEditPane;
+        if (edit_pane != null) {
+            edit_pane.commit();
+        }
     }
 
     [GtkCallback]
-    private bool on_key_pressed(uint keyval, uint keycode, Gdk.ModifierType mod_state) {
-        bool ret = Gdk.EVENT_PROPAGATE;
-
-        // XXX GTK4 - we'll need to disable the esc behavio in adwnavigationview and then do it manually here
-        // Allow the user to use Esc, Back and Alt+arrow keys to
-        // navigate between panes. If a pane is executing a long
-        // running operation, only allow Esc and use it to cancel the
-        // operation instead.
+    private bool on_key_pressed(uint keyval,
+                                uint keycode,
+                                Gdk.ModifierType state) {
+        // The navigation view goes back when Escape is pressed, if it
+        // can. If a pane is executing a long running operation it
+        // can't, so use it to cancel the operation instead.
         EditorPane? current_pane = get_current_pane();
-        if (current_pane != null &&
-            current_pane != this.editor_list_pane) {
-
-            if (keyval == Gdk.Key.Escape) {
-                if (current_pane.is_operation_running) {
-                    current_pane.cancel_operation();
-                } else {
-                    pop_pane();
-                }
-                ret = Gdk.EVENT_STOP;
-            }
+        if (keyval == Gdk.Key.Escape &&
+            current_pane != null &&
+            current_pane.is_operation_running) {
+            current_pane.cancel_operation();
+            return Gdk.EVENT_STOP;
         }
-
-        return ret;
+        return Gdk.EVENT_PROPAGATE;
     }
 
     /**
@@ -109,8 +168,57 @@ public class Accounts.Editor : Adw.Dialog {
         return this.view.pop();
     }
 
+    /** Removes all panes but the list of accounts. */
+    internal void pop_to_list() {
+        this.view.pop_to_page(this.editor_list_pane);
+    }
+
+    /** Shows the list of accounts again after adding one. */
+    internal void account_added(Geary.AccountInformation account) {
+        if (this.accounts.size == 1) {
+            // Just getting started, so show the mail straight away
+            close();
+        } else {
+            pop_to_list();
+            add_toast(
+                new Adw.Toast(
+                    // Translators: In-app notification label, the
+                    // string substitution is the name of the account.
+                    _("Account “%s” added").printf(account.display_name)
+                )
+            );
+        }
+    }
+
+    /**
+     * Opens an account in GNOME Settings.
+     *
+     * Lets the user know if that was not possible.
+     */
+    internal async void show_goa_account(Geary.AccountInformation account,
+                                         GLib.Cancellable? cancellable) {
+        try {
+            yield this.accounts.show_goa_account(account, cancellable);
+        } catch (GLib.IOError.CANCELLED err) {
+            // All good
+        } catch (GLib.Error err) {
+            debug(
+                "Failed to show GOA account \"%s\": %s",
+                account.id,
+                err.message
+            );
+            // Translators: In-app notification label
+            add_toast(new Adw.Toast(_("Could not open GNOME Settings")));
+        }
+    }
+
     /** Displays an in-app notification in the dialog. */
     internal void add_toast(Adw.Toast toast) {
+        // Account names and addresses are plain text
+        toast.use_markup = false;
+        // Any others are about something that happened before, and e.g.
+        // undoing that may not be possible anymore
+        this.toast_overlay.dismiss_all();
         this.toast_overlay.add_toast(toast);
     }
 
@@ -151,7 +259,7 @@ public class Accounts.Editor : Adw.Dialog {
 
     /** Removes an account from the editor. */
     internal void remove_account(Geary.AccountInformation account) {
-        this.view.pop_to_page(this.editor_list_pane);
+        pop_to_list();
         this.editor_list_pane.remove_account(account);
     }
 
@@ -270,8 +378,8 @@ internal interface Accounts.AccountPane : EditorPane {
         update_header();
     }
 
-    private inline void update_header() {
-        // XXX GTK4 - this was subtitle before, will need to make the title subtitle
+    /** Updates the pane's title for the account's current name. */
+    protected virtual void update_header() {
         this.title = this.account.display_name;
     }
 

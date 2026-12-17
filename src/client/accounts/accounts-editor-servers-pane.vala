@@ -26,20 +26,33 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
 
     /** {@inheritDoc} */
     internal override bool is_operation_running {
-        get { return !this.sensitive; }
+        get { return this._is_operation_running; }
         protected set { update_operation_ui(value); }
     }
+    private bool _is_operation_running = false;
 
     /** {@inheritDoc} */
     internal override Cancellable? op_cancellable {
         get; protected set; default = new GLib.Cancellable();
     }
 
+    // Like the services, these are only copied to the account when
+    // applying changes, but are properties so they can be undone
+    public bool save_drafts { get; set; }
+    public bool save_sent { get; set; }
+
     private Geary.Engine engine;
 
-    public Components.ValidatorGroup validators { get; construct set; }
+    // Only generic, local accounts have editable services
+    private bool is_editable;
 
 
+    [GtkChild] private unowned Adw.WindowTitle window_title;
+    [GtkChild] private unowned Gtk.Button cancel_button;
+    [GtkChild] private unowned Gtk.Button apply_button;
+    [GtkChild] private unowned Adw.Spinner apply_spinner;
+
+    [GtkChild] private unowned Adw.PreferencesPage page;
     [GtkChild] private unowned Adw.ActionRow account_provider_row;
     [GtkChild] private unowned Adw.ActionRow service_provider_row;
     [GtkChild] private unowned Adw.SwitchRow save_drafts_row;
@@ -49,14 +62,9 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     [GtkChild] private unowned ServiceInformationWidget receiving_service_widget;
     [GtkChild] private unowned ServiceInformationWidget sending_service_widget;
 
-    [GtkChild] private unowned Gtk.Button apply_button;
-    [GtkChild] private unowned Gtk.Spinner apply_spinner;
-
 
     static construct {
         typeof(ServiceInformationWidget).ensure();
-
-        install_action("apply", null, (Gtk.WidgetActionActivateFunc) action_apply);
     }
 
 
@@ -64,18 +72,31 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         this.editor = editor;
         this.account = account;
         this.engine = editor.application.engine;
-
+        this.is_editable = (
+            account.service_provider == OTHER &&
+            !editor.accounts.is_goa_account(account)
+        );
 
         // Details
-        fill_in_account_provider(editor.accounts);
+
+        // Only show an account provider if it is esoteric enough.
+        this.account_provider_row.visible =
+            editor.accounts.is_goa_account(account);
         fill_in_service_provider();
 
-        this.receiving_service_widget.service = account.incoming;
-        this.sending_service_widget.service = account.outgoing;
+        this.save_drafts = account.save_drafts;
+        this.save_sent = account.save_sent;
+        update_switches();
+        this.notify["save-drafts"].connect(update_switches);
+        this.notify["save-sent"].connect(update_switches);
+        this.save_drafts_row.notify["active"].connect(on_save_drafts_changed);
+        this.save_sent_row.notify["active"].connect(on_save_sent_changed);
 
-        bool services_editable = !(account.mediator is GoaMediator);
-        this.receiving_service_widget.set_editable(services_editable);
-        this.sending_service_widget.set_editable(services_editable);
+        // XXX GMail and Outlook auto-save sent mail so don't include save sent
+        // option, but we shouldn't be hard-coding visible rows like this
+        this.save_sent_row.visible = (account.service_provider == OTHER);
+
+        // Services
 
         if (account.should_use_gmail_api) {
             // IMAP and SMTP are not used at all, so don't show their
@@ -84,12 +105,16 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
             this.receiving_service_widget.visible = false;
             this.sending_service_widget.visible = false;
         }
-
-        //XXX GTK4 Make sure we update save_drafts and save_sent
-
-        // XXX GMail and Outlook auto-save sent mail so don't include save sent
-        // option, but we shouldn't be hard-coding visible rows like this
-        this.save_sent_row.visible = (account.service_provider == OTHER);
+        this.receiving_service_widget.edit(
+            account.incoming, this.commands, this.is_editable
+        );
+        this.sending_service_widget.edit(
+            account.outgoing, this.commands, this.is_editable
+        );
+        if (account.incoming.credentials != null) {
+            this.sending_service_widget.default_login =
+                account.incoming.credentials.user;
+        }
 
         // Misc plumbing
 
@@ -102,35 +127,9 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         disconnect_command_signals();
     }
 
-    private void fill_in_account_provider(Manager accounts) {
-        if (this.account.mediator is GoaMediator) {
-            this.account_provider_row.subtitle = _("GNOME Online Accounts");
-
-            var icon = new Gtk.Image.from_icon_name("window-new-symbolic");
-            icon.valign = Gtk.Align.CENTER;
-            this.account_provider_row.add_suffix(icon);
-            
-            this.account_provider_row.activatable = true;
-            this.account_provider_row.set_tooltip_text(_("Open in GNOME Online Accounts"));
-            this.account_provider_row.activated.connect(() => {
-                if (accounts.is_goa_account(this.account)) {
-                    accounts.show_goa_account.begin(
-                        account, this.op_cancellable,
-                        (obj, res) => {
-                            try {
-                                accounts.show_goa_account.end(res);
-                            } catch (GLib.Error err) {
-                                // XXX display an error to the user
-                                debug(
-                                    "Failed to show GOA account \"%s\": %s",
-                                    account.id,
-                                    err.message
-                                );
-                            }
-                        });
-                }
-            });
-        }
+    /** {@inheritDoc} */
+    protected void update_header() {
+        this.window_title.subtitle = this.account.display_name;
     }
 
     private void fill_in_service_provider() {
@@ -152,62 +151,83 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     /** {@inheritDoc} */
     protected void command_executed() {
         this.editor.update_command_actions();
-        this.apply_button.set_sensitive(this.commands.can_undo);
+        update_apply_button();
     }
 
-    private async void save(GLib.Cancellable? cancellable) {
-#if 0
-        this.is_operation_running = true;
+    private bool have_switches_changed() {
+        return (
+            this.save_drafts != this.account.save_drafts ||
+            this.save_sent != this.account.save_sent
+        );
+    }
 
-        // Only need to validate if a generic, local account since
-        // other account types have read-only incoming/outgoing
-        // settings
-        bool is_valid = true;
-        bool has_changed = false;
-        if (this.account.service_provider == Geary.ServiceProvider.OTHER &&
-            !this.editor.accounts.is_goa_account(this.account)) {
-            is_valid = yield validate(cancellable);
+    private bool have_services_changed() {
+        return this.is_editable && (
+            this.receiving_service_widget.has_changed ||
+            this.sending_service_widget.has_changed
+        );
+    }
+
+    private void update_apply_button() {
+        // The services may also be invalid if not changed, e.g. if the
+        // password was not remembered
+        bool can_apply = (
+            have_services_changed()
+            ? (this.receiving_service_widget.is_valid &&
+               this.sending_service_widget.is_valid)
+            : have_switches_changed()
+        );
+        this.apply_button.sensitive = (
+            !this.is_operation_running && can_apply
+        );
+    }
+
+    private void update_switches() {
+        this.save_drafts_row.active = this.save_drafts;
+        this.save_sent_row.active = this.save_sent;
+    }
+
+    private async void save() {
+        GLib.Cancellable cancellable = this.op_cancellable;
+        this.receiving_service_widget.commit();
+        this.sending_service_widget.commit();
+
+        bool has_changed = have_switches_changed();
+        if (have_services_changed()) {
+            this.is_operation_running = true;
+            bool is_valid = yield validate(cancellable);
+            if (cancellable.is_cancelled()) {
+                return;
+            }
             if (is_valid) {
                 has_changed |= yield update_service(
-                    this.account.incoming, this.incoming_mutable, cancellable
+                    this.account.incoming,
+                    this.receiving_service_widget.service,
+                    cancellable
                 );
                 has_changed |= yield update_service(
-                    this.account.outgoing, this.outgoing_mutable, cancellable
+                    this.account.outgoing,
+                    this.sending_service_widget.service,
+                    cancellable
                 );
             }
+            if (this.is_operation_running) {
+                this.is_operation_running = false;
+            }
+            if (!is_valid) {
+                return;
+            }
         }
 
-        this.is_operation_running = false;
-
-        if (is_valid) {
-            if (this.save_drafts.value_changed) {
-                has_changed = true;
-            }
-
-            if (this.save_sent.value_changed) {
-                has_changed = true;
-            }
-
-            if (has_changed) {
-                this.account.changed();
-            }
-
-            this.editor.pop_pane();
-        } else {
-            // Re-enable apply so that the same config can be re-tried
-            // in the face of transient errors, without having to
-            // change something to re-enable it
-            this.apply_button.sensitive = true;
-
-            // Undo these manually since it would have been updated
-            // already by the command
-            this.account.save_drafts = this.save_drafts.initial_value;
-            this.account.save_sent = this.save_sent.initial_value;
+        this.account.save_drafts = this.save_drafts;
+        this.account.save_sent = this.save_sent;
+        if (has_changed) {
+            this.account.changed();
         }
-#endif
+        this.editor.pop_pane();
     }
 
-    private async bool validate(GLib.Cancellable? cancellable) {
+    private async bool validate(GLib.Cancellable cancellable) {
         // Use a copy here so we can handle any prompting needed
         // (auth, certs) directly, rather than through the main window
         Geary.AccountInformation local_account =
@@ -215,17 +235,21 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         local_account.untrusted_host.connect(on_untrusted_host);
 
         string? message = null;
+        ServiceInformationWidget? to_focus = null;
+        bool focus_login = true;
         bool imap_valid = false;
 
         try {
             yield this.engine.validate_imap(
                 local_account,
-                this.receiving_service_widget.service_mutable,
+                this.receiving_service_widget.service,
                 cancellable
             );
             imap_valid = true;
         } catch (Geary.ImapError.UNAUTHENTICATED err) {
             debug("Error authenticating IMAP service: %s", err.message);
+            this.receiving_service_widget.show_password = true;
+            to_focus = this.receiving_service_widget;
             // Translators: In-app notification label
             message = _("Check your receiving login and password");
         } catch (GLib.TlsError.BAD_CERTIFICATE err) {
@@ -239,6 +263,8 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
             Geary.ErrorContext context = new Geary.ErrorContext(err);
             debug("Error validating IMAP service: %s",
                   context.format_full_error());
+            to_focus = this.receiving_service_widget;
+            focus_login = false;
             // Translators: In-app notification label
             message = _("Check your receiving server details");
         }
@@ -249,8 +275,8 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
             try {
                 yield this.engine.validate_smtp(
                     local_account,
-                    this.sending_service_widget.service_mutable,
-                    this.receiving_service_widget.service_mutable.credentials,
+                    this.sending_service_widget.service,
+                    this.receiving_service_widget.service.credentials,
                     cancellable
                 );
                 smtp_valid = true;
@@ -259,8 +285,8 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
                 // There was an SMTP auth error, but IMAP already
                 // succeeded, so the user probably needs to
                 // specify custom creds here
-                //XXX GTK4
-                // this.outgoing_auth.value.source = Geary.Credentials.Requirement.CUSTOM;
+                this.sending_service_widget.require_login();
+                to_focus = this.sending_service_widget;
                 // Translators: In-app notification label
                 message = _("Check your sending login and password");
             } catch (GLib.TlsError.BAD_CERTIFICATE err) {
@@ -274,6 +300,8 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
                 Geary.ErrorContext context = new Geary.ErrorContext(err);
                 debug("Error validating SMTP service: %s",
                       context.format_full_error());
+                to_focus = this.sending_service_widget;
+                focus_login = false;
                 // Translators: In-app notification label
                 message = _("Check your sending server details");
             }
@@ -284,7 +312,14 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         bool is_valid = imap_valid && smtp_valid;
         debug("Validation complete, is valid: %s", is_valid.to_string());
 
-        if (!is_valid && message != null) {
+        if (!is_valid && message != null && !cancellable.is_cancelled()) {
+            // Can't focus anything in the pane until it is sensitive
+            this.is_operation_running = false;
+            if (focus_login) {
+                to_focus.focus_login();
+            } else {
+                to_focus.focus_server();
+            }
             this.editor.add_toast(
                 new Adw.Toast(
                     // Translators: In-app notification label, the
@@ -300,8 +335,6 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     private async bool update_service(Geary.ServiceInformation existing,
                                       Geary.ServiceInformation copy,
                                       GLib.Cancellable cancellable) {
-        return true;
-#if 0
         bool has_changed = !existing.equal_to(copy);
         if (has_changed) {
             try {
@@ -331,35 +364,32 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
             }
         }
         return has_changed;
-#endif
     }
 
     private void update_operation_ui(bool is_running) {
+        this._is_operation_running = is_running;
+
+        this.can_pop = !is_running;
         this.apply_spinner.visible = is_running;
-        this.apply_button.sensitive = !is_running;
-        this.sensitive = !is_running;
+        this.cancel_button.visible = is_running;
+        if (is_running) {
+            // The focused entry becomes insensitive below, so make sure
+            // that key presses still get here
+            this.cancel_button.grab_focus();
+        }
+        this.page.sensitive = !is_running;
+        if (!is_running) {
+            this.save_drafts_row.grab_focus();
+        }
+        update_apply_button();
     }
-
-    // [GtkCallback]
-    // private void on_validators_changed(Components.ValidatorGroup validators,
-    //                                    Components.Validator validator) {
-    //     action_set_enabled("apply", validators.is_valid());
-    // }
-
-    // [GtkCallback]
-    // private void on_validators_activated(Components.ValidatorGroup validators,
-    //                                     Components.Validator validator) {
-    //     if (validators.is_valid()) {
-    //         activate_action("apply", null);
-    //     }
-    // }
 
     private void on_untrusted_host(Geary.AccountInformation account,
                                    Geary.ServiceInformation service,
                                    Geary.Endpoint endpoint,
                                    GLib.TlsConnection cx) {
         this.editor.prompt_pin_certificate.begin(
-            account, service, endpoint, null,
+            account, service, endpoint, this.op_cancellable,
             (obj, res) => {
                 try {
                     this.editor.prompt_pin_certificate.end(res);
@@ -370,532 +400,60 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
                 }
 
                 // Kick off another attempt to save
-                this.save.begin(null);
+                this.save.begin();
             });
     }
 
-    private void action_apply(string action_name, Variant? param) {
-        this.save.begin(this.op_cancellable);
-    }
-
-}
-
-private struct Accounts.InitialConfiguration {
-    bool save_drafts;
-    bool save_sent;
-}
-
-
-#if 0
-private class zccounts.SaveDraftsRow : Adw.SwitchRow {
-
-    public Geary.AccountInformation account { get; construct set; }
-
-    public bool value_changed {
-        get { return this.initial_value != this.value.state; }
-    }
-    public bool initial_value { get; construct set; }
-
-    private Application.CommandStack commands;
-    private GLib.Cancellable? cancellable;
-
-
-    public SaveDraftsRow(Geary.AccountInformation account,
-                         Application.CommandStack commands,
-                         GLib.Cancellable? cancellable) {
-        Object(
-            account: account,
-            initial_value: account.save_drafts
-        );
-
-        this.commands = commands;
-        this.cancellable = cancellable;
-        this.account.notify["save-drafts"].connect(update);
-        this.notify["active"].connect(on_activate);
-        update();
-    }
-
-    private void update() {
-        //XXX GTK4 I think we need to guard this with an if to not activate the
-        // switch again
-        this.active = this.account.save_drafts;
-    }
-
-    private void on_activate() {
-        if (this.value.state != this.account.save_drafts) {
+    private void on_save_drafts_changed() {
+        if (this.save_drafts_row.active != this.save_drafts) {
             this.commands.execute.begin(
                 new Application.PropertyCommand<bool>(
-                    this.account, "save_drafts", this.value.state
+                    this, "save-drafts", this.save_drafts_row.active
                 ),
-                this.cancellable
+                null
             );
         }
     }
-}
 
-
-private class Accounts.SaveSentRow :
-    AccountRow<EditorServersPane,Gtk.Switch> {
-
-
-    public bool value_changed {
-        get { return this.initial_value != this.value.state; }
-    }
-    public bool initial_value { get; private set; }
-
-    private Application.CommandStack commands;
-    private GLib.Cancellable? cancellable;
-
-
-    public SaveSentRow(Geary.AccountInformation account,
-                       Application.CommandStack commands,
-                       GLib.Cancellable? cancellable) {
-        Gtk.Switch value = new Gtk.Switch();
-        base(
-            account,
-            // Translators: This label describes an account
-            // preference.
-            _("Save sent email on server"),
-            value
-        );
-        update();
-        this.commands = commands;
-        this.cancellable = cancellable;
-        this.activatable = false;
-        this.initial_value = this.account.save_sent;
-        this.account.notify["save-sent"].connect(on_account_changed);
-        this.value.notify["active"].connect(on_activate);
-    }
-
-    public override void update() {
-        this.value.state = this.account.save_sent;
-    }
-
-    private void on_activate() {
-        if (this.value.state != this.account.save_sent) {
+    private void on_save_sent_changed() {
+        if (this.save_sent_row.active != this.save_sent) {
             this.commands.execute.begin(
                 new Application.PropertyCommand<bool>(
-                    this.account, "save_sent", this.value.state
+                    this, "save-sent", this.save_sent_row.active
                 ),
-                this.cancellable
+                null
             );
         }
     }
 
-    private void on_account_changed() {
-        update();
+    [GtkCallback]
+    private void on_account_provider_activated() {
+        this.editor.show_goa_account.begin(this.account, this.op_cancellable);
+    }
+
+    [GtkCallback]
+    private void on_service_changed() {
+        update_apply_button();
+    }
+
+    [GtkCallback]
+    private void on_service_activated() {
+        this.receiving_service_widget.commit();
+        this.sending_service_widget.commit();
+        update_apply_button();
+        if (this.apply_button.sensitive) {
+            this.save.begin();
+        }
+    }
+
+    [GtkCallback]
+    private void on_apply_button_clicked() {
+        this.save.begin();
+    }
+
+    [GtkCallback]
+    private void on_cancel_button_clicked() {
+        cancel_operation();
     }
 
 }
-
-
-private class Accounts.ServiceHostRow :
-    ServiceRow<EditorServersPane,Gtk.Entry>, ValidatingRow<EditorServersPane> {
-
-
-    public bool has_changed {
-        get {
-            return this.value.text.strip() != get_entry_text();
-        }
-    }
-
-    private Components.EntryUndo value_undo;
-    private Application.CommandStack commands;
-    private GLib.Cancellable? cancellable;
-
-
-    public ServiceHostRow(Geary.AccountInformation account,
-                          Geary.ServiceInformation service,
-                          Application.CommandStack commands,
-                          GLib.Cancellable? cancellable) {
-        string label = "";
-        switch (service.protocol) {
-        case Geary.Protocol.IMAP:
-            // Translators: This label describes the host name or IP
-            // address and port used by an account's IMAP service.
-            label = _("IMAP server");
-            break;
-
-        case Geary.Protocol.SMTP:
-            // Translators: This label describes the host name or IP
-            // address and port used by an account's SMTP service.
-            label = _("SMTP server");
-            break;
-        }
-
-        base(account, service, label, new Gtk.Entry());
-        this.commands = commands;
-        this.cancellable = cancellable;
-        this.activatable = false;
-        this.validator = new Components.NetworkAddressValidator(this.value);
-
-        // Update after the validator is wired up to ensure the value
-        // is validated, wire up undo after updating so the default
-        // value isn't undoable.
-        setup_validator();
-        update();
-        this.value_undo = new Components.EntryUndo(this.value);
-    }
-
-    public override void update() {
-        string value = get_entry_text();
-        if (Geary.String.is_empty(value)) {
-            value = _("None");
-        }
-        this.value.text = value;
-    }
-
-    protected void commit() {
-        GLib.NetworkAddress? address =
-            ((Components.NetworkAddressValidator) this.validator)
-            .validated_address;
-        if (address != null) {
-            uint16 port = address.port != 0
-            ? (uint16) address.port
-            : this.service.get_default_port();
-            this.commands.execute.begin(
-                new Application.CommandSequence({
-                        new Application.PropertyCommand<string>(
-                            this.service, "host", address.hostname
-                        ),
-                        new Application.PropertyCommand<uint16>(
-                            this.service, "port", port
-                        )
-                }),
-                this.cancellable
-            );
-        }
-    }
-
-    private string? get_entry_text() {
-        string? value = this.service.host ?? "";
-        if (!Geary.String.is_empty(value)) {
-            // Only show the port if it not the appropriate default port
-            uint16 port = this.service.port;
-            if (port != this.service.get_default_port()) {
-                value = "%s:%d".printf(value, this.service.port);
-            }
-        }
-        return value;
-    }
-
-}
-
-
-private class Accounts.ServiceSecurityRow :
-    ServiceRow<EditorServersPane,TlsComboBox> {
-
-
-    private Application.CommandStack commands;
-    private GLib.Cancellable? cancellable;
-
-
-    public ServiceSecurityRow(Geary.AccountInformation account,
-                              Geary.ServiceInformation service,
-                              Application.CommandStack commands,
-                              GLib.Cancellable? cancellable) {
-        TlsComboBox value = new TlsComboBox();
-        base(account, service, value.label, value);
-        update();
-
-        this.commands = commands;
-        this.cancellable = cancellable;
-        this.activatable = false;
-        value.changed.connect(on_value_changed);
-    }
-
-    public override void update() {
-        this.value.method = this.service.transport_security;
-    }
-
-    private void on_value_changed() {
-        if (this.service.transport_security != this.value.method) {
-            Application.Command cmd = new Application.PropertyCommand<uint>(
-                this.service, "transport-security", this.value.method
-            );
-
-            debug("Security port: %u", this.service.port);
-
-            // Update the port if we're currently using the default,
-            // otherwise keep the custom port as-is.
-            if (this.service.port == this.service.get_default_port()) {
-                // Work out what the new port would be by copying the
-                // service and applying the new security param up
-                // front
-                Geary.ServiceInformation copy =
-                    new Geary.ServiceInformation.copy(this.service);
-                copy.transport_security = this.value.method;
-                cmd = new Application.CommandSequence(
-                    {cmd,
-                     new Application.PropertyCommand<uint>(
-                         this.service, "port", copy.get_default_port()
-                     )
-                    });
-            }
-            this.commands.execute.begin(cmd, this.cancellable);
-        }
-    }
-
-}
-
-
-private class Accounts.ServiceLoginRow :
-    ServiceRow<EditorServersPane,Gtk.Entry>, ValidatingRow<EditorServersPane> {
-
-    public bool has_changed {
-        get {
-            return this.value.text.strip() != get_entry_text();
-        }
-    }
-
-    private Components.EntryUndo value_undo;
-    private Application.CommandStack commands;
-    private GLib.Cancellable? cancellable;
-    private ServicePasswordRow? password_row;
-
-
-    public ServiceLoginRow(Geary.AccountInformation account,
-                           Geary.ServiceInformation service,
-                           Application.CommandStack commands,
-                           GLib.Cancellable? cancellable,
-                           ServicePasswordRow? password_row = null) {
-        base(
-            account,
-            service,
-            // Translators: Label for the user's login name for an
-            // IMAP, SMTP, etc service
-            _("Login name"),
-            new Gtk.Entry()
-        );
-
-        this.commands = commands;
-        this.cancellable = cancellable;
-        this.activatable = false;
-        this.validator = new Components.Validator(this.value);
-        this.password_row = password_row;
-
-        // If provided, only show the password row when the login has
-        // changed
-        if (password_row != null) {
-            password_row.hide();
-        }
-
-        // Update after the validator is wired up to ensure the value
-        // is validated, wire up undo after updating so the default
-        // value isn't undoable.
-        setup_validator();
-        update();
-        this.value_undo = new Components.EntryUndo(this.value);
-    }
-
-    public override void update() {
-        this.value.text = get_entry_text();
-    }
-
-    protected void commit() {
-        if (this.service.credentials != null) {
-            Application.Command cmd =
-                new Application.PropertyCommand<Geary.Credentials?>(
-                    this.service,
-                    "credentials",
-                    new Geary.Credentials(
-                        this.service.credentials.supported_method,
-                        this.value.text
-                    )
-                );
-
-            if (this.password_row != null) {
-                cmd = new Application.CommandSequence({
-                        cmd,
-                        new Application.PropertyCommand<bool>(
-                            this.password_row,
-                            "visible",
-                            true
-                        )
-                    });
-            }
-
-            this.commands.execute.begin(cmd, this.cancellable);
-        }
-    }
-
-    private string? get_entry_text() {
-        string? label = null;
-        if (this.service.credentials != null) {
-            string method = "%s";
-            switch (this.service.credentials.supported_method) {
-            case Geary.Credentials.Method.PASSWORD:
-                this.value.remove_css_class("dim-label");
-                break;
-
-            case Geary.Credentials.Method.OAUTH2:
-                // Add a suffix for OAuth2 auth so people know they
-                // shouldn't expect to be prompted for a password
-
-                // Translators: Label used when an account's IMAP or
-                // SMTP service uses OAuth2. The string replacement is
-                // the service's login name.
-                method = _("%s using OAuth2");
-
-                this.value.add_css_class("dim-label");
-                break;
-            }
-
-            label = method.printf(this.service.credentials.user ?? "");
-        } else if (this.service.protocol == Geary.Protocol.SMTP &&
-                   this.service.credentials_requirement ==
-                   Geary.Credentials.Requirement.USE_INCOMING) {
-            label = _("Use receiving server login");
-        } else {
-            // Translators: Label used when no auth scheme is used
-            // by an account's IMAP or SMTP service.
-            label = _("None");
-        }
-        return label;
-    }
-
-}
-
-
-private class Accounts.ServicePasswordRow :
-    ServiceRow<EditorServersPane,Gtk.Entry>, ValidatingRow<EditorServersPane> {
-
-
-    public bool has_changed {
-        get {
-            return this.value.text.strip() != get_entry_text();
-        }
-    }
-
-    private Components.EntryUndo value_undo;
-    private Application.CommandStack commands;
-    private GLib.Cancellable? cancellable;
-
-
-    public ServicePasswordRow(Geary.AccountInformation account,
-                              Geary.ServiceInformation service,
-                              Application.CommandStack commands,
-                              GLib.Cancellable? cancellable) {
-        base(
-            account,
-            service,
-            // Translators: Label for the user's password for an IMAP,
-            // SMTP, etc service
-            _("Password"),
-            new Gtk.Entry()
-        );
-
-        this.commands = commands;
-        this.cancellable = cancellable;
-        this.activatable = false;
-        this.value.visibility = false;
-        this.value.input_purpose = Gtk.InputPurpose.PASSWORD;
-        this.validator = new Components.Validator(this.value);
-
-        // Update after the validator is wired up to ensure the value
-        // is validated, wire up undo after updating so the default
-        // value isn't undoable.
-        setup_validator();
-        update();
-        this.value_undo = new Components.EntryUndo(this.value);
-    }
-
-    public override void update() {
-        this.value.text = get_entry_text();
-    }
-
-    protected void commit() {
-        if (this.service.credentials != null) {
-            this.commands.execute.begin(
-                new Application.PropertyCommand<Geary.Credentials?>(
-                    this.service,
-                    "credentials",
-                    this.service.credentials.copy_with_token(this.value.text)
-                ),
-                this.cancellable
-            );
-        }
-    }
-
-    private string get_entry_text() {
-        return (this.service.credentials != null)
-            ? this.service.credentials.token ?? ""
-            : "";
-    }
-
-}
-
-
-private class Accounts.ServiceOutgoingAuthRow :
-    ServiceRow<EditorServersPane,OutgoingAuthComboBox> {
-
-
-    private Application.CommandStack commands;
-    private GLib.Cancellable? cancellable;
-    private Geary.ServiceInformation imap_service;
-
-
-    public ServiceOutgoingAuthRow(Geary.AccountInformation account,
-                                  Geary.ServiceInformation smtp_service,
-                                  Geary.ServiceInformation imap_service,
-                                  Application.CommandStack commands,
-                                  GLib.Cancellable? cancellable) {
-        OutgoingAuthComboBox value = new OutgoingAuthComboBox();
-        base(account, smtp_service, value.label, value);
-        update();
-
-        this.commands = commands;
-        this.cancellable = cancellable;
-        this.imap_service = imap_service;
-        this.activatable = false;
-        value.changed.connect(on_value_changed);
-    }
-
-    public override void update() {
-        this.value.source = this.service.credentials_requirement;
-    }
-
-    private void on_value_changed() {
-        if (this.service.credentials_requirement != this.value.source) {
-            // Need to update the credentials given the new
-            // requirements, too
-            Geary.Credentials? new_creds = null;
-            if (this.value.source == CUSTOM) {
-                new_creds = new Geary.Credentials(
-                    Geary.Credentials.Method.PASSWORD, ""
-                );
-            }
-
-            Application.Command[] commands = {
-                new Application.PropertyCommand<Geary.Credentials?>(
-                    this.service, "credentials", new_creds
-                ),
-                new Application.PropertyCommand<uint>(
-                    this.service, "credentials-requirement", this.value.source
-                )
-            };
-
-            // The default SMTP port also depends on the auth method
-            // used, so also update the port here if we're currently
-            // using the default, otherwise keep the custom port
-            // as-is.
-            if (this.service.port == this.service.get_default_port()) {
-                // Work out what the new port would be by copying the
-                // service and applying the new security param up
-                // front
-                Geary.ServiceInformation copy =
-                    new Geary.ServiceInformation.copy(this.service);
-                copy.credentials_requirement = this.value.source;
-                commands += new Application.PropertyCommand<uint>(
-                    this.service, "port", copy.get_default_port()
-                );
-            }
-
-            this.commands.execute.begin(
-                new Application.CommandSequence(commands), this.cancellable
-            );
-        }
-    }
-
-}
-#endif
