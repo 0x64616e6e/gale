@@ -71,7 +71,7 @@ public class Accounts.Editor : Adw.Dialog {
         this.editor_list_pane = new EditorListPane(this);
         push_pane(this.editor_list_pane);
 
-        this.view.notify["visible-page"].connect(update_command_actions);
+        this.view.notify["visible-page"].connect(on_visible_page_changed);
         update_command_actions();
 
         this.map.connect(on_map);
@@ -283,6 +283,13 @@ public class Accounts.Editor : Adw.Dialog {
 
     private inline GLib.SimpleAction get_action(string name) {
         return (GLib.SimpleAction) this.edit_actions.lookup_action(name);
+    }
+
+    private void on_visible_page_changed() {
+        // The undo button of a notification would undo something else
+        // in another pane
+        this.toast_overlay.dismiss_all();
+        update_command_actions();
     }
 
     private void on_undo() {

@@ -38,7 +38,8 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
     [GtkChild] private unowned Adw.PreferencesGroup signature_group;
 
     private SignatureWebView signature_preview;
-    private bool signature_changed = false;
+    // The signature as last loaded or committed, null if still loading
+    private string? signature_html = null;
 
     [GtkChild] private unowned Adw.ComboRow email_prefetch_row;
 
@@ -110,9 +111,8 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
             Gtk.AccessibleProperty.LABEL, this.signature_group.title
         );
         this.signature_preview.content_loaded.connect(on_signature_loaded);
-        this.signature_preview.document_modified.connect(on_signature_modified);
         var signature_focus = new Gtk.EventControllerFocus();
-        signature_focus.leave.connect(commit_signature);
+        signature_focus.leave.connect(on_signature_focus_left);
         this.signature_preview.add_controller(signature_focus);
         this.signature_group.add(this.signature_preview);
         this.signature_preview.load_html(
@@ -151,7 +151,7 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
     /** Applies any changes that are still being made. */
     internal void commit() {
         commit_display_name();
-        commit_signature();
+        commit_signature.begin();
     }
 
     internal string? get_default_name() {
@@ -232,15 +232,30 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
         }
     }
 
-    private void commit_signature() {
-        if (this.signature_changed) {
-            this.signature_changed = false;
+    private async void commit_signature() {
+        // The web view only reports changes after a delay, which is too
+        // late if this pane is left right after typing. So always get
+        // its content and compare that.
+        string? html = yield get_signature_html();
+        if (this.signature_html != null &&
+            html != null &&
+            html != this.signature_html) {
+            this.signature_html = html;
             this.commands.execute.begin(
                 new SignatureChangedCommand(
-                    this.signature_preview, this.account
+                    this.signature_preview, this.account, html
                 ),
                 this.op_cancellable
             );
+        }
+    }
+
+    private async string? get_signature_html() {
+        try {
+            return yield this.signature_preview.get_html();
+        } catch (GLib.Error err) {
+            warning("Could not get signature: %s", err.message);
+            return null;
         }
     }
 
@@ -279,21 +294,30 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
         update_prefetch_period();
     }
 
+    private void on_signature_focus_left() {
+        commit_signature.begin();
+    }
+
     private void on_signature_loaded() {
         // Only enable editability after the content has fully loaded to
         // avoid the WebProcess crashing.
-        this.signature_preview.set_editable.begin(true, this.op_cancellable);
+        make_signature_editable.begin();
     }
 
-    private void on_signature_modified() {
-        this.signature_changed = true;
+    private async void make_signature_editable() {
+        this.signature_html = yield get_signature_html();
+        try {
+            yield this.signature_preview.set_editable(true, this.op_cancellable);
+        } catch (GLib.Error err) {
+            warning("Could not make signature editable: %s", err.message);
+        }
     }
 
     private void on_sender_row_activated(Adw.ActionRow activated) {
         var row = (MailboxRow) activated;
         var dialog = new MailboxEditorDialog.for_existing(
-            row.mailbox,
-            this.account.has_sender_aliases
+            this.account,
+            row.mailbox
         );
         dialog.apply.connect((mailbox) => {
             this.commands.execute.begin(
@@ -373,7 +397,9 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
 
     [GtkCallback]
     private void on_add_mailbox_clicked() {
-        var dialog = new MailboxEditorDialog.for_new(get_default_name());
+        var dialog = new MailboxEditorDialog.for_new(
+            this.account, get_default_name()
+        );
         dialog.apply.connect((mailbox) => {
             this.commands.execute.begin(
                 new AppendMailboxCommand(
@@ -597,17 +623,23 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
     private string old_value;
     private bool old_enabled;
 
-    private string? new_value = null;
-    private bool new_enabled = false;
+    private string new_value;
+    private bool new_enabled;
 
 
     public SignatureChangedCommand(Components.WebView signature_view,
-                                   Geary.AccountInformation account) {
+                                   Geary.AccountInformation account,
+                                   string new_value) {
         this.signature_view = signature_view;
         this.account = account;
 
         this.old_value = Geary.HTML.smart_escape(account.signature);
         this.old_enabled = account.use_signature;
+
+        this.new_value = new_value;
+        this.new_enabled = !Geary.String.is_empty_or_whitespace(
+            Geary.HTML.html_to_text(new_value)
+        );
 
         // Translators: Label used as the undo tooltip after removing
         // a sender address from an account. The string substitution
@@ -617,10 +649,6 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
     public async override void execute(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        this.new_value = yield this.signature_view.get_html();
-        this.new_enabled = !Geary.String.is_empty_or_whitespace(
-            Geary.HTML.html_to_text(this.new_value)
-        );
         update_account_signature(this.new_value, this.new_enabled);
     }
 

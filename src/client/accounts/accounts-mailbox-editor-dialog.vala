@@ -18,6 +18,7 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
     [GtkChild] private unowned Adw.EntryRow address_row;
     [GtkChild] private unowned Adw.PreferencesGroup remove_group;
 
+    private Geary.AccountInformation account;
     private Geary.RFC822.MailboxAddress? original = null;
 
 
@@ -41,9 +42,12 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
 
     /**
      * Creates a MailboxEditorDialog for creating a new mailbox.
+     * @param account The account the mailbox will be added to
      * @param display_name A suggestion for the name
      */
-    public MailboxEditorDialog.for_new(string? display_name) {
+    public MailboxEditorDialog.for_new(Geary.AccountInformation account,
+                                       string? display_name) {
+        this.account = account;
         // Translators: Dialog title for adding a sender address to an
         // account
         this.title = _("Add Address");
@@ -52,15 +56,16 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
         this.focus_widget = this.address_row;
     }
 
-    public MailboxEditorDialog.for_existing(Geary.RFC822.MailboxAddress mailbox,
-                                            bool can_remove) {
+    public MailboxEditorDialog.for_existing(Geary.AccountInformation account,
+                                            Geary.RFC822.MailboxAddress mailbox) {
+        this.account = account;
         // Translators: Dialog title for editing a sender address of an
         // account
         this.title = _("Edit Address");
         this.original = mailbox;
         this.name_row.text = mailbox.name ?? "";
         this.address_row.text = mailbox.address;
-        this.remove_group.visible = can_remove;
+        this.remove_group.visible = account.has_sender_aliases;
         update_apply_button();
     }
 
@@ -70,8 +75,28 @@ internal class Accounts.MailboxEditorDialog : Adw.Dialog {
             this.name_row.text.strip() != (this.original.name ?? "") ||
             this.address_row.text.strip() != this.original.address
         );
+        bool is_valid = this.validators.is_valid();
+        bool is_duplicate = is_valid && this.is_duplicate();
+        // Also explain why it can't be applied. The dialog would not
+        // grow if this was shown in some other, additional widget.
+        this.address_row.title = is_duplicate
+            // Translators: Label for an email address entered by the
+            // user when adding a sender address to an account that
+            // already has it
+            ? _("Email Address Already Added")
+            : _("Email Address");
         this.apply_button.sensitive = (
-            has_changed && this.validators.is_valid()
+            has_changed && is_valid && !is_duplicate
+        );
+    }
+
+    private bool is_duplicate() {
+        var mailbox = new Geary.RFC822.MailboxAddress(
+            null, this.address_row.text.strip()
+        );
+        return (
+            (this.original == null || !this.original.equal_to(mailbox)) &&
+            this.account.has_sender_mailbox(mailbox)
         );
     }
 
