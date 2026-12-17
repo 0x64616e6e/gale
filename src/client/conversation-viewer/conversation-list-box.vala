@@ -552,6 +552,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     // The id of the draft referred to by the current composer.
     private Geary.EmailIdentifier? draft_id = null;
 
+    // Set when nobody asked for the conversation to be shown, until
+    // the user does something with it
     private bool suppress_mark_timer;
     private Geary.TimeoutManager mark_read_timer;
 
@@ -963,6 +965,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
      * Marks all email with a visible body read.
      */
     public void mark_visible_read() {
+        this.suppress_mark_timer = false;
         this.mark_read_timer.start();
     }
 
@@ -1129,7 +1132,9 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             this.cancellable
         );
 
-        if (!this.cancellable.is_cancelled()) {
+        // The initial load may have added it in the mean time, and
+        // loading its contacts twice would list them twice
+        if (!this.cancellable.is_cancelled() && !this.email_rows.has_key(id)) {
             EmailRow row = add_email(full_email);
             yield row.view.load_contacts();
             if (is_interesting(full_email)) {
@@ -1391,7 +1396,6 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             if (!this.suppress_mark_timer) {
                 this.mark_read_timer.start();
             }
-            this.suppress_mark_timer = false;
         }
     }
 
@@ -1407,6 +1411,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                     row.collapse();
                 }
             } else {
+                this.suppress_mark_timer = false;
                 row.expand.begin();
             }
         }
