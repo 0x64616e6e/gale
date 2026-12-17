@@ -49,6 +49,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
      */
     public bool autoselect { get; set; default = true; }
 
+    /** Whether nobody asked for the current selection. */
+    public bool is_selection_automatic { get; private set; default = false; }
+
     /** Determines if conversations are being selected automatically. */
     public bool should_autoselect {
         get { return this.autoselect && this.config.autoselect; }
@@ -499,8 +502,12 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
      * Selects the rows for a given collection of conversations
      *
      * If a conversation is not present in the ListBox, it is ignored.
+     *
+     * If is_automatic is true, this is not treated as something that
+     * the user has asked for.
      */
-    public void select_conversations(Gee.Collection<Geary.App.Conversation> selection) {
+    public void select_conversations(Gee.Collection<Geary.App.Conversation> selection,
+                                     bool is_automatic = false) {
         if (selection.size > 1) {
             this.selection_mode_enabled = true;
         }
@@ -521,7 +528,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
             row = this.list.get_row_at_index(i) as Row;
         }
         this.is_selecting = false;
+        this.is_autoselecting = is_automatic;
         on_selected_rows_changed();
+        this.is_autoselecting = false;
     }
 
     /**
@@ -763,8 +772,6 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
 
     // Set until the user selects something in the new results
     private bool is_search_changed = false;
-    // Whether nobody asked for the current selection
-    private bool is_selection_automatic = false;
 
     // Such a conversation that was acted on from its row. If that makes
     // it go away, nobody has asked for the next one either.
@@ -781,6 +788,8 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     private Gtk.ListBoxRow? before_selecting_row = null;
     private bool was_automatic_before = false;
     private int restore_index = 0;
+    // Whether something was already about to be selected by then
+    private bool was_restoring = false;
 
     private Gtk.ListBoxRow? moving_row = null;
     private bool is_moving_selected = false;
@@ -889,10 +898,15 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
      */
     private void on_conversations_removed(bool start) {
         this.is_removing = start;
+        if (start) {
+            this.was_restoring = (
+                this.to_restore_row != null &&
+                this.selected.is_empty &&
+                !this.selection_mode_enabled
+            );
+        }
         // Before model update, just find a conversation
-        if (this.to_restore_row != null &&
-            this.selected.is_empty &&
-            !this.selection_mode_enabled) {
+        if (this.was_restoring) {
             // Selection mode was just left for an action, so this only
             // has to ensure that there is still something to restore
             if (start) {

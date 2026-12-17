@@ -408,7 +408,7 @@ internal class Application.Controller :
             foreach (var existing in this.composer_widgets) {
                 if (existing.current_mode != NONE &&
                     existing.current_mode != CLOSED &&
-                    composer.sender_context == send_context &&
+                    existing.sender_context == send_context &&
                     existing.saved_id != null &&
                     existing.saved_id.equal_to(context.id)) {
                     composer = existing;

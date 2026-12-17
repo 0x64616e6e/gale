@@ -701,6 +701,11 @@ public class Application.MainWindow :
                                     bool is_interactive,
                                     bool inhibit_autoselect = false) {
         if (this.selected_folder != to_select || this.merged_view != NONE) {
+            bool is_leaving_search = (
+                to_select != null &&
+                to_select.used_as != SEARCH &&
+                this.is_search_shown
+            );
             close_selected();
             var cancellable = this.folder_open;
 
@@ -746,6 +751,9 @@ public class Application.MainWindow :
                     this.conversation_list_view.inhibit_next_autoselect();
                 }
                 this.conversation_list_view.set_monitor(this.conversations);
+                if (is_leaving_search) {
+                    close_search_bar();
+                }
 
                 yield open_conversation_monitor(this.conversations, cancellable);
                 yield this.controller.process_pending_composers();
@@ -766,6 +774,9 @@ public class Application.MainWindow :
                                          bool inhibit_autoselect = false)
         requires (to_select != NONE) {
         if (this.merged_view != to_select) {
+            bool is_leaving_search = (
+                to_select != SEARCH && this.is_search_shown
+            );
             close_selected();
 
             select_account(null);
@@ -786,6 +797,9 @@ public class Application.MainWindow :
             debug("Merged view selected: %s", to_select.to_string());
 
             update_merged_monitors();
+            if (is_leaving_search) {
+                close_search_bar();
+            }
 
             yield this.controller.process_pending_composers();
         }
@@ -793,6 +807,18 @@ public class Application.MainWindow :
         this.outer_view.show_content = false;
         this.inner_view.show_content = true;
         update_headerbar();
+    }
+
+    /**
+     * Closes the search bar after something else was selected.
+     *
+     * Otherwise the filters would seem to apply to that. It stays open if
+     * the query was only deleted to enter another one.
+     */
+    private void close_search_bar() {
+        if (this.search_bar.entry.text != "") {
+            this.search_bar.search_mode_enabled = false;
+        }
     }
 
     /** Determines if a folder is selected or part of the merged view. */
@@ -1005,6 +1031,13 @@ public class Application.MainWindow :
             is_supported_by_all &= is_supported(folder);
         }
         return is_supported_by_all;
+    }
+
+    private static bool is_marking_supported(Geary.Folder folder) {
+        // Search results may be from any folder, but can still be marked
+        return (
+            folder is Geary.FolderSupport.Mark || folder.used_as == SEARCH
+        );
     }
 
     /** Selects the given account, folder and conversations. */
@@ -1280,8 +1313,35 @@ public class Application.MainWindow :
         this.conversation_list_view.search_changed();
         this.select_merged_view.begin(SEARCH);
         foreach (var context in this.accounts) {
-            if (queries.has_key(context)) {
+            if (queries.has_key(context) && context.account.is_open()) {
                 context.search.update_query(queries.get(context));
+            }
+        }
+    }
+
+    /**
+     * Searches again if accounts or folders have been added meanwhile.
+     *
+     * This does nothing for accounts where that doesn't change anything.
+     */
+    private void update_search_queries() {
+        if (this.merged_view != SEARCH) {
+            return;
+        }
+        foreach (var context in this.accounts) {
+            if (!context.account.is_open()) {
+                // Done once it has its folders
+                continue;
+            }
+            try {
+                var query = new_search_query(
+                    context, this.search_bar.entry.text
+                );
+                if (query != null) {
+                    context.search.update_query(query);
+                }
+            } catch (GLib.Error error) {
+                handle_error(context.account.information, error);
             }
         }
     }
@@ -1391,9 +1451,7 @@ public class Application.MainWindow :
             this.accounts.add(to_add);
             update_search_accounts();
             update_merged_monitors();
-            if (this.merged_view == SEARCH) {
-                start_merged_search(this.search_bar.entry.text);
-            }
+            update_search_queries();
         }
     }
 
@@ -2257,7 +2315,9 @@ public class Application.MainWindow :
             context,
             quote ?? ""
         );
-        this.controller.present_composer(composer);
+        if (composer != null) {
+            this.controller.present_composer(composer);
+        }
     }
 
     private async void create_composer_from_viewer(Composer.Widget.ContextType type) {
@@ -2480,7 +2540,7 @@ public class Application.MainWindow :
                                         Geary.Email email) {
         if (conversation in this.conversation_list_view.selected) {
             update_mark_actions(
-                is_action_supported((f) => f is Geary.FolderSupport.Mark)
+                is_action_supported(is_marking_supported)
             );
         }
     }
@@ -2546,7 +2606,7 @@ public class Application.MainWindow :
 
         bool mark_enabled = (
             sensitive &&
-            is_action_supported((f) => f is Geary.FolderSupport.Mark)
+            is_action_supported(is_marking_supported)
         );
         foreach (var actions in this.folder_conversation_actions) {
             actions.set_menu_sensitive(sensitive);
@@ -2921,6 +2981,8 @@ public class Application.MainWindow :
 
     private void on_folders_available(Gee.Collection<FolderContext> available) {
         add_folders(available);
+        // The query may be for one of these
+        update_search_queries();
     }
 
     private void on_folders_unavailable(Gee.Collection<FolderContext> unavailable) {
@@ -3019,6 +3081,8 @@ public class Application.MainWindow :
             }
             if (!email.is_selection && shows_folder(location)) {
                 // It wasn't selected before, so leave that alone
+            } else if (location.used_as == SEARCH && !shows_folder(location)) {
+                // The search was closed, so there is nothing to see there
             } else if (email.conversations.size > 1) {
                 this.show_conversations.begin(
                     location, email.conversations, false
@@ -3130,32 +3194,19 @@ public class Application.MainWindow :
     }
 
     private void on_folder_selected(Geary.Folder? folder) {
-        bool is_leaving_search = (
-            folder != null &&
-            folder.used_as != SEARCH &&
-            this.is_search_shown
-        );
         if (folder != null &&
             folder.used_as == INBOX &&
             this.selected_actual_folder != folder) {
             this.application.config.all_inboxes = false;
         }
         this.select_folder.begin(get_preferred_folder(folder), true);
-        if (is_leaving_search) {
-            // Otherwise the filters would seem to apply to this folder
-            this.search_bar.search_mode_enabled = false;
-        }
     }
 
     private void on_merged_view_selected(MergedView view) {
         if (view == INBOXES && this.merged_view != INBOXES) {
             this.application.config.all_inboxes = true;
         }
-        bool is_leaving_search = view != SEARCH && this.is_search_shown;
         this.select_merged_view.begin(view);
-        if (is_leaving_search) {
-            this.search_bar.search_mode_enabled = false;
-        }
     }
 
     private void on_merged_view_activated(MergedView view) {

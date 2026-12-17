@@ -25,6 +25,9 @@ namespace Geary.GmailApi.Search {
                               LabelForFolder label_for) {
         string[] parts = {};
         foreach (var term in expression) {
+            if (is_unknown_exclusion(term, label_for)) {
+                continue;
+            }
             string? part = term_to_query(term, label_for);
             if (part == null) {
                 return null;
@@ -32,6 +35,25 @@ namespace Geary.GmailApi.Search {
             parts += part;
         }
         return parts.length == 0 ? null : string.joinv(" ", parts);
+    }
+
+    /**
+     * Determines if a term excludes labels that don't exist.
+     *
+     * That makes no difference, and is likely when searching several
+     * accounts, since others may have the label.
+     */
+    private bool is_unknown_exclusion(SearchQuery.Term term,
+                                      LabelForFolder label_for) {
+        var folders = term as SearchQuery.EmailFolderTerm;
+        return (
+            folders != null &&
+            folders.is_negated &&
+            !folders.is_anywhere &&
+            !Geary.traverse(folders.folders).any(
+                (path) => label_for(path) != null
+            )
+        );
     }
 
     private string? term_to_query(SearchQuery.Term term,
