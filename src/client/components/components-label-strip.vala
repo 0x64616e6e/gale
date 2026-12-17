@@ -247,7 +247,9 @@ public class Components.LabelStrip : Gtk.Widget {
         /// Translators: Shown after a conversation's first labels if
         /// there's no space for them all, the substitution is the
         /// number of labels not shown
-        this.more_layout.set_text(_("+%d").printf(count), -1);
+        string text = _("+%d").printf(count);
+        // The sign would otherwise go to the other side in RTL layouts
+        this.more_layout.set_text("\u200e" + text, -1);
         return get_text_width(this.more_layout) + PADDING_X * 2;
     }
 

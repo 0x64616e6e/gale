@@ -181,6 +181,10 @@ row.conversation-list swipe-backdrop.read.armed {
   border-radius: 999px;
   font-weight: normal;
 }
+/* The accent colour may not be visible on that of the label */
+.geary-label-chip button:focus-visible {
+  outline-color: color-mix(in srgb, currentColor 80%, transparent);
+}
 .geary-label-chip button:first-child:dir(ltr),
 .geary-label-chip button:last-child:dir(rtl) {
   padding-left: 10px;
