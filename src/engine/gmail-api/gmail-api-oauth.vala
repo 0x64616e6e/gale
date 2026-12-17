@@ -395,8 +395,10 @@ internal class Geary.GmailApi.OAuthTokenSource :
     }
 
     /** {@inheritDoc} */
-    public Logging.Source? logging_parent { get { return _logging_parent; } }
-    private weak Logging.Source? _logging_parent = null;
+    public Logging.Source? logging_parent {
+        owned get { return (Logging.Source?) this._logging_parent.get(); }
+    }
+    private GLib.WeakRef _logging_parent = GLib.WeakRef(null);
 
     /** The OAuth client being used. */
     public OAuthClient client { get; private set; }
@@ -532,7 +534,7 @@ internal class Geary.GmailApi.OAuthTokenSource :
 
     /** Sets the source's logging parent. */
     internal void set_logging_parent(Logging.Source parent) {
-        this._logging_parent = parent;
+        this._logging_parent.set(parent);
     }
 
     private async void refresh(string refresh_token,

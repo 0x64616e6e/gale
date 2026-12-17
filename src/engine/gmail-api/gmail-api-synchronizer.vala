@@ -206,7 +206,10 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
     }
 
     /** {@inheritDoc} */
-    public Logging.Source? logging_parent { get { return this.account; } }
+    public Logging.Source? logging_parent {
+        owned get { return (Logging.Source?) this._logging_parent.get(); }
+    }
+    private GLib.WeakRef _logging_parent = GLib.WeakRef(null);
 
     /** Fired when a sync completes successfully. */
     public signal void synced();
@@ -249,6 +252,7 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
 
     public Synchronizer(Account account, RestClient client, Store store) {
         this.account = account;
+        this._logging_parent.set(account);
         this.client = client;
         this.store = store;
         // Rescheduled after each sync, so polls never overlap

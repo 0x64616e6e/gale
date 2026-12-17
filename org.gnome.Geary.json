@@ -75,25 +75,6 @@
             ]
         },
         {
-            "name": "gspell",
-            "buildsystem": "meson",
-            "config-opts": [
-                "-Dgspell_app=false",
-                "-Dgtk_doc=false"
-            ],
-            "sources": [
-                {
-                    "type": "git",
-                    "url": "https://gitlab.gnome.org/GNOME/gspell.git",
-                    "branch": "master"
-                }
-            ],
-            "cleanup": [
-                "/bin",
-                "/share"
-            ]
-        },
-        {
             "name": "libical",
             "buildsystem": "cmake-ninja",
             "config-opts": [
@@ -121,7 +102,10 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://launchpad.net/intltool/trunk/0.51.0/+download/intltool-0.51.0.tar.gz",
+                    "url": "https://deb.debian.org/debian/pool/main/i/intltool/intltool_0.51.0.orig.tar.gz",
+                    "mirror-urls": [
+                        "https://launchpad.net/intltool/trunk/0.51.0/+download/intltool-0.51.0.tar.gz"
+                    ],
                     "sha256": "67c74d94196b153b774ab9f89b2fa6c6ba79352407037c8c14d5aeb334e959cd"
                 }
             ],
@@ -141,6 +125,7 @@
                 "-DENABLE_GTK_DOC=OFF",
                 "-DENABLE_INSTALLED_TESTS=OFF",
                 "-DENABLE_INTROSPECTION=ON",
+                "-DENABLE_OAUTH2_WEBKITGTK=OFF",
                 "-DENABLE_VALA_BINDINGS=ON",
                 "-DENABLE_WEATHER=OFF",
                 "-DWITH_LIBDB=OFF",
@@ -211,7 +196,7 @@
                 {
                     "type": "git",
                     "url": "https://github.com/jstedfast/gmime.git",
-                    "branch": "master"
+                    "branch": "gmime-3-2"
                 },
                 {
                     "type": "patch",
@@ -285,20 +270,17 @@
             ]
         },
         {
-            "name": "libhandy",
+            "name": "libspelling",
             "buildsystem": "meson",
             "config-opts": [
-                "-Dexamples=false",
-                "-Dtests=false",
-                "-Dglade_catalog=disabled",
                 "-Dintrospection=enabled",
                 "-Dvapi=true",
-                "-Dgtk_doc=false"
+                "-Ddocs=false"
             ],
             "sources": [
                 {
                     "type": "git",
-                    "url": "https://gitlab.gnome.org/GNOME/libhandy.git",
+                    "url": "https://gitlab.gnome.org/GNOME/libspelling.git",
                     "branch": "main"
                 }
             ]
@@ -308,6 +290,8 @@
             "buildsystem": "meson",
             "build-options": {
                 "test-args": [
+                    "--env=WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1",
+                    "--env=GIO_USE_PROXY_RESOLVER=dummy",
                     "--share=ipc",
                     "--socket=x11",
                     "--socket=wayland",

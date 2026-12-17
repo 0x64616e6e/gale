@@ -16,17 +16,6 @@ namespace Util.Gtk {
     public const int PROGRESS_PULSE_TIMEOUT_MSEC = 250;
 
     /**
-     * Given an HTML-style color spec, parses the color and sets it to
-     * the source RGB of the Cairo context. (Borrowed from Shotwell.)
-     */
-    public void set_source_color_from_string(Cairo.Context ctx, string spec) {
-        Gdk.RGBA rgba = Gdk.RGBA();
-        if (!rgba.parse(spec))
-            error("Can't parse color %s", spec);
-        ctx.set_source_rgb(rgba.red, rgba.green, rgba.blue);
-    }
-
-    /**
      * Returns whether the close button is at the end of the headerbar.
      */
     bool close_button_at_end() {
@@ -85,10 +74,9 @@ namespace Util.Gtk {
      */
     public inline int get_border_box_height(global::Gtk.Widget widget) {
         global::Gtk.StyleContext style = widget.get_style_context();
-        global::Gtk.StateFlags flags = style.get_state();
-        global::Gtk.Border margin = style.get_margin(flags);
+        global::Gtk.Border margin = style.get_margin();
 
-        return widget.get_allocated_height() - margin.top - margin.bottom;
+        return widget.get_height() - margin.top - margin.bottom;
     }
 
     /**
@@ -216,15 +204,6 @@ namespace Util.Gtk {
             new_url = url.substring(0,40) + "…" + url.substring(-40);
         }
         return new_url;
-    }
-
-    public Gdk.RGBA rgba(double red, double green, double blue, double alpha) {
-        return Gdk.RGBA() {
-            red = red,
-            green = green,
-            blue = blue,
-            alpha = alpha
-        };
     }
 
     /* Connect this to Gtk.Widget.query_tooltip signal, will only show tooltip if label ellipsized */

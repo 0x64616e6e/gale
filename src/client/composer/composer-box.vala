@@ -12,7 +12,7 @@
  * Adding a composer to this container places it in {@link
  * Widget.PresentationMode.PANED} mode.
  */
-public class Composer.Box : Gtk.Frame, Container {
+public class Composer.Box : Gtk.Frame, Composer.Container {
 
     static construct {
         set_css_name("geary-composer-box");
@@ -21,7 +21,7 @@ public class Composer.Box : Gtk.Frame, Container {
 
     /** {@inheritDoc} */
     public Gtk.ApplicationWindow? top_window {
-        get { return get_toplevel() as Gtk.ApplicationWindow; }
+        get { return get_root() as Gtk.ApplicationWindow; }
     }
 
     /** {@inheritDoc} */
@@ -41,13 +41,12 @@ public class Composer.Box : Gtk.Frame, Container {
         this.headerbar = headerbar;
         this.headerbar.set_conversation_header(composer.header);
 
-        get_style_context().add_class("geary-composer-box");
+        add_css_class("geary-composer-box");
         this.halign = Gtk.Align.FILL;
         this.vexpand = true;
         this.vexpand_set = true;
 
-        add(this.composer);
-        show();
+        this.child = this.composer;
     }
 
     /** {@inheritDoc} */
@@ -55,7 +54,7 @@ public class Composer.Box : Gtk.Frame, Container {
         vanished();
 
         this.headerbar.remove_conversation_header(composer.header);
-        remove(this.composer);
+        this.child = null;
         destroy();
     }
 

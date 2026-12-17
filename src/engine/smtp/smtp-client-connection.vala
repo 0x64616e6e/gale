@@ -21,8 +21,10 @@ internal class Geary.Smtp.ClientConnection : BaseObject, Logging.Source {
     }
 
     /** {@inheritDoc} */
-    public Logging.Source? logging_parent { get { return _logging_parent; } }
-    private weak Logging.Source? _logging_parent = null;
+    public Logging.Source? logging_parent {
+        owned get { return (Logging.Source?) this._logging_parent.get(); }
+    }
+    private GLib.WeakRef _logging_parent = GLib.WeakRef(null);
 
     private Geary.Endpoint endpoint;
     private IOStream? cx = null;
@@ -127,7 +129,7 @@ internal class Geary.Smtp.ClientConnection : BaseObject, Logging.Source {
         // In the case of DATA, want to receive an intermediate response code, specifically 354
         Response response = yield transaction_async(new Request(Command.DATA), cancellable);
         if (response.code.is_start_data()) {
-            debug("SMTP Data: <%z>", data.size);
+            debug("SMTP Data: <%" + size_t.FORMAT + ">", data.size);
 
             // ready to go, send and commit
             yield Stream.write_all_async(this.douts, data, cancellable);
@@ -304,7 +306,7 @@ internal class Geary.Smtp.ClientConnection : BaseObject, Logging.Source {
 
     /** Sets the service's logging parent. */
     internal void set_logging_parent(Logging.Source parent) {
-        this._logging_parent = parent;
+        this._logging_parent.set(parent);
     }
 
     private void set_data_streams(IOStream stream) {

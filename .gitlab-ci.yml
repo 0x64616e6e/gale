@@ -66,16 +66,16 @@ build.container.fedora@x86_64:
       gnutls-utils
       gsettings-desktop-schemas
       gsound-devel
-      gspell-devel
-      gtk3-devel
+      gtk4-devel
       iso-codes-devel
       itstool
       json-glib-devel
+      libadwaita-devel
       libgee-devel
-      libhandy1-devel
       libicu-devel
       libpeas-devel
       libsecret-devel
+      libspelling-devel
       libstemmer-devel
       libunwind-devel
       libxml2-devel
@@ -85,7 +85,7 @@ build.container.fedora@x86_64:
       pinentry-gnome3
       sqlite-devel
       vala
-      webkit2gtk4.1-devel
+      webkitgtk6.0-devel
       Xvfb
 
 .fedora.container.common:
@@ -94,7 +94,7 @@ build.container.fedora@x86_64:
     # release branch name to ensure that a new image will
     # be created, tailored for the stable branch.
     BRANCH_NAME: 'main'
-    CONTAINER_TAG: '2025-12-12.0'
+    CONTAINER_TAG: '2026-12-07.0'
     FEDORA_VERSION: latest
     # Derive FDO variables from this automatically.
     # DO NOT edit, instead change the variables above

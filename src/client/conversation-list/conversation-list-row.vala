@@ -82,6 +82,18 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
 
     }
 
+    public override void dispose() {
+        Gtk.Widget? child = get_first_child();
+        while (child != null) {
+            Gtk.Widget? next = child.get_next_sibling();
+            if (child is Gtk.Popover) {
+                child.unparent();
+            }
+            child = next;
+        }
+        base.dispose();
+    }
+
     internal void set_selection_enabled(bool enabled) {
         if (enabled) {
             set_button_active(this.is_selected());
@@ -110,10 +122,10 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
     private void set_button_active(bool active) {
         this.selected_button.set_active(active);
         if (active) {
-            this.get_style_context().add_class("selected");
+            this.add_css_class("selected");
             this.set_state_flags(Gtk.StateFlags.SELECTED, false);
         } else {
-            this.get_style_context().remove_class("selected");
+            this.remove_css_class("selected");
             this.unset_state_flags(Gtk.StateFlags.SELECTED);
         }
     }
@@ -134,9 +146,9 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
 
     private void update_flags(Geary.Email? email) {
         if (conversation.is_unread()) {
-            get_style_context().add_class("unread");
+            add_css_class("unread");
         } else {
-            get_style_context().remove_class("unread");
+            remove_css_class("unread");
         }
 
         if (conversation.is_flagged()) {

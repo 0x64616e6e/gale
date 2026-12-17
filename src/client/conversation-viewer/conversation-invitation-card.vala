@@ -60,8 +60,8 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
     private Gtk.Button remove_button = new Gtk.Button.with_mnemonic(
         _("_Remove from Calendar")
     );
-    private Gtk.ComboBoxText calendar_chooser = new Gtk.ComboBoxText();
-    private Gtk.Spinner spinner = new Gtk.Spinner();
+    private Gtk.DropDown calendar_chooser = new Gtk.DropDown(null, null);
+    private Adw.Spinner spinner = new Adw.Spinner();
     private Gtk.Label status = new Gtk.Label(null);
 
 
@@ -129,17 +129,17 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
     }
 
     private void build_ui() {
-        get_style_context().add_class(CARD_CLASS);
-        set_shadow_type(NONE);
+        add_css_class(CARD_CLASS);
         this.hexpand = true;
 
         var icon = new Gtk.Image.from_icon_name(
-            "x-office-calendar-symbolic", DND
+            "x-office-calendar-symbolic"
         );
+        icon.pixel_size = 32;
         icon.valign = START;
-        icon.get_style_context().add_class("dim-label");
+        icon.add_css_class("dim-label");
 
-        this.title.get_style_context().add_class("title");
+        this.title.add_css_class("title");
         foreach (var label in new Gtk.Label[] {
                 this.title, this.when, this.location,
                 this.people, this.conflicts, this.status
@@ -149,17 +149,16 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
             label.wrap_mode = WORD_CHAR;
             label.selectable = true;
             label.can_focus = false;
-            label.no_show_all = true;
+            label.visible = false;
         }
-        this.people.get_style_context().add_class("dim-label");
-        this.status.get_style_context().add_class("dim-label");
+        this.people.add_css_class("dim-label");
+        this.status.add_css_class("dim-label");
         this.join.halign = START;
-        this.join.no_show_all = true;
 
-        this.responses.get_style_context().add_class("linked");
-        this.responses.add(this.accept);
-        this.responses.add(this.tentative);
-        this.responses.add(this.decline);
+        this.responses.add_css_class("linked");
+        this.responses.append(this.accept);
+        this.responses.append(this.tentative);
+        this.responses.append(this.decline);
         this.accept.clicked.connect(() => respond.begin(ACCEPTED));
         this.tentative.clicked.connect(() => respond.begin(TENTATIVE));
         this.decline.clicked.connect(() => respond.begin(DECLINED));
@@ -169,22 +168,15 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
         this.calendar_chooser.tooltip_text = _("Calendar");
         this.calendar_chooser.halign = END;
         this.calendar_chooser.hexpand = true;
-        this.calendar_chooser.no_show_all = true;
-        this.calendar_chooser.changed.connect(on_calendar_changed);
+        this.calendar_chooser.notify["selected"].connect(on_calendar_changed);
 
-        this.actions.add(this.going);
-        this.actions.add(this.responses);
-        this.actions.add(this.add_button);
-        this.actions.add(this.remove_button);
-        this.actions.add(this.spinner);
-        this.actions.add(this.calendar_chooser);
+        this.actions.append(this.going);
+        this.actions.append(this.responses);
+        this.actions.append(this.add_button);
+        this.actions.append(this.remove_button);
+        this.actions.append(this.spinner);
+        this.actions.append(this.calendar_chooser);
         this.actions.margin_top = 6;
-        // Show the buttons before hiding their box from show_all(),
-        // which does nothing to a widget with no_show_all set.
-        this.responses.show_all();
-        foreach (var child in this.actions.get_children()) {
-            child.no_show_all = true;
-        }
 
         var grid = new Gtk.Grid();
         grid.column_spacing = 12;
@@ -198,8 +190,7 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
             widget.hexpand = true;
             grid.attach(widget, 1, row++, 1, 1);
         }
-        grid.show_all();
-        add(grid);
+        this.child = grid;
     }
 
     private void update_details() {
@@ -320,7 +311,7 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
         );
         if (found.is_empty) {
             update_label(this.conflicts, _("No conflicts in your calendars"));
-            this.conflicts.get_style_context().add_class("dim-label");
+            this.conflicts.add_css_class("dim-label");
             return;
         }
 
@@ -347,7 +338,7 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
         /// Translators: The string substitution is a list of events
         /// that overlap with a meeting invitation.
         update_label(this.conflicts, _("Overlaps with %s").printf(text));
-        this.conflicts.get_style_context().add_class("warning");
+        this.conflicts.add_css_class("warning");
     }
 
     private async void respond(Calendar.Invitation.Response response) {
@@ -614,30 +605,31 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
     }
 
     private void update_calendar_chooser() {
-        this.calendar_chooser.changed.disconnect(on_calendar_changed);
-        this.calendar_chooser.remove_all();
+        this.calendar_chooser.notify["selected"].disconnect(on_calendar_changed);
+        var names = new Gtk.StringList(null);
+        uint selected = Gtk.INVALID_LIST_POSITION;
         foreach (var calendar in this.writable) {
             string label = calendar.display_name;
             if (calendar.account_name != null &&
                 calendar.account_name != label) {
                 label = "%s (%s)".printf(label, calendar.account_name);
             }
-            this.calendar_chooser.append(calendar.source.get_uid(), label);
+            if (calendar == this.calendar) {
+                selected = names.get_n_items();
+            }
+            names.append(label);
         }
-        if (this.calendar != null) {
-            this.calendar_chooser.active_id = this.calendar.source.get_uid();
-        }
-        this.calendar_chooser.changed.connect(on_calendar_changed);
+        this.calendar_chooser.model = names;
+        this.calendar_chooser.selected = selected;
+        this.calendar_chooser.notify["selected"].connect(on_calendar_changed);
     }
 
     private void on_calendar_changed() {
-        string? id = this.calendar_chooser.active_id;
-        foreach (var calendar in this.writable) {
-            if (calendar.source.get_uid() == id) {
-                this.calendar = calendar;
-                break;
-            }
+        uint selected = this.calendar_chooser.selected;
+        if (selected >= this.writable.size) {
+            return;
         }
+        this.calendar = this.writable[(int) selected];
         this.reload_event_status.begin();
     }
 
@@ -657,7 +649,6 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
 
     private void set_busy(bool is_busy) {
         this.is_busy = is_busy;
-        this.spinner.active = is_busy;
         update_actions();
     }
 
@@ -672,9 +663,9 @@ internal class ConversationInvitationCard : Gtk.Frame, Geary.BaseInterface {
 
     private static void set_selected(Gtk.Widget button, bool selected) {
         if (selected) {
-            button.get_style_context().add_class(SELECTED_CLASS);
+            button.add_css_class(SELECTED_CLASS);
         } else {
-            button.get_style_context().remove_class(SELECTED_CLASS);
+            button.remove_css_class(SELECTED_CLASS);
         }
     }
 

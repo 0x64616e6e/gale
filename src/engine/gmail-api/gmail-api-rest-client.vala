@@ -57,8 +57,10 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
     }
 
     /** {@inheritDoc} */
-    public Logging.Source? logging_parent { get { return _logging_parent; } }
-    private weak Logging.Source? _logging_parent = null;
+    public Logging.Source? logging_parent {
+        owned get { return (Logging.Source?) this._logging_parent.get(); }
+    }
+    private GLib.WeakRef _logging_parent = GLib.WeakRef(null);
 
     /** Fired when authentication fails even after refreshing the token. */
     public signal void authentication_failed();
@@ -144,7 +146,7 @@ internal class Geary.GmailApi.RestClient : BaseObject, Logging.Source {
 
     /** Sets the client's logging parent. */
     internal void set_logging_parent(Logging.Source parent) {
-        this._logging_parent = parent;
+        this._logging_parent.set(parent);
     }
 
     private async Json.Node? send_request(string method,
