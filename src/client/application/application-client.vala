@@ -765,10 +765,12 @@ public class Application.Client : Adw.Application {
             if (select_conversations == null || select_conversations.is_empty) {
                 main.select_folder.begin(select_folder, true);
             } else {
+                // Not what was asked for, so it must not be marked as
+                // read just because it is shown here as well
                 main.show_conversations.begin(
                     select_folder,
                     select_conversations,
-                    true
+                    false
                 );
             }
         }
