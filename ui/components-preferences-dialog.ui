@@ -1,18 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <template class="ComponentsPreferencesDialog" parent="AdwPreferencesDialog">
+    <property name="search-enabled">True</property>
     <child>
       <object class="AdwPreferencesPage">
         <!-- Translators: Preferences page title -->
-        <property name="title" translatable="yes">Preferences</property>
-        <property name="icon-name">preferences-other-symbolic</property>
+        <property name="title" translatable="yes">General</property>
+        <property name="icon-name">preferences-system-symbolic</property>
 
         <child>
           <object class="AdwPreferencesGroup">
+            <!-- Translators: Preferences group title -->
+            <property name="title" translatable="yes">Reading</property>
             <child>
               <object class="AdwSwitchRow" id="autoselect_row">
                 <!-- Translators: Preferences label -->
                 <property name="title" translatable="yes">_Automatically Select Next Message</property>
+                <!-- Translators: Preferences label, explains "Automatically Select Next Message" -->
+                <property name="subtitle" translatable="yes">Open another conversation when the current one is archived or deleted, and the newest one when opening a folder</property>
                 <property name="use-underline">True</property>
               </object>
             </child>
@@ -20,22 +25,8 @@
               <object class="AdwSwitchRow" id="display_preview_row">
                 <!-- Translators: Preferences label -->
                 <property name="title" translatable="yes">_Display Conversation Preview</property>
-                <property name="use-underline">True</property>
-              </object>
-            </child>
-            <child>
-              <object class="AdwSwitchRow" id="single_key_shortcuts_row">
-                <!-- Translators: Preferences label -->
-                <property name="title" translatable="yes">Use _single key email shortcuts</property>
-                <property name="tooltip-text" translatable="yes">Enable keyboard shortcuts for email actions that do not require pressing &lt;Ctrl&gt;</property>
-                <property name="use-underline">True</property>
-              </object>
-            </child>
-            <child>
-              <object class="AdwSwitchRow" id="startup_notifications_row">
-                <!-- Translators: Preferences label -->
-                <property name="title" translatable="yes">_Watch for new mail when closed</property>
-                <property name="tooltip-text" translatable="yes">Geary will keep running after all windows are closed</property>
+                <!-- Translators: Preferences label, explains "Display Conversation Preview" -->
+                <property name="subtitle" translatable="yes">Show the beginning of the latest message in the conversation list</property>
                 <property name="use-underline">True</property>
               </object>
             </child>
@@ -44,6 +35,29 @@
                 <!-- Translators: Preferences label -->
                 <property name="title" translatable="yes">Always _Load Images</property>
                 <property name="subtitle" translatable="yes">Showing remote images allows the sender to track you</property>
+                <property name="use-underline">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+
+        <child>
+          <object class="AdwPreferencesGroup">
+            <!-- Translators: Preferences group title -->
+            <property name="title" translatable="yes">Behavior</property>
+            <child>
+              <object class="AdwSwitchRow" id="startup_notifications_row">
+                <!-- Translators: Preferences label -->
+                <property name="title" translatable="yes">_Watch for New Mail When Closed</property>
+                <property name="subtitle" translatable="yes">Geary will keep running after all windows are closed</property>
+                <property name="use-underline">True</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="single_key_shortcuts_row">
+                <!-- Translators: Preferences label -->
+                <property name="title" translatable="yes">Use _Single Key Email Shortcuts</property>
+                <property name="subtitle" translatable="yes">Enable keyboard shortcuts for email actions that do not require pressing Ctrl</property>
                 <property name="use-underline">True</property>
               </object>
             </child>
