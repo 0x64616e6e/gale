@@ -605,18 +605,21 @@ internal class Geary.GmailApi.SpamTrashFolder : Folder, FolderSupport.Empty {
  */
 internal class Geary.GmailApi.LabelRevokable : Geary.Revokable {
 
-    /** Time after which the change can no longer be undone. */
+    /** Time after which the change is committed if not done already. */
     private const int COMMIT_TIMEOUT_SEC = 60;
 
     private weak Synchronizer synchronizer;
     private Gee.Collection<EmailIdentifier> ids;
     private LabelChange change;
+    private bool is_committed;
 
 
     public LabelRevokable(Synchronizer synchronizer,
                           Gee.Collection<EmailIdentifier> ids,
-                          LabelChange change) {
-        base(COMMIT_TIMEOUT_SEC);
+                          LabelChange change,
+                          bool is_committed = false) {
+        base(is_committed ? 0 : COMMIT_TIMEOUT_SEC);
+        this.is_committed = is_committed;
         this.synchronizer = synchronizer;
         this.ids = ids;
         this.change = change;
@@ -633,9 +636,15 @@ internal class Geary.GmailApi.LabelRevokable : Geary.Revokable {
 
     protected override async void internal_commit_async(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        // Already applied
+        // Already applied. The client commits as soon as a command was
+        // executed, so offer another one or it could never be undone.
         set_invalid();
-        notify_committed(null);
+        Synchronizer? synchronizer = this.synchronizer;
+        notify_committed(
+            synchronizer != null && !this.is_committed
+            ? new LabelRevokable(synchronizer, this.ids, this.change, true)
+            : null
+        );
     }
 
 }
