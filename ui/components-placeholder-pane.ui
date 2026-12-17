@@ -6,17 +6,21 @@
     <property name="valign">center</property>
     <property name="hexpand">True</property>
     <property name="vexpand">True</property>
+    <property name="spacing">6</property>
     <child>
       <object class="GtkImage" id="placeholder_image">
-        <property name="pixel_size">72</property>
+        <property name="pixel_size">64</property>
+        <property name="margin-bottom">6</property>
         <property name="icon_name">image-x-generic-symbolic</property>
       </object>
     </child>
     <child>
       <object class="GtkLabel" id="title_label">
         <property name="label">Mea navis volitans</property>
+        <property name="wrap">True</property>
+        <property name="justify">center</property>
         <style>
-          <class name="title"/>
+          <class name="title-4"/>
         </style>
       </object>
     </child>
@@ -24,13 +28,11 @@
       <object class="GtkLabel" id="subtitle_label">
         <property name="label">Mea navis volitans anguillis plena est.</property>
         <property name="wrap">True</property>
-        <style>
-          <class name="subtitle"/>
-        </style>
+        <property name="justify">center</property>
       </object>
     </child>
     <style>
-      <class name="dim-label"/>
+      <class name="dimmed"/>
       <class name="geary-placeholder-pane"/>
     </style>
   </template>

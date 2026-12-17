@@ -26,6 +26,8 @@ public class FolderPopover : Gtk.Popover {
             search_entry.set_text("");
             invalidate_filter();
         });
+        // The entry handles Escape, so the popover doesn't get it
+        this.search_entry.stop_search.connect(() => popdown());
         config.bind("move-messages-on-tag", this.move_switch, "active");
     }
 
