@@ -361,13 +361,14 @@ public class Application.Client : Adw.Application {
         add_app_accelerators(Action.Application.HELP, { "F1" });
         add_app_accelerators(Action.Application.INSPECT, { "<Alt><Shift>I" });
         add_app_accelerators(Action.Application.NEW_WINDOW, { "<Ctrl><Shift>N" });
+        add_app_accelerators(Action.Application.PREFERENCES, { "<Ctrl>comma" });
         add_app_accelerators(Action.Application.QUIT, { "<Ctrl>Q" });
+        add_app_accelerators(
+            Action.Application.SHORTCUTS, { "<Ctrl>question", "<Ctrl>F1" }
+        );
 
         // Common window accels
         add_window_accelerators(Action.Window.CLOSE, { "<Ctrl>W" });
-        add_window_accelerators(
-            Action.Window.SHORTCUT_HELP, { "<Ctrl>F1", "<Ctrl>question" }
-        );
         add_window_accelerators(Action.Window.SHOW_MENU, { "F10" });
 
         // Common edit accels
@@ -375,21 +376,9 @@ public class Application.Client : Adw.Application {
         add_edit_accelerators(Action.Edit.REDO, { "<Ctrl><Shift>Z" });
         add_edit_accelerators(Action.Edit.UNDO, { "<Ctrl>Z" });
 
-        //XXX GTK4 key shortcut themes aren't supported yet: https://gitlab.gnome.org/GNOME/gtk/-/issues/1669#note_1735942
-#if 0
-        // Load Geary CSS for single key shortcuts
-        load_css(this.single_key_shortcuts,
-                 "resource:///org/gnome/Geary/single-key-shortcuts.css");
-        update_single_key_shortcuts();
-        this.config.notify[Configuration.SINGLE_KEY_SHORTCUTS].connect(
-            on_single_key_shortcuts_toggled
-        );
-#endif
-
         MainWindow.add_accelerators(this);
         Composer.Editor.add_accelerators(this);
         Composer.Widget.add_accelerators(this);
-        Components.Inspector.add_accelerators(this);
         Dialogs.ProblemDetailsDialog.add_accelerators(this);
 
         // Manually place a hold on the application otherwise the
@@ -523,22 +512,32 @@ public class Application.Client : Adw.Application {
     public async void show_about() {
         yield this.present();
 
-        Gtk.show_about_dialog(get_active_window(),
-            "program-name", NAME,
-            "comments", DESCRIPTION,
-            "authors", AUTHORS,
-            "copyright", string.join("\n", COPYRIGHT_1, COPYRIGHT_2),
-            "license-type", Gtk.License.LGPL_2_1,
-            "logo-icon-name", Config.APP_ID,
-            "version", Config.REVNO == "" ? Config.VERSION : "%s (%s)".printf(Config.VERSION, Config.REVNO),
-            "website", "https://gitlab.gnome.org/GNOME/geary/-/wikis",
-            "website-label", _("Visit the Geary web site"),
-            "title", _("About %s").printf(NAME),
-            // Translators: add your name and email address to receive
-            // credit in the About dialog For example: Yamada Taro
-            // <yamada.taro@example.com>
-            "translator-credits", _("translator-credits")
+        var about = new Adw.AboutDialog();
+        about.application_name = NAME;
+        about.application_icon = Config.APP_ID;
+        about.version = (
+            Config.REVNO == ""
+            ? Config.VERSION
+            : "%s (%s)".printf(Config.VERSION, Config.REVNO)
         );
+        about.comments = DESCRIPTION;
+        about.website = "https://gitlab.gnome.org/GNOME/geary/-/wikis";
+        about.developers = AUTHORS;
+        about.copyright = string.join("\n", COPYRIGHT_1, COPYRIGHT_2);
+        about.license_type = Gtk.License.LGPL_2_1;
+        // Translators: add your name and email address to receive
+        // credit in the About dialog For example: Yamada Taro
+        // <yamada.taro@example.com>
+        about.translator_credits = _("translator-credits");
+
+        var debug_info = new GLib.StringBuilder();
+        foreach (RuntimeDetail? detail in get_runtime_information()) {
+            debug_info.append_printf("%s: %s\n", detail.name, detail.value);
+        }
+        about.debug_info = debug_info.str;
+        about.debug_info_filename = "geary-debug-info.txt";
+
+        about.present(get_active_main_window());
     }
 
     public async void show_accounts() {
@@ -659,7 +658,7 @@ public class Application.Client : Adw.Application {
             this.inspector = new Components.Inspector(this);
             this.inspector.close_request.connect(() => {
                 this.inspector = null;
-                return true;
+                return Gdk.EVENT_PROPAGATE;
             });
 
             // Create a new window group for the inspector so it is
@@ -928,7 +927,7 @@ public class Application.Client : Adw.Application {
         focus_controller.enter.connect(on_main_window_focus_enter);
         ((Gtk.Widget) window).add_controller(focus_controller);
         if (select_first_inbox) {
-            if (!window.select_first_inbox(true)) {
+            if (!window.select_first_inbox(false)) {
                 // The first inbox wasn't selected, so the account is
                 // likely still loading folders after being
                 // opened. Add a listener to try again later.
@@ -996,12 +995,8 @@ public class Application.Client : Adw.Application {
         }
 
         if (first_run) {
-            yield show_accounts();
-            if (!this.engine.has_accounts) {
-                // No accounts were added after showing the accounts
-                // editor, so nothing else to do but exit.
-                quit();
-            }
+            // The main window lets people know what to do
+            yield this.present();
         }
     }
 
@@ -1117,34 +1112,6 @@ public class Application.Client : Adw.Application {
         set_accels_for_action("app." + action, accelerators);
     }
 
-        //XXX GTK4 key shortcut themes aren't supported yet: https://gitlab.gnome.org/GNOME/gtk/-/issues/1669#note_1735942
-#if 0
-    private void update_single_key_shortcuts() {
-        if (this.config.single_key_shortcuts) {
-            Gtk.StyleContext.add_provider_for_display(
-                Gdk.Display.get_default(),
-                this.single_key_shortcuts,
-                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-            );
-        } else {
-            Gtk.StyleContext.remove_provider_for_display(
-                Gdk.Display.get_default(),
-                this.single_key_shortcuts
-            );
-        }
-    }
-#endif
-
-    private void load_css(Gtk.CssProvider provider, string resource_uri) {
-        provider.parsing_error.connect(on_css_parse_error);
-        try {
-            var file = GLib.File.new_for_uri(resource_uri);
-            provider.load_from_file(file);
-        } catch (GLib.Error error) {
-            warning("Could not load CSS: %s", error.message);
-        }
-    }
-
     private string get_geary_home_dir_name() {
         // Return the standard name if running a release build or
         // running under Flatpak, otherwise append the build profile
@@ -1249,7 +1216,7 @@ public class Application.Client : Adw.Application {
         Gee.BidirSortedSet<Geary.Folder>? available,
         Gee.BidirSortedSet<Geary.Folder>? unavailable
     ) {
-        if (get_active_main_window().select_first_inbox(true)) {
+        if (get_active_main_window().select_first_inbox(false)) {
             // The handler has done its job, so disconnect it
             account.folders_available_unavailable.disconnect(
                 on_folders_first_available
@@ -1280,29 +1247,6 @@ public class Application.Client : Adw.Application {
         // quit here.
         if (!this.is_background_service && get_windows().length() == 0) {
             quit();
-        }
-    }
-
-    //XXX GTK4 key shortcut themes aren't supported yet: https://gitlab.gnome.org/GNOME/gtk/-/issues/1669#note_1735942
-#if 0
-    private void on_single_key_shortcuts_toggled() {
-        update_single_key_shortcuts();
-    }
-#endif
-
-    private void on_css_parse_error(Gtk.CssProvider provider, Gtk.CssSection section, GLib.Error error) {
-        var start = section.get_start_location();
-        var end = section.get_end_location();
-        if (start.lines == end.lines) {
-            warning(
-                "Error parsing %s:%"+size_t.FORMAT+": %s",
-                section.get_file().get_uri(), start.lines, error.message
-            );
-        } else {
-            warning(
-                "Error parsing %s:%"+size_t.FORMAT+"-%"+size_t.FORMAT+": %s",
-                section.get_file().get_uri(), start.lines, end.lines, error.message
-            );
         }
     }
 }

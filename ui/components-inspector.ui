@@ -5,8 +5,27 @@
     <property name="default-height">500</property>
 
     <child>
-      <object class="GtkEventControllerKey">
-        <signal name="key-pressed" handler="on_key_pressed"/>
+      <!-- Not application accelerators since those take precedence over
+           the search entry -->
+      <object class="GtkShortcutController">
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">Escape</property>
+            <property name="action">action(win.inspector-close)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">space</property>
+            <property name="action">action(win.toggle-play)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">&lt;Control&gt;f</property>
+            <property name="action">action(win.activate-search)</property>
+          </object>
+        </child>
       </object>
     </child>
 

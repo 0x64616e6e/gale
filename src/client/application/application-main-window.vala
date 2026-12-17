@@ -25,12 +25,12 @@ public class Application.MainWindow :
     public const string ACTION_REPLY_ALL_CONVERSATION = "reply-all-conversation";
     public const string ACTION_REPLY_CONVERSATION = "reply-conversation";
     public const string ACTION_SEARCH = "search";
+    public const string ACTION_SELECT_ALL = "select-all-conversations";
     public const string ACTION_SELECT_INBOX = "select-inbox";
     public const string ACTION_SHOW_COPY_MENU = "show-copy-menu";
     public const string ACTION_TOGGLE_JUNK = "toggle-conversation-junk";
     public const string ACTION_TRASH_CONVERSATION = "trash-conversation";
     public const string ACTION_ZOOM = "zoom";
-    public const string ACTION_NAVIGATION_BACK = "navigation-back";
 
     private const ActionEntry[] EDIT_ACTIONS = {
         { Action.Edit.UNDO, on_undo },
@@ -39,11 +39,11 @@ public class Application.MainWindow :
 
     private const ActionEntry[] WINDOW_ACTIONS = {
         { Action.Window.CLOSE, on_close },
-        { Action.Window.SHOW_HELP_OVERLAY, on_show_help_overlay },
         { Action.Window.SHOW_MENU, on_show_window_menu },
 
         { ACTION_FIND_IN_CONVERSATION, on_find_in_conversation_action },
         { ACTION_SEARCH, on_search_activated },
+        { ACTION_SELECT_ALL, on_select_all },
         { ACTION_SELECT_INBOX, on_select_inbox, "i" },
 
         // Message actions
@@ -69,6 +69,19 @@ public class Application.MainWindow :
     private const int UPDATE_UI_INTERVAL = 60;
 
     private const int MIN_CONVERSATION_COUNT = 50;
+
+    // Names of the pages of the window's stacks
+    private const string PAGE_WELCOME = "welcome";
+    private const string PAGE_MAIL = "mail";
+    private const string PAGE_LIST = "list";
+    private const string PAGE_LOADING = "loading";
+    private const string PAGE_EMPTY_FOLDER = "empty-folder";
+    private const string PAGE_EMPTY_SEARCH = "empty-search";
+    private const string PAGE_ACTIONS = "actions";
+    private const string PAGE_SELECTION = "selection";
+
+    /** The account problems that are shown as a banner. */
+    private enum BannerStatus { NONE, OFFLINE, AUTH_PROBLEM, CERT_PROBLEM; }
 
     public static void add_accelerators(Client owner) {
         for (int i = 1; i <= 9; i++) {
@@ -149,8 +162,6 @@ public class Application.MainWindow :
         get {
             return (
                 !this.outer_view.collapsed || this.outer_view.show_content
-                // XXX GTK4 not sure?
-                // && !this.has_composer
             );
         }
     }
@@ -211,8 +222,19 @@ public class Application.MainWindow :
     private Geary.TimeoutManager update_ui_timeout;
     private int64 update_ui_last = 0;
 
+    [GtkChild] private unowned Gtk.ShortcutController conversation_shortcuts;
+    [GtkChild] private unowned Gtk.ShortcutController single_key_shortcuts;
+
+    [GtkChild] private unowned Gtk.Stack main_stack;
+    [GtkChild] private unowned Adw.StatusPage welcome_page;
+    [GtkChild] private unowned Gtk.MenuButton welcome_menu_button;
+
+    [GtkChild] private unowned Gtk.Button compose_button;
     [GtkChild] private unowned Gtk.ToggleButton search_button;
-    [GtkChild] private unowned Gtk.ToggleButton conversation_list_selection_button;
+    [GtkChild] private unowned Gtk.ToggleButton selection_button;
+    [GtkChild] private unowned Gtk.ToggleButton bottom_search_button;
+    [GtkChild] private unowned Gtk.ToggleButton bottom_selection_button;
+    [GtkChild] private unowned Gtk.Button cancel_selection_button;
     [GtkChild] private unowned Gtk.MenuButton app_menu_button;
     [GtkChild] private unowned MonitoredSpinner headerbar_spinner;
 
@@ -222,141 +244,37 @@ public class Application.MainWindow :
     [GtkChild] private unowned Adw.NavigationSplitView outer_view;
     [GtkChild] private unowned Adw.NavigationSplitView inner_view;
 
-    [GtkChild] private unowned Adw.NavigationPage folder_list_page;
     [GtkChild] private unowned Gtk.ScrolledWindow folder_list_scrolled;
 
     [GtkChild] private unowned Adw.NavigationPage conversation_list_page;
-    [GtkChild] private unowned Gtk.Box conversation_list_box;
-    [GtkChild] private unowned Gtk.Revealer conversation_list_actions_revealer;
+    [GtkChild] private unowned Adw.ToolbarView conversation_list_toolbar_view;
+    [GtkChild] private unowned Gtk.Stack conversation_list_stack;
+    [GtkChild] private unowned Adw.Bin conversation_list_bin;
+    [GtkChild] private unowned Gtk.Stack conversation_list_bottom_stack;
     [GtkChild] private unowned Components.ConversationActions conversation_list_actions;
-    [GtkChild] private unowned Components.ConversationActions conversation_viewer_actions;
 
     [GtkChild] private unowned Adw.NavigationPage conversation_viewer_page;
 
     [GtkChild] private unowned Adw.ToastOverlay overlay;
 
+    [GtkChild] private unowned Adw.Banner status_banner;
     [GtkChild] private unowned Components.InfoBarStack info_bars;
+
+    [GtkChild] private unowned Adw.Breakpoint medium_breakpoint;
+    [GtkChild] private unowned Adw.Breakpoint narrow_breakpoint;
 
     private Components.ConversationActions[] folder_conversation_actions = {};
 
-    private Components.InfoBar offline_infobar;
-    private Components.InfoBar cert_problem_infobar;
-    private Components.InfoBar auth_problem_infobar;
-    private Gtk.Button auth_retry_button;
+    private BannerStatus banner_status = NONE;
+    private bool offline_banner_dismissed = false;
     private Components.ProblemReportInfoBar? service_problem_infobar = null;
+
+    // The toast for the last command, if it is still being shown
+    private Adw.Toast? command_toast = null;
     private bool is_closing = false;
 
     /** Fired when the user requests an account status be retried. */
     public signal void retry_service_problem(Geary.ClientService.Status problem);
-
-
-    /** Keybinding signal for replying to sender for the current conversation. */
-    [Signal (action=true)]
-    public virtual signal void reply_conversation_sender() {
-        activate_action(get_window_action(ACTION_REPLY_CONVERSATION));
-    }
-
-    /** Keybinding signal for replying to all for the current conversation. */
-    [Signal (action=true)]
-    public virtual signal void reply_conversation_all() {
-        activate_action(get_window_action(ACTION_REPLY_ALL_CONVERSATION));
-    }
-
-    /** Keybinding signal for forwarding the current conversation. */
-    [Signal (action=true)]
-    public virtual signal void forward_conversation() {
-        activate_action(get_window_action(ACTION_FORWARD_CONVERSATION));
-    }
-
-    /** Keybinding signal for marking the current selection read. */
-    [Signal (action=true)]
-    public virtual signal void mark_conversations_read(bool prefer_read) {
-        activate_action(
-            prefer_read
-            ? get_window_action(ACTION_MARK_AS_READ)
-            : get_window_action(ACTION_MARK_AS_UNREAD)
-        );
-    }
-
-    /** Keybinding signal for marking the current selection starred. */
-    [Signal (action=true)]
-    public virtual signal void mark_conversations_starred(bool prefer_starred) {
-        activate_action(
-            prefer_starred
-            ? get_window_action(ACTION_MARK_AS_STARRED)
-            : get_window_action(ACTION_MARK_AS_UNSTARRED)
-        );
-    }
-
-    /** Keybinding signal for showing the copy/label menu. */
-    [Signal (action=true)]
-    public virtual signal void show_copy_menu() {
-        activate_action(get_window_action(ACTION_SHOW_COPY_MENU));
-    }
-
-    /** Keybinding signal for archiving the current selection. */
-    [Signal (action=true)]
-    public virtual signal void archive_conversations() {
-        activate_action(get_window_action(ACTION_ARCHIVE_CONVERSATION));
-    }
-
-    /** Keybinding signal for junking the current selection. */
-    [Signal (action=true)]
-    public virtual signal void junk_conversations() {
-        activate_action(get_window_action(ACTION_TOGGLE_JUNK));
-    }
-
-    /** Keybinding signal for trashing the current selection. */
-    [Signal (action=true)]
-    public virtual signal void trash_conversations() {
-        // XXX the Shift+BackSpace combo above doesn't seem to work
-        // for delete, so double-check here.
-        activate_action(
-            !this.is_shift_down
-            ? get_window_action(ACTION_TRASH_CONVERSATION)
-            : get_window_action(ACTION_DELETE_CONVERSATION)
-        );
-    }
-
-    /** Keybinding signal for deleting the current selection. */
-    [Signal (action=true)]
-    public virtual signal void delete_conversations() {
-        activate_action(get_window_action(ACTION_DELETE_CONVERSATION));
-    }
-
-    /** Keybinding signal for activating conversation search. */
-    [Signal (action=true)]
-    public virtual signal void search() {
-        activate_action(get_window_action(ACTION_SEARCH));
-    }
-
-    /** Keybinding signal for activating in-conversation find. */
-    [Signal (action=true)]
-    public virtual signal void find() {
-        activate_action(get_window_action(ACTION_FIND_IN_CONVERSATION));
-    }
-
-    /** Keybinding signal for selecting all elements in current view. */
-    [Signal (action=true)]
-    public virtual signal void select_all() {
-        this.conversation_list_view.select_all();
-    }
-
-    /** Keybinding signal for shifting the keyboard focus. */
-    [Signal (action=true)]
-    public virtual signal void navigate(Gtk.ScrollType type) {
-        switch (type) {
-        case Gtk.ScrollType.STEP_UP:
-            activate_action(get_window_action(ACTION_CONVERSATION_UP));
-            break;
-        case Gtk.ScrollType.STEP_DOWN:
-            activate_action(get_window_action(ACTION_CONVERSATION_DOWN));
-            break;
-        default:
-            error_bell();
-            break;
-        }
-    }
 
 
     internal MainWindow(Client application) {
@@ -379,7 +297,6 @@ public class Application.MainWindow :
         group.add_window(this);
 
         load_config(application.config);
-        restore_saved_window_state();
 
         if (Config.PROFILE != Client.PROFILE_RELEASE) {
             add_css_class("devel");
@@ -416,53 +333,20 @@ public class Application.MainWindow :
             add_account(context);
         }
 
-        this.offline_infobar = new Components.InfoBar(
-            // Translators: An info bar status label
-            _("Working offline"),
-            // Translators: An info bar description label
-            _("You will not be able to send or receive email until re-connected.")
+        this.application.engine.account_available.connect(
+            on_engine_accounts_changed
         );
-        this.offline_infobar.show_close_button = true;
-        this.offline_infobar.response.connect(on_offline_infobar_response);
+        this.application.engine.account_unavailable.connect(
+            on_engine_accounts_changed
+        );
+        update_main_page();
 
-        this.auth_problem_infobar = new Components.InfoBar(
-            // Translators: An info bar status label
-            _("Login problem"),
-            // Translators: An info bar description label
-            _("An account has reported an incorrect login or password.")
-        );
-        // Translators: An info bar button label
-        var auth_retry = new Gtk.Button.with_label(_("Login"));
-        // Translators: An info bar button tool-tip
-        auth_retry.tooltip_text = _(
-            "Retry login, you will be prompted for your password"
-        );
-        auth_retry.clicked.connect(on_auth_problem_retry);
-        this.auth_retry_button = auth_retry;
-        this.auth_problem_infobar.get_action_area().append(auth_retry);
-
-        this.cert_problem_infobar = new Components.InfoBar(
-            // Translators: An info bar status label
-            _("Security problem"),
-            // Translators: An info bar description label
-            _("An account has reported an untrusted server.")
-        );
-        // Translators: An info bar button label
-        var cert_retry = new Gtk.Button.with_label(_("Check"));
-        // Translators: An info bar button tool-tip
-        cert_retry.tooltip_text = _(
-            "Check the security details for the connection"
-        );
-        cert_retry.clicked.connect(on_cert_problem_retry);
-        this.cert_problem_infobar.get_action_area().append(cert_retry);
+        add_list_shortcuts(this.folder_list);
+        add_list_shortcuts(this.conversation_list_view);
 
         this.map.connect(() => {
             this.folder_list.grab_focus();
         });
-
-        foreach (var actions in this.folder_conversation_actions) {
-            actions.mark_message_button_toggled.connect(on_show_mark_menu);
-        }
     }
 
     ~MainWindow() {
@@ -489,37 +373,84 @@ public class Application.MainWindow :
             title = _("%s — %s").printf(folder_name, account_name);
         }
         this.title = title;
+        if (folder_name == null &&
+            this.selected_folder != null &&
+            this.selected_folder.used_as == SEARCH) {
+            // Not known to the account context
+            folder_name = Util.I18n.to_folder_display_name(this.selected_folder);
+        }
         this.conversation_list_page.title = folder_name ?? _("Conversations");
-        this.conversation_list_title.title = account_name ?? "";
-        this.conversation_list_title.subtitle = folder_name ?? "";
+        update_conversation_list_title();
     }
 
-    private void update_auth_problem_infobar(bool google_sign_in) {
-        if (google_sign_in) {
-            // Translators: An info bar status label, shown when an
-            // account using the Gmail API needs the user to sign in
-            // to Google again
-            this.auth_problem_infobar.status.label = _("Google sign-in needed");
-            // Translators: An info bar description label
-            this.auth_problem_infobar.description.label = _(
-                "Sign in to Google again to keep receiving and sending email."
+    private void update_conversation_list_title() {
+        string title = this.conversation_list_page.title;
+        string subtitle = (
+            this.selected_account != null
+            ? this.selected_account.information.display_name
+            : ""
+        );
+
+        if (this.conversation_list_view != null &&
+            this.conversation_list_view.selection_mode_enabled) {
+            int count = this.conversation_list_view.selected.size;
+            subtitle = title;
+            title = (
+                count == 0
+                /// Translators: Title shown while choosing which
+                /// conversations to select
+                ? _("Select Conversations")
+                /// Translators: Title shown while selecting
+                /// conversations, the substitution is their number
+                : ngettext("%d Selected", "%d Selected", count).printf(count)
             );
-            // Translators: An info bar button label
-            this.auth_retry_button.label = _("Sign In");
-            // Translators: An info bar button tool-tip
-            this.auth_retry_button.tooltip_text = _(
-                "Opens the Google sign-in page in your web browser"
-            );
-        } else {
-            this.auth_problem_infobar.status.label = _("Login problem");
-            this.auth_problem_infobar.description.label = _(
-                "An account has reported an incorrect login or password."
-            );
-            this.auth_retry_button.label = _("Login");
-            this.auth_retry_button.tooltip_text = _(
-                "Retry login, you will be prompted for your password"
-            );
+        } else if (this.selected_folder != null) {
+            // Current folder's name followed by its unread count,
+            // i.e. "Inbox (42)" except for Drafts and Outbox, where
+            // we show total count
+            int count;
+            switch (this.selected_folder.used_as) {
+            case DRAFTS:
+            case OUTBOX:
+                count = this.selected_folder.properties.email_total;
+                break;
+
+            default:
+                count = this.selected_folder.properties.email_unread;
+                break;
+            }
+
+            if (count > 0) {
+                title = _("%s (%d)").printf(title, count);
+            }
         }
+
+        this.conversation_list_title.title = title;
+        this.conversation_list_title.subtitle = subtitle;
+    }
+
+    private void update_main_page() {
+        this.main_stack.visible_child_name = (
+            this.application.engine.has_accounts ? PAGE_MAIL : PAGE_WELCOME
+        );
+    }
+
+    private void show_banner(BannerStatus status,
+                             string title,
+                             string description,
+                             string button) {
+        this.banner_status = status;
+        this.status_banner.title = "%s\n<span weight=\"normal\">%s</span>".printf(
+            GLib.Markup.escape_text(title),
+            GLib.Markup.escape_text(description)
+        );
+        this.status_banner.button_label = button;
+        this.status_banner.revealed = true;
+    }
+
+    private void hide_banner() {
+        this.banner_status = NONE;
+        this.status_banner.revealed = false;
     }
 
     /** Updates the window's account status info bars. */
@@ -528,15 +459,33 @@ public class Application.MainWindow :
                                       bool needs_google_sign_in,
                                       bool has_cert_error,
                                       Geary.Account? problem_source) {
-        // Only ever show one info bar at a time. Offline is primary
+        // Only ever show one problem at a time. Offline is primary
         // since nothing else can happen when offline. Service
         // problems are secondary since auth and cert problems can't
         // be resolved when the service isn't talking to the
         // server. Cert problems are tertiary since you can't auth if
         // you can't connect.
+        if (status.is_online()) {
+            this.offline_banner_dismissed = false;
+        }
         if (!status.is_online()) {
-            this.info_bars.add(this.offline_infobar);
+            this.info_bars.remove_all();
+            if (this.offline_banner_dismissed) {
+                hide_banner();
+            } else {
+                show_banner(
+                    OFFLINE,
+                    // Translators: A banner's status label
+                    _("Working offline"),
+                    // Translators: A banner's description label
+                    _("You will not be able to send or receive email until re-connected."),
+                    // Translators: A banner's button label, hides the banner
+                    _("Dismiss")
+                );
+            }
         } else if (status.has_service_problem()) {
+            // This has two actions, so it can't be a banner
+            hide_banner();
             Geary.ClientService? service = (
                 problem_source.incoming.last_error != null
                 ? problem_source.incoming
@@ -552,11 +501,45 @@ public class Application.MainWindow :
             this.service_problem_infobar.retry.connect(on_service_problem_retry);
             this.info_bars.add(this.service_problem_infobar);
         } else if (has_cert_error) {
-            this.info_bars.add(this.cert_problem_infobar);
+            this.info_bars.remove_all();
+            show_banner(
+                CERT_PROBLEM,
+                // Translators: A banner's status label
+                _("Security problem"),
+                // Translators: A banner's description label
+                _("An account has reported an untrusted server."),
+                // Translators: A banner's button label, shows the
+                // security details for the connection
+                _("Check")
+            );
+        } else if (has_auth_error && needs_google_sign_in) {
+            this.info_bars.remove_all();
+            show_banner(
+                AUTH_PROBLEM,
+                // Translators: A banner's status label, shown when an
+                // account using the Gmail API needs the user to sign
+                // in to Google again
+                _("Google sign-in needed"),
+                // Translators: A banner's description label
+                _("Sign in to Google again to keep receiving and sending email."),
+                // Translators: A banner's button label, opens the
+                // Google sign-in page in the web browser
+                _("Sign In")
+            );
         } else if (has_auth_error) {
-            update_auth_problem_infobar(needs_google_sign_in);
-            this.info_bars.add(this.auth_problem_infobar);
+            this.info_bars.remove_all();
+            show_banner(
+                AUTH_PROBLEM,
+                // Translators: A banner's status label
+                _("Login problem"),
+                // Translators: A banner's description label
+                _("An account has reported an incorrect login or password."),
+                // Translators: A banner's button label, asks for the
+                // password again
+                _("Login")
+            );
         } else {
+            hide_banner();
             this.info_bars.remove_all();
         }
     }
@@ -576,7 +559,7 @@ public class Application.MainWindow :
             this.folder_open.cancel();
             var cancellable = this.folder_open = new GLib.Cancellable();
 
-            this.conversation_list_selection_button.active = false;
+            this.conversation_list_view.selection_mode_enabled = false;
 
             // Dispose of all existing objects for the currently
             // selected model.
@@ -622,6 +605,8 @@ public class Application.MainWindow :
             update_trash_action();
 
             this.conversation_viewer.show_loading();
+            this.conversation_viewer.headerbar.show_title = false;
+            this.conversation_list_stack.visible_child_name = PAGE_LIST;
             this.previous_selection_was_interactive = is_interactive;
 
             debug("Folder selected: %s",
@@ -665,11 +650,12 @@ public class Application.MainWindow :
     public async void show_conversations(Geary.Folder location,
                                          Gee.Collection<Geary.App.Conversation> to_show,
                                          bool is_interactive) {
+        bool show_viewer = is_interactive || this.is_conversation_viewer_shown;
         bool inhibit_autoselect = (location != this.selected_folder);
         yield select_folder(location, is_interactive, inhibit_autoselect);
         // The folder may have changed again by the type the async
         // call returns, so only continue if still current
-        if (this.selected_folder == location) {
+        if (this.selected_folder == location && show_viewer) {
             this.outer_view.show_content = true;
 
             // Since conversation ids don't persist between
@@ -699,11 +685,12 @@ public class Application.MainWindow :
     public async void show_email(Geary.Folder location,
                                  Gee.Collection<Geary.EmailIdentifier> to_show,
                                  bool is_interactive) {
+        bool show_viewer = is_interactive || this.is_conversation_viewer_shown;
         bool inhibit_autoselect = (location != this.selected_folder);
         yield select_folder(location, is_interactive, inhibit_autoselect);
         // The folder may have changed again by the type the async
         // call returns, so only continue if still current
-        if (this.selected_folder == location) {
+        if (this.selected_folder == location && show_viewer) {
             var loaded = yield load_conversations_for_email(location, to_show);
 
             this.outer_view.show_content = true;
@@ -741,6 +728,10 @@ public class Application.MainWindow :
 
     /** Shows the appropriate window menu, if any. */
     public void show_window_menu() {
+        if (this.main_stack.visible_child_name == PAGE_WELCOME) {
+            this.welcome_menu_button.active = true;
+            return;
+        }
         this.outer_view.show_content = false;
         this.inner_view.show_content = false;
         this.app_menu_button.active = true;
@@ -1033,24 +1024,7 @@ public class Application.MainWindow :
         config.bind(Configuration.WINDOW_WIDTH_KEY, this, "window-width");
         config.bind(Configuration.WINDOW_HEIGHT_KEY, this, "window-height");
         config.bind(Configuration.WINDOW_MAXIMIZE_KEY, this, "maximized");
-    }
-
-    private void restore_saved_window_state() {
-        Gdk.Display? display = Gdk.Display.get_default();
-        if (display != null) {
-            Gdk.Monitor? monitor = null;
-            if (get_surface() != null)
-                monitor = display.get_monitor_at_surface(get_surface());
-            if (monitor != null &&
-                this.window_width <= monitor.geometry.width &&
-                this.window_height <= monitor.geometry.height) {
-                set_default_size(this.window_width, this.window_height);
-            }
-        }
-        // XXX GTK4 - not sure if this is neede still
-        if (this.maximized) {
-            maximize();
-        }
+        set_default_size(this.window_width, this.window_height);
     }
 
     public override bool close_request() {
@@ -1067,6 +1041,12 @@ public class Application.MainWindow :
                         );
                         this.controller.account_unavailable.disconnect(
                             on_account_unavailable
+                        );
+                        this.application.engine.account_available.disconnect(
+                            on_engine_accounts_changed
+                        );
+                        this.application.engine.account_unavailable.disconnect(
+                            on_engine_accounts_changed
                         );
                     }
                     this.update_ui_timeout.reset();
@@ -1095,12 +1075,19 @@ public class Application.MainWindow :
 
     private void setup_layout(Configuration config) {
         this.notify["has-toplevel-focus"].connect(on_has_toplevel_focus);
+        this.notify["focus-widget"].connect(update_shortcuts);
+        this.notify["visible-dialog"].connect(update_shortcuts);
+        config.notify[Configuration.SINGLE_KEY_SHORTCUTS].connect(
+            update_shortcuts
+        );
+        update_shortcuts();
+
+        this.welcome_page.icon_name = Config.APP_ID;
 
         // Search bar
         this.search_bar = new SearchBar(this.application.engine);
         this.search_bar.search_text_changed.connect(on_search);
-        this.conversation_list_box.append(this.search_bar);
-
+        this.conversation_list_toolbar_view.add_top_bar(this.search_bar);
 
         // Folder list
         this.folder_list.folder_selected.connect(on_folder_selected);
@@ -1110,7 +1097,9 @@ public class Application.MainWindow :
         this.folder_list_scrolled.child = this.folder_list;
 
         // Conversation list
-        this.conversation_list_box.append(this.conversation_list_info_bars);
+        this.conversation_list_toolbar_view.add_top_bar(
+            this.conversation_list_info_bars
+        );
 
         this.conversation_list_view = new ConversationList.View(this.application.config);
         this.conversation_list_view.mark_conversations.connect(on_mark_conversations);
@@ -1118,8 +1107,11 @@ public class Application.MainWindow :
         this.conversation_list_view.conversation_activated.connect(on_conversation_activated);
         this.conversation_list_view.visible_conversations.notify.connect(on_visible_conversations_changed);
         this.conversation_list_view.vexpand = true;
+        this.conversation_list_view.notify["selection-mode-enabled"].connect(
+            on_selection_mode_changed
+        );
 
-        this.conversation_list_box.append(this.conversation_list_view);
+        this.conversation_list_bin.child = this.conversation_list_view;
 
         // Conversation viewer
         this.conversation_viewer = new ConversationViewer(
@@ -1132,53 +1124,132 @@ public class Application.MainWindow :
         this.conversation_viewer.hexpand = true;
         this.conversation_viewer_page.child = this.conversation_viewer;
 
-        this.conversation_list_selection_button.bind_property(
-            "active",
-            this.conversation_list_view, "selection-mode-enabled",
-            SYNC_CREATE | BIDIRECTIONAL
+        foreach (var button in new Gtk.ToggleButton[] {
+                this.selection_button, this.bottom_selection_button }) {
+            button.bind_property(
+                "active",
+                this.conversation_list_view, "selection-mode-enabled",
+                SYNC_CREATE | BIDIRECTIONAL
+            );
+        }
+        foreach (var button in new Gtk.ToggleButton[] {
+                this.search_button, this.bottom_search_button }) {
+            button.bind_property(
+                "active",
+                this.search_bar, "search-mode-enabled",
+                SYNC_CREATE | BIDIRECTIONAL
+            );
+        }
+        this.cancel_selection_button.clicked.connect(() => {
+            this.conversation_list_view.selection_mode_enabled = false;
+        });
+        // The list itself handles this only when it has the focus
+        this.conversation_shortcuts.add_shortcut(
+            new Gtk.Shortcut(
+                new Gtk.KeyvalTrigger(Gdk.Key.Escape, 0),
+                new Gtk.CallbackAction(() => {
+                    bool handled = this.conversation_list_view.selection_mode_enabled;
+                    this.conversation_list_view.selection_mode_enabled = false;
+                    return handled;
+                })
+            )
         );
-        this.search_button.bind_property(
-            "active",
-            this.search_bar, "search-mode-enabled",
-            SYNC_CREATE | BIDIRECTIONAL
+
+        // These can't be set up in the UI file since the viewer
+        // doesn't exist yet when it is loaded
+        this.medium_breakpoint.add_setter(
+            this.conversation_viewer.headerbar.left_actions,
+            "show-other-responses",
+            false
         );
-        this.conversation_viewer.headerbar.bind_property(
-            "find-open",
-            this.search_bar, "search-mode-enabled",
-            SYNC_CREATE | BIDIRECTIONAL
+        this.narrow_breakpoint.add_setter(
+            this.conversation_viewer, "compact", true
         );
-        this.conversation_list_selection_button.notify["active"].connect(
-            (obj, pspec) => {
-                //XXX GTK4 pretty sure we can do this with breakpoints now
-                // Only show revealer with bottom actions in narrow mode
-                if (this.conversation_list_view.selection_mode_enabled)
-                    this.conversation_list_actions_revealer.reveal_child = (
-                        this.inner_view.collapsed);
-                else
-                    this.conversation_list_actions_revealer.reveal_child = false;
-            }
-        );
+        this.narrow_breakpoint.apply.connect(update_conversation_list_bottom_bar);
+        this.narrow_breakpoint.unapply.connect(update_conversation_list_bottom_bar);
 
         this.headerbar_spinner.set_progress_monitor(progress_monitor);
-
-        this.conversation_list_actions.set_mark_inverted();
-
-        this.conversation_viewer.headerbar.left_actions.init(this.application.config);
-        this.conversation_viewer.headerbar.right_actions.init(this.application.config);
-        this.conversation_list_actions.init(this.application.config);
-        this.conversation_viewer_actions.init(this.application.config);
 
         this.folder_conversation_actions = {
             this.conversation_viewer.headerbar.left_actions,
             this.conversation_viewer.headerbar.right_actions,
             this.conversation_list_actions,
-            this.conversation_viewer_actions
+            this.conversation_viewer.bottom_actions
         };
+
+        foreach (var actions in this.folder_conversation_actions) {
+            actions.init(this.application.config);
+        }
 
         foreach (var actions in this.folder_conversation_actions) {
             var popover = actions.copy_move_popover;
             popover.copy_conversation.connect(on_copy_conversation);
             popover.move_conversation.connect(on_move_conversation);
+        }
+    }
+
+    // GTK's list widgets have their own, less useful bindings for some
+    // of the window's shortcuts, so these need to be handled earlier.
+    private void add_list_shortcuts(Gtk.Widget list) {
+        var controller = new Gtk.ShortcutController();
+        controller.propagation_phase = CAPTURE;
+        add_list_shortcut(controller, Gdk.Key.a, ACTION_SELECT_ALL);
+        add_list_shortcut(controller, Gdk.Key.Page_Up, ACTION_CONVERSATION_UP);
+        add_list_shortcut(controller, Gdk.Key.Page_Down, ACTION_CONVERSATION_DOWN);
+        list.add_controller(controller);
+    }
+
+    private void add_list_shortcut(Gtk.ShortcutController controller,
+                                   uint keyval,
+                                   string action_name) {
+        controller.add_shortcut(
+            new Gtk.Shortcut(
+                new Gtk.KeyvalTrigger(keyval, CONTROL_MASK),
+                new Gtk.NamedAction(Action.Window.prefix(action_name))
+            )
+        );
+    }
+
+    /** Determines if a key should act on the selected conversations. */
+    private void update_shortcuts() {
+        Gtk.Widget? focus = get_focus();
+        // Key events in a dialog or composer get here if unused by
+        // them, but must not do things to the conversations behind.
+        bool enabled = (
+            this.visible_dialog == null &&
+            (focus == null ||
+             focus.get_ancestor(typeof(Composer.Widget)) == null)
+        );
+        this.conversation_shortcuts.propagation_phase = (
+            enabled ? Gtk.PropagationPhase.BUBBLE : Gtk.PropagationPhase.NONE
+        );
+        this.single_key_shortcuts.propagation_phase = (
+            enabled && this.application.config.single_key_shortcuts
+            ? Gtk.PropagationPhase.BUBBLE
+            : Gtk.PropagationPhase.NONE
+        );
+    }
+
+    private void update_conversation_list_bottom_bar() {
+        // When the viewer isn't next to the list, neither are its
+        // actions, so need to show them in the list when selecting.
+        bool is_selecting = (
+            this.conversation_list_view.selection_mode_enabled &&
+            this.outer_view.collapsed
+        );
+        this.conversation_list_bottom_stack.visible_child_name = (
+            is_selecting ? PAGE_SELECTION : PAGE_ACTIONS
+        );
+        bool is_narrow = !this.compose_button.visible;
+        this.conversation_list_toolbar_view.reveal_bottom_bars = (
+            is_selecting || is_narrow
+        );
+
+        // Keep toasts from covering the bottom bars
+        if (is_narrow) {
+            this.overlay.add_css_class("narrow");
+        } else {
+            this.overlay.remove_css_class("narrow");
         }
     }
 
@@ -1357,10 +1428,9 @@ public class Application.MainWindow :
             this.search_bar.set_account(account);
 
             if (account != null) {
-                this.conversation_list_actions.account = account;
-                this.conversation_viewer_actions.account = account;
-                this.conversation_viewer.headerbar.left_actions.account = account;
-                this.conversation_viewer.headerbar.right_actions.account = account;
+                foreach (var actions in this.folder_conversation_actions) {
+                    actions.account = account;
+                }
             }
 
             update_command_actions();
@@ -1381,9 +1451,10 @@ public class Application.MainWindow :
         // setting it again.
         this.conversation_list_view.select_conversations(to_select);
 
-        this.conversation_list_actions.selected_conversations = to_select.size;
-        this.conversation_viewer.headerbar.right_actions.selected_conversations = to_select.size;
-        this.conversation_viewer.headerbar.left_actions.selected_conversations = to_select.size;
+        foreach (var actions in this.folder_conversation_actions) {
+            actions.selected_conversations = to_select.size;
+        }
+        update_conversation_title(to_select);
 
         if (this.selected_folder != null && !this.has_composer) {
             switch(to_select.size) {
@@ -1430,10 +1501,29 @@ public class Application.MainWindow :
 
             default:
                 update_conversation_actions(MULTIPLE);
-                this.conversation_viewer.show_multiple_selected();
+                this.conversation_viewer.show_multiple_selected(to_select.size);
                 break;
             }
         }
+    }
+
+    private void update_conversation_title(Gee.Collection<Geary.App.Conversation> selected) {
+        string? title = null;
+        if (selected.size == 1) {
+            Geary.Email? latest = Geary.Collection.first(
+                selected
+            ).get_latest_recv_email(ANYWHERE);
+            if (latest != null) {
+                title = Util.Email.strip_subject_prefixes(latest);
+                if (Geary.String.is_empty_or_whitespace(title)) {
+                    /// Translators: Title for a conversation whose
+                    /// email has no subject
+                    title = _("No Subject");
+                }
+            }
+        }
+        this.conversation_viewer_page.title = title ?? _("Conversation");
+        this.conversation_viewer.headerbar.show_title = (title != null);
     }
 
     private async void open_conversation_monitor(Geary.App.ConversationMonitor to_open,
@@ -1444,6 +1534,10 @@ public class Application.MainWindow :
         to_open.scan_completed.connect(on_conversation_count_changed);
         to_open.conversations_added.connect(on_conversation_count_changed);
         to_open.conversations_removed.connect(on_conversation_count_changed);
+        to_open.email_flags_changed.connect(on_email_flags_changed);
+        to_open.base_folder.account.background_progress.finish.connect(
+            update_conversation_list_page
+        );
 
         to_open.start_monitoring.begin(
             NO_DELAY,
@@ -1465,6 +1559,10 @@ public class Application.MainWindow :
         to_close.scan_completed.disconnect(on_conversation_count_changed);
         to_close.conversations_added.disconnect(on_conversation_count_changed);
         to_close.conversations_removed.disconnect(on_conversation_count_changed);
+        to_close.email_flags_changed.disconnect(on_email_flags_changed);
+        to_close.base_folder.account.background_progress.finish.disconnect(
+            update_conversation_list_page
+        );
 
         to_close.stop_monitoring.begin(
             null,
@@ -1508,44 +1606,51 @@ public class Application.MainWindow :
         }
     }
 
-    private void on_conversations_selected(Gee.Set<Geary.App.Conversation> selected) {
-        bool folded = this.outer_view.collapsed;
-
-        // If folded, selection handled by activate
-        if (selected.size > 1 || !folded) {
+    private void on_conversations_selected(Gee.Set<Geary.App.Conversation> selected,
+                                           bool is_automatic) {
+        if (selected.size > 1 || this.is_conversation_viewer_shown) {
+            if (is_automatic) {
+                // Nobody asked for this conversation, so seeing it
+                // doesn't mean it was read
+                this.previous_selection_was_interactive = false;
+            }
             select_conversations.begin(selected, Gee.Collection.empty(), true);
-        } else if (folded) {
-            switch(selected.size) {
-            case 0:
-                update_conversation_actions(NONE);
-                break;
-            case 1:
-                update_conversation_actions(SINGLE);
-                break;
-            default:
-                update_conversation_actions(MULTIPLE);
-                break;
+            if (selected.is_empty &&
+                this.outer_view.collapsed &&
+                !this.has_composer) {
+                // There's nothing left to see there, e.g. since the
+                // last conversation was archived
+                this.outer_view.show_content = false;
             }
-        }
-
-        if (this.conversation_list_view.selection_mode_enabled) {
-            if (selected.size > 0) {
-                this.conversation_list_actions_revealer.reveal_child = folded;
-            } else {
-                this.conversation_list_actions_revealer.reveal_child = false;
+        } else {
+            // Only the list is shown, so loading the conversation is
+            // handled by activating it
+            foreach (var actions in this.folder_conversation_actions) {
+                actions.selected_conversations = selected.size;
             }
+            update_conversation_actions(
+                ConversationCount.for_size(selected.size)
+            );
         }
+        update_conversation_list_title();
     }
 
     private void on_conversation_activated(Geary.App.Conversation activated, uint button) {
         if (button == Gdk.BUTTON_PRIMARY) {
-            bool collapsed = this.inner_view.collapsed;
-            this.outer_view.show_content = true;
-            if (collapsed) {
-                Gee.Collection<Geary.App.Conversation> selected =
-                    new Gee.ArrayList<Geary.App.Conversation>();
-                selected.add(activated);
-                select_conversations.begin(selected, Gee.Collection.empty(), true);
+            if (this.outer_view.collapsed) {
+                this.outer_view.show_content = true;
+                select_conversations.begin(
+                    Geary.Collection.single(activated),
+                    Gee.Collection.empty(),
+                    true
+                );
+            } else {
+                var current = this.conversation_viewer.current_list;
+                if (current != null && current.conversation == activated) {
+                    // It may have been opened automatically and hence
+                    // not been marked as read
+                    current.mark_visible_read();
+                }
             }
         } else if (this.selected_folder != null) {
             if (this.selected_folder.used_as != DRAFTS) {
@@ -1572,50 +1677,70 @@ public class Application.MainWindow :
         // so we don't clobber it
         if (!this.has_composer) {
             if (this.conversations.size == 0) {
-                // Let the user know if there's no available conversations
-                if (this.selected_folder.used_as == SEARCH) {
-                    this.conversation_viewer.show_empty_search();
-                } else {
-                    this.conversation_viewer.show_empty_folder();
-                }
+                this.conversation_viewer.show_none_selected();
+                this.conversation_viewer.headerbar.show_title = false;
                 update_conversation_actions(NONE);
             } else {
                 // When not doing autoselect, we never get
                 // conversations_selected firing from the convo list,
                 // so we need to stop the loading spinner here.
-                if (!this.application.config.autoselect &&
+                if (!this.conversation_list_view.should_autoselect &&
                     this.conversation_list_view.selected.size == 0) {
                     this.conversation_viewer.show_none_selected();
                     update_conversation_actions(NONE);
                 }
             }
         }
+
+        update_conversation_list_page();
+    }
+
+    /** Lets the user know if there's no available conversations. */
+    private void update_conversation_list_page() {
+        if (this.conversations == null || this.selected_folder == null) {
+            return;
+        }
+
+        string page = PAGE_LIST;
+        if (this.conversations.size == 0) {
+            Geary.Folder folder = this.selected_folder;
+            switch (folder.used_as) {
+            case SEARCH:
+                page = PAGE_EMPTY_SEARCH;
+                break;
+
+            case OUTBOX:
+                page = PAGE_EMPTY_FOLDER;
+                break;
+
+            default:
+                // A folder that is empty while syncing might just not
+                // have been filled yet, but if already known to be
+                // empty don't flash up the spinner on each sync.
+                page = (
+                    folder.account.background_progress.is_in_progress &&
+                    this.conversation_list_stack.visible_child_name !=
+                    PAGE_EMPTY_FOLDER
+                    ? PAGE_LOADING
+                    : PAGE_EMPTY_FOLDER
+                );
+                break;
+            }
+        }
+        this.conversation_list_stack.visible_child_name = page;
+    }
+
+    private void on_email_flags_changed(Geary.App.Conversation conversation,
+                                        Geary.Email email) {
+        if (conversation in this.conversation_list_view.selected) {
+            update_mark_actions(
+                this.selected_folder is Geary.FolderSupport.Mark
+            );
+        }
     }
 
     private void update_headerbar() {
         update_title();
-        if (this.selected_folder != null) {
-            // Current folder's name followed by its unread count,
-            // i.e. "Inbox (42)" except for Drafts and Outbox, where
-            // we show total count
-            int count;
-            switch (this.selected_folder.used_as) {
-            case DRAFTS:
-            case OUTBOX:
-                count = this.selected_folder.properties.email_total;
-                break;
-
-            default:
-                count = this.selected_folder.properties.email_unread;
-                break;
-            }
-
-            if (count > 0) {
-                this.conversation_list_title.subtitle = _("%s (%d)").printf(
-                    this.conversation_list_title.subtitle, count
-                );
-            }
-        }
     }
 
     private void update_conversation_actions(ConversationCount count) {
@@ -1626,7 +1751,6 @@ public class Application.MainWindow :
             sensitive && !multiple && this.is_conversation_viewer_shown
         );
         get_window_action(ACTION_FIND_IN_CONVERSATION).set_enabled(find_in_enabled);
-        this.conversation_viewer.headerbar.set_find_sensitive(find_in_enabled);
 
         bool reply_sensitive = (
             sensitive &&
@@ -1650,8 +1774,9 @@ public class Application.MainWindow :
             sensitive && (this.selected_folder is Geary.FolderSupport.Mark)
         );
         foreach (var actions in this.folder_conversation_actions) {
-            actions.set_mark_sensitive(mark_enabled);
+            actions.set_menu_sensitive(sensitive);
         }
+        update_mark_actions(mark_enabled);
 
         get_window_action(ACTION_ARCHIVE_CONVERSATION).set_enabled(
             sensitive && (this.selected_folder is Geary.FolderSupport.Archive)
@@ -1671,9 +1796,9 @@ public class Application.MainWindow :
             !this.is_shift_down &&
             this.selected_folder_supports_trash
         );
-        this.conversation_list_actions.update_trash_button(show_trash);
-        this.conversation_viewer.headerbar.left_actions.update_trash_button(show_trash);
-        this.conversation_viewer.headerbar.right_actions.update_trash_button(show_trash);
+        foreach (var actions in this.folder_conversation_actions) {
+            actions.update_trash_button(show_trash);
+        }
     }
 
     private async void update_context_dependent_actions(bool sensitive) {
@@ -1725,24 +1850,18 @@ public class Application.MainWindow :
     }
 
     private inline void check_shift_event(uint keyval, bool is_key_press) {
-        // XXX GTK4 - check if this is still needed
+        // Tracked so that trash buttons become delete buttons while
+        // Shift is being held.
+        //
         // FIXME: it's possible the user will press two shift keys.  We want
         // the shift key to report as released when they release ALL of them.
         // There doesn't seem to be an easy way to do this in Gdk.
         if (keyval == Gdk.Key.Shift_L || keyval == Gdk.Key.Shift_R) {
             Gtk.Widget? focus = get_focus();
             if (focus == null ||
-                (!(focus is Gtk.Entry) && !(focus is Composer.WebView))) {
+                (!(focus is Gtk.Editable) && !(focus is Composer.WebView))) {
                 set_shift_key_down(is_key_press);
             }
-        }
-    }
-
-    private new void focus_widget(Gtk.Widget? widget) {
-        if (widget != null) {
-            widget.focus(TAB_FORWARD);
-        } else {
-            error_bell();
         }
     }
 
@@ -1754,18 +1873,9 @@ public class Application.MainWindow :
         return (SimpleAction) this.edit_actions.lookup_action(name);
     }
 
-    private new void activate_action(GLib.Action? action) {
-        if (action != null && action.get_enabled()) {
-            action.activate(null);
-        } else {
-            error_bell();
-        }
-    }
-
     private void reply_conversation(Composer.Widget.ContextType context_type) {
-        if (this.inner_view.collapsed) {
+        if (!this.is_conversation_viewer_shown) {
             this.conversation_list_view.activate_selected();
-            this.inner_view.show_content = true;
             // This is a lot of async actions, delay composer creation
             GLib.Timeout.add(500, () => {
               this.create_composer_from_viewer.begin(context_type);
@@ -1825,12 +1935,42 @@ public class Application.MainWindow :
     }
 
     [GtkCallback]
-    private void on_inner_view_changed(GLib.Object object, ParamSpec pspec) {
-        int selected = this.conversation_list_view.selected.size;
+    private void on_outer_view_collapsed_changed() {
+        // Don't hide a composer just because the window got smaller
+        if (this.outer_view.collapsed && this.has_composer) {
+            this.outer_view.show_content = true;
+        }
+        on_view_changed();
+
+        if (!this.outer_view.collapsed && !this.has_composer) {
+            // Now there is a viewer, so show something in it
+            var selected = this.conversation_list_view.selected;
+            if (selected.is_empty) {
+                this.conversation_list_view.autoselect_first();
+            } else {
+                select_conversations.begin(
+                    selected,
+                    Gee.Collection.empty<Geary.EmailIdentifier>(),
+                    false
+                );
+            }
+        }
+    }
+
+    [GtkCallback]
+    private void on_view_changed() {
+        if (this.conversation_list_view == null) {
+            // Still loading the template
+            return;
+        }
+
+        this.conversation_list_view.autoselect = this.is_conversation_viewer_shown;
         update_conversation_actions(
-            ConversationCount.for_size(selected)
+            ConversationCount.for_size(this.conversation_list_view.selected.size)
         );
-        if (this.inner_view.collapsed) {
+        update_conversation_list_bottom_bar();
+
+        if (this.outer_view.collapsed) {
             // Ensure something useful gets the keyboard focus, given
             // GNOME/libhandy#179
             if (this.is_conversation_list_shown) {
@@ -1840,39 +1980,51 @@ public class Application.MainWindow :
             }
 
             // Close any open composer that is no longer visible
-            if (this.has_composer &&
-                (this.is_folder_list_shown || this.is_conversation_list_shown)) {
+            if (this.has_composer && !this.is_conversation_viewer_shown) {
                 close_composer.begin(false, false);
-            }
-        } else {
-            if (selected > 0) {
-                select_conversations.begin(
-                    this.conversation_list_view.selected,
-                    Gee.Collection.empty<Geary.EmailIdentifier>(),
-                    false
-                );
             }
         }
     }
 
-    private void on_offline_infobar_response() {
-        this.info_bars.remove(this.offline_infobar);
+    private void on_selection_mode_changed() {
+        update_conversation_list_bottom_bar();
+        update_conversation_list_title();
+    }
+
+    private void on_engine_accounts_changed() {
+        update_main_page();
+    }
+
+    [GtkCallback]
+    private void on_status_banner_clicked() {
+        var status = this.banner_status;
+        hide_banner();
+        switch (status) {
+        case OFFLINE:
+            this.offline_banner_dismissed = true;
+            break;
+
+        case AUTH_PROBLEM:
+            retry_service_problem(
+                Geary.ClientService.Status.AUTHENTICATION_FAILED
+            );
+            break;
+
+        case CERT_PROBLEM:
+            retry_service_problem(
+                Geary.ClientService.Status.TLS_VALIDATION_FAILED
+            );
+            break;
+
+        default:
+            break;
+        }
     }
 
     private void on_service_problem_retry() {
         this.info_bars.remove(this.service_problem_infobar);
         this.service_problem_infobar = null;
         retry_service_problem(Geary.ClientService.Status.CONNECTION_FAILED);
-    }
-
-    private void on_cert_problem_retry() {
-        this.info_bars.remove(this.cert_problem_infobar);
-        retry_service_problem(Geary.ClientService.Status.TLS_VALIDATION_FAILED);
-    }
-
-    private void on_auth_problem_retry() {
-        this.info_bars.remove(this.auth_problem_infobar);
-        retry_service_problem(Geary.ClientService.Status.AUTHENTICATION_FAILED);
     }
 
     private void on_update_ui_timeout() {
@@ -1935,15 +2087,8 @@ public class Application.MainWindow :
     }
 
     private void on_command_execute(Command command) {
-        if (!(command is TrivialCommand)) {
-            // Only show an execute notification for non-trivial
-            // commands
-            on_command_redo(command);
-        } else {
-            // Still have to update the undo/redo actions for trivial
-            // commands
-            update_command_actions();
-        }
+        // Commands that shouldn't be notified about have no label
+        on_command_redo(command);
     }
 
     private void on_command_undo(Command command) {
@@ -1964,7 +2109,7 @@ public class Application.MainWindow :
             var toast = new Adw.Toast(command.undone_label);
             toast.button_label = _("Redo");
             toast.action_name = Action.Edit.prefix(Action.Edit.REDO);
-            add_toast(toast);
+            show_command_toast(toast);
         }
     }
 
@@ -1976,7 +2121,28 @@ public class Application.MainWindow :
             toast.action_name = Action.Edit.prefix(Action.Edit.UNDO);
             if (command.executed_notification_brief)
                 toast.timeout = application.config.brief_notification_duration;
-            add_toast(toast);
+            show_command_toast(toast);
+        }
+    }
+
+    /**
+     * Shows a toast for a command, replacing that of the previous one.
+     *
+     * Undo and redo apply to the last command only, so the button of
+     * any older toast would do something else than what it says.
+     */
+    private void show_command_toast(Adw.Toast toast) {
+        if (this.command_toast != null) {
+            this.command_toast.dismiss();
+        }
+        this.command_toast = toast;
+        toast.dismissed.connect(on_command_toast_dismissed);
+        add_toast(toast);
+    }
+
+    private void on_command_toast_dismissed(Adw.Toast toast) {
+        if (this.command_toast == toast) {
+            this.command_toast = null;
         }
     }
 
@@ -2053,10 +2219,6 @@ public class Application.MainWindow :
     private void on_folder_activated(Geary.Folder? folder) {
         if (folder != null) {
             this.inner_view.show_content = true;
-            // Focus on conversation list will autoselect
-            if (this.application.config.autoselect) {
-                focus_widget(this.conversation_viewer.get_visible_child());
-            }
         }
     }
 
@@ -2097,22 +2259,21 @@ public class Application.MainWindow :
         show_window_menu();
     }
 
-    private void on_show_help_overlay() {
-        var overlay = get_help_overlay();
-        overlay.section_name = "conversation";
-        overlay.present();
+    private void on_select_all() {
+        // Selecting things that can't be seen would be surprising
+        if (this.is_conversation_list_shown) {
+            this.conversation_list_view.select_all();
+        }
     }
 
     private void on_show_copy_menu() {
-        if (this.is_conversation_list_shown &&
-            this.conversation_list_actions_revealer.child_revealed) {
-            this.conversation_list_actions.show_copy_menu();
-        } else if (this.is_conversation_viewer_shown) {
-            this.conversation_viewer.headerbar.left_actions.show_copy_menu();
-            this.conversation_viewer.headerbar.right_actions.show_copy_menu();
-        } else {
-            error_bell();
+        foreach (var actions in this.folder_conversation_actions) {
+            if (actions.can_show_copy_menu) {
+                actions.show_copy_menu();
+                return;
+            }
         }
+        error_bell();
     }
 
     private void on_conversation_up() {
@@ -2123,7 +2284,10 @@ public class Application.MainWindow :
         this.conversation_list_view.scroll(Gtk.ScrollType.STEP_DOWN);
     }
 
-    private void on_show_mark_menu() {
+    /**
+     * Enables only those marking actions that would change something.
+     */
+    private void update_mark_actions(bool is_supported) {
         bool unread_selected = false;
         bool read_selected = false;
         bool starred_selected = false;
@@ -2149,17 +2313,25 @@ public class Application.MainWindow :
                 unstarred_selected = true;
             }
         }
-        get_window_action(ACTION_MARK_AS_READ).set_enabled(unread_selected);
-        get_window_action(ACTION_MARK_AS_UNREAD).set_enabled(read_selected);
-        get_window_action(ACTION_MARK_AS_STARRED).set_enabled(unstarred_selected);
-        get_window_action(ACTION_MARK_AS_UNSTARRED).set_enabled(starred_selected);
+        get_window_action(ACTION_MARK_AS_READ).set_enabled(
+            is_supported && unread_selected
+        );
+        get_window_action(ACTION_MARK_AS_UNREAD).set_enabled(
+            is_supported && read_selected
+        );
+        get_window_action(ACTION_MARK_AS_STARRED).set_enabled(
+            is_supported && unstarred_selected
+        );
+        get_window_action(ACTION_MARK_AS_UNSTARRED).set_enabled(
+            is_supported && starred_selected
+        );
 
         // If we're in Drafts/Outbox, we also shouldn't set a message as junk
-        bool in_junk_folder = (selected_folder.used_as == JUNK);
         get_window_action(ACTION_TOGGLE_JUNK).set_enabled(
-            !in_junk_folder &&
-            selected_folder.used_as != DRAFTS &&
-            selected_folder.used_as != OUTBOX
+            !this.conversation_list_view.selected.is_empty &&
+            this.selected_folder is Geary.FolderSupport.Move &&
+            this.selected_folder.used_as != DRAFTS &&
+            this.selected_folder.used_as != OUTBOX
         );
     }
 
@@ -2421,6 +2593,7 @@ public class Application.MainWindow :
                 messages,
                 add_flags,
                 remove_flags,
+                null,
                 (obj, res) => {
                     try {
                         this.controller.mark_messages.end(res);

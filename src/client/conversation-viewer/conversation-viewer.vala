@@ -32,12 +32,24 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
      */
     internal ConversationWebView? previous_web_view { get; set; default = null; }
 
+    /**
+     * Determines if the viewer is too narrow for all header bar buttons.
+     *
+     * If so, most of them are shown in a bar at the bottom instead.
+     */
+    public bool compact { get; set; default = false; }
+
     private Application.Configuration config;
 
     private Gee.Set<Geary.App.Conversation>? selection_while_composing = null;
     private GLib.Cancellable? find_cancellable = null;
 
     [GtkChild] public unowned Components.ConversationHeaderBar headerbar;
+
+    /** The conversation actions shown at the bottom when compact. */
+    [GtkChild] public unowned Components.ConversationActions bottom_actions;
+
+    [GtkChild] private unowned Adw.ToolbarView toolbar_view;
 
     [GtkChild] private unowned Gtk.Stack stack;
 
@@ -46,8 +58,6 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     [GtkChild] private unowned Adw.StatusPage no_conversations_page;
     [GtkChild] private unowned Gtk.Box conversation_page;
     [GtkChild] private unowned Adw.StatusPage multiple_conversations_page;
-    [GtkChild] private unowned Adw.StatusPage empty_folder_page;
-    [GtkChild] private unowned Adw.StatusPage empty_search_page;
     [GtkChild] private unowned Adw.Bin composer_page;
 
     [GtkChild] private unowned Gtk.ScrolledWindow conversation_scroller;
@@ -86,6 +96,11 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
 
         // XXX Do this in Glade when possible.
         this.conversation_find_bar.connect_entry(this.conversation_find_entry);
+
+        this.bind_property("compact", this.headerbar, "compact", SYNC_CREATE);
+        this.notify["compact"].connect(update_bottom_bar);
+        this.notify["current-composer"].connect(update_bottom_bar);
+        this.stack.notify["visible-child"].connect(update_bottom_bar);
     }
 
     ~ConversationViewer() {
@@ -168,22 +183,16 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     /**
      * Shows the UI when multiple conversations have been selected
      */
-    public void show_multiple_selected() {
+    public void show_multiple_selected(int count) {
+        this.multiple_conversations_page.title = ngettext(
+            /// Translators: Title label for placeholder when multiple
+            /// conversations have been selected, the substitution is
+            /// their number
+            "%d Conversation Selected",
+            "%d Conversations Selected",
+            count
+        ).printf(count);
         set_visible_child(this.multiple_conversations_page);
-    }
-
-    /**
-     * Shows the empty folder UI.
-     */
-    public void show_empty_folder() {
-        set_visible_child(this.empty_folder_page);
-    }
-
-   /**
-     * Shows the empty search UI.
-     */
-    public void show_empty_search() {
-        set_visible_child(this.empty_search_page);
     }
 
     /** Shows and focuses the find entry. */
@@ -201,6 +210,11 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
                                         Application.ContactStore contacts,
                                         bool start_mark_timer)
         throws GLib.Error {
+        // Otherwise the focus ends up somewhere random, e.g. on a toast
+        bool had_focus = (
+            this.current_list != null &&
+            this.current_list.get_focus_child() != null
+        );
         var old_viewport = remove_current_list();
 
         ConversationListBox new_list = new ConversationListBox(
@@ -248,6 +262,9 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
         }
 
         yield new_list.load_conversation(scroll_to, query);
+        if (had_focus && new_list == this.current_list) {
+            new_list.child_focus(TAB_FORWARD);
+        }
         old_viewport = null;
     }
 
@@ -307,6 +324,17 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
             }
         }
         this.stack.set_visible_child(widget);
+    }
+
+    private void update_bottom_bar() {
+        // A composer has its own actions, and needs the space
+        var page = this.stack.visible_child;
+        this.toolbar_view.reveal_bottom_bars = (
+            this.compact &&
+            this.current_composer == null &&
+            (page == this.conversation_page ||
+             page == this.multiple_conversations_page)
+        );
     }
 
     private async void update_find_results() {
@@ -437,7 +465,7 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
                     var conversation_list = main_window.conversation_list_view;
                     if (this.selection_while_composing.is_empty) {
                         conversation_list.conversations_selected(
-                            this.selection_while_composing
+                            this.selection_while_composing, false
                         );
                     } else {
                         conversation_list.select_conversations(

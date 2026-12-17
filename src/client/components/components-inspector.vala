@@ -41,13 +41,6 @@ public class Components.Inspector : Adw.ApplicationWindow {
     };
 
 
-    public static void add_accelerators(Application.Client app) {
-        app.add_window_accelerators(ACTION_CLOSE, { "Escape" } );
-        app.add_window_accelerators(ACTION_PLAY_TOGGLE, { "space" } );
-        app.add_window_accelerators(ACTION_SEARCH_ACTIVATE, { "<Ctrl>F" } );
-    }
-
-
     [GtkChild] private unowned Gtk.Stack stack;
 
     [GtkChild] private unowned Gtk.Button copy_button;
@@ -80,6 +73,11 @@ public class Components.Inspector : Adw.ApplicationWindow {
         this.log_pane.record_selection_changed.connect(
             on_logs_selection_changed
         );
+        // Start searching when typing anywhere in the window
+        this.log_pane.set_key_capture_widget(this);
+        this.log_pane.notify["search-mode-enabled"].connect(
+            on_logs_search_mode_changed
+        );
         /// Translators: Title for Inspector logs pane
         this.stack.add_titled(this.log_pane, "log_pane", _("Logs"));
 
@@ -91,43 +89,6 @@ public class Components.Inspector : Adw.ApplicationWindow {
         // records in
         enable_log_updates(true);
         this.log_pane.load(Geary.Logging.get_earliest_record(), null);
-    }
-
-    [GtkCallback]
-    private bool on_key_pressed(Gtk.EventControllerKey controller,
-                                uint keyval,
-                                uint keycode,
-                                Gdk.ModifierType state) {
-        bool ret = Gdk.EVENT_PROPAGATE;
-
-        if (this.log_pane.search_mode_enabled &&
-            keyval == Gdk.Key.Escape) {
-            // Manually deactivate search so the button stays in sync
-            this.search_button.set_active(false);
-            ret = Gdk.EVENT_STOP;
-        }
-
-        if (ret == Gdk.EVENT_PROPAGATE &&
-            this.log_pane.search_mode_enabled) {
-            // Ensure <Space> and others are passed to the search
-            // entry before getting used as an accelerator.
-            ret = controller.forward(this.log_pane);
-        }
-
-        return ret;
-
-        //XXX GTK4 - not sure how to handle this
-        if (ret == Gdk.EVENT_PROPAGATE &&
-            !this.log_pane.search_mode_enabled) {
-            // Nothing has handled the event yet, and search is not
-            // active, so see if we want to activate it now.
-            ret = controller.forward(this.log_pane);
-            if (ret == Gdk.EVENT_STOP) {
-                this.search_button.set_active(true);
-            }
-        }
-
-        return ret;
     }
 
     private void enable_log_updates(bool enabled) {
@@ -241,13 +202,18 @@ public class Components.Inspector : Adw.ApplicationWindow {
 
     private void on_logs_search_toggled(GLib.SimpleAction action,
                                         GLib.Variant? param) {
-        bool enabled = !((bool) action.state);
-        this.log_pane.search_mode_enabled = enabled;
-        action.set_state(enabled);
+        this.log_pane.search_mode_enabled = !((bool) action.state);
+    }
+
+    private void on_logs_search_mode_changed() {
+        // Also keeps the button in sync when closed using Escape
+        ((GLib.SimpleAction) lookup_action(ACTION_SEARCH_TOGGLE)).set_state(
+            this.log_pane.search_mode_enabled
+        );
     }
 
     private void on_logs_search_activated() {
-        this.search_button.set_active(true);
+        this.log_pane.search_mode_enabled = true;
     }
 
     private void on_logs_play_toggled(GLib.SimpleAction action,
@@ -258,7 +224,7 @@ public class Components.Inspector : Adw.ApplicationWindow {
     }
 
     private void on_close() {
-        destroy();
+        close();
     }
 
 }

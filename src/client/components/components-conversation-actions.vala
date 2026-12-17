@@ -32,7 +32,23 @@ public class Components.ConversationActions : Gtk.Box {
         }
     }
 
-    public bool pack_justified { get; construct; }
+    /**
+     * Determines if response actions other than reply are shown.
+     *
+     * These are also in the menu.
+     */
+    public bool show_other_responses { get; set; default = true; }
+
+    /** Determines if the menu with the less used actions is shown. */
+    public bool show_menu {
+        get { return this.mark_message_button.visible; }
+        set {
+            if (this.mark_message_button.visible == value)
+                return;
+            this.mark_message_button.visible = value;
+            notify_property("show-menu");
+        }
+    }
 
     public FolderPopover copy_move_popover {
         get {
@@ -55,6 +71,8 @@ public class Components.ConversationActions : Gtk.Box {
     }
 
     [GtkChild] private unowned Gtk.Box response_buttons { get; }
+    [GtkChild] private unowned Gtk.Button reply_all_button;
+    [GtkChild] private unowned Gtk.Button forward_button;
 
     [GtkChild] private unowned Gtk.MenuButton mark_message_button { get; }
     [GtkChild] private unowned Gtk.MenuButton copy_message_button { get;  }
@@ -83,15 +101,14 @@ public class Components.ConversationActions : Gtk.Box {
         this.notify["service-provider"].connect(() => update_conversation_buttons());
         this.mark_message_button.menu_model = mark_menu;
 
-        this.mark_message_button.activate.connect((button) => {
-            if (button.active)
-                mark_message_button_toggled();
-        });
+        this.bind_property(
+            "show-other-responses", this.reply_all_button, "visible", SYNC_CREATE
+        );
+        this.bind_property(
+            "show-other-responses", this.forward_button, "visible", SYNC_CREATE
+        );
 
-        if (this.pack_justified) {
-            this.action_buttons.hexpand = true;
-            this.action_buttons.halign = END;
-        }
+        update_conversation_buttons();
     }
 
     public void init(Application.Configuration config) {
@@ -100,22 +117,33 @@ public class Components.ConversationActions : Gtk.Box {
             "account", this.copy_message_button.popover,
             "account", BindingFlags.SYNC_CREATE
         );
+
+        // With both groups shown, they go to opposite ends
+        this.action_buttons.hexpand = (
+            this.show_response_actions && this.show_conversation_actions
+        );
     }
 
     public void set_copy_sensitive(bool is_sensitive) {
         this.copy_message_button.sensitive = is_sensitive;
     }
 
-    public void set_mark_sensitive(bool is_sensitive) {
+    public void set_menu_sensitive(bool is_sensitive) {
         this.mark_message_button.sensitive = is_sensitive;
+    }
+
+    /** Determines if the copy menu's button is visible and usable. */
+    public bool can_show_copy_menu {
+        get {
+            return (
+                this.copy_message_button.get_mapped() &&
+                this.copy_message_button.is_sensitive()
+            );
+        }
     }
 
     public void show_copy_menu() {
         this.copy_message_button.active = true;
-    }
-
-    public void set_mark_inverted() {
-        this.mark_message_button.icon_name = "pan-up-symbolic";
     }
 
     public void update_trash_button(bool show_trash) {
@@ -123,17 +151,8 @@ public class Components.ConversationActions : Gtk.Box {
         update_conversation_buttons();
     }
 
-    /** Fired when the user toggles the mark message button. */
-    public signal void mark_message_button_toggled();
-
     /** Updates tooltip text depending on number of conversations selected. */
     private void update_conversation_buttons() {
-        this.mark_message_button.tooltip_text = ngettext(
-            "Mark conversation",
-            "Mark conversations",
-            this.selected_conversations
-            );
-
         this.archive_button.tooltip_text = ngettext(
             "Archive conversation",
             "Archive conversations",
