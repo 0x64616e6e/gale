@@ -302,7 +302,81 @@ namespace Util.Email {
 
 
 /**
+ * A part of a query entered by the user.
+ *
+ * Since the text of a query is the only place it is kept, changes such
+ * as removing an operator are made by replacing the token's text.
+ *
+ * @see SearchExpressionFactory.tokenise
+ */
+public class Util.Email.SearchToken : Geary.BaseObject {
+
+
+    /** Specifies what a token stands for. */
+    public enum Kind {
+        /** Words to look for. */
+        TEXT,
+
+        /** A name and value, such as "from:someone". */
+        OPERATOR,
+
+        /** What is before or after it, rather than both. */
+        OR,
+
+        /** Start of a group of tokens. */
+        GROUP_START,
+
+        /** Same, but for a group that any token has to match. */
+        ANY_GROUP_START,
+
+        /** End of a group. */
+        GROUP_END;
+    }
+
+
+    /** Specifies what a token stands for. */
+    public Kind kind { get; private set; }
+
+    /** Offset in bytes of the token in the query. */
+    public int start { get; private set; }
+
+    /** Offset in bytes of what follows the token in the query. */
+    public int end { get; internal set; }
+
+    /** Determines if there is a minus in front of it. */
+    public bool is_negated { get; internal set; default = false; }
+
+    /**
+     * The name of the operator, empty for other tokens.
+     *
+     * This is always the untranslated name, and the same one for
+     * operators that have several.
+     */
+    public string name { get; internal set; default = ""; }
+
+    /** The operator's value or other text, without any quotes. */
+    public string value { get; internal set; default = ""; }
+
+    /** Determines if the value is in quotes. */
+    public bool is_quoted { get; internal set; default = false; }
+
+    /** Determines if the value is a group of them, with parentheses. */
+    public bool is_group { get; internal set; default = false; }
+
+
+    public SearchToken(Kind kind, int start, int end) {
+        this.kind = kind;
+        this.start = start;
+        this.end = end;
+    }
+
+}
+
+
+/**
  * Parses a human-entered email query string as a query expression.
+ *
+ * This supports most of Gmail's syntax for all accounts.
  *
  * @see Geary.SearchQuery.Term
  */
@@ -311,6 +385,17 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
 
     private const unichar OPERATOR_SEPARATOR = ':';
     private const string OPERATOR_TEMPLATE = "%s:%s";
+
+    // Other names for operators, all of which Gmail has too. These
+    // and those only Gmail users know are not translated.
+    private const string[] SYNONYMS = {
+        "filename", "attachment",
+        "older", "before",
+        "newer", "after",
+        "size", "larger"
+    };
+
+    private const string ATTACHMENT_VALUE = "attachment";
 
 
     private delegate Geary.SearchQuery.Term? OperatorFactory(
@@ -454,6 +539,13 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
 
     public Geary.AccountInformation account { get; private set; }
 
+    // Has the folders to look for, if any
+    private Geary.Account? folder_source;
+
+    // Maps of localised operator names to those used in tokens
+    private Gee.Map<string,string> operator_names =
+            new Gee.HashMap<string,string>();
+
     // Maps of localised search operator names and values to their
     // internal forms
     private Gee.Map<string,FactoryContext> text_operators =
@@ -465,83 +557,616 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
 
 
     public SearchExpressionFactory(Geary.SearchQuery.Strategy default_strategy,
-                                   Geary.AccountInformation account) {
+                                   Geary.AccountInformation account,
+                                   Geary.Account? folder_source = null) {
         this.default_strategy = default_strategy;
         this.account = account;
+        this.folder_source = folder_source;
         construct_factories();
+    }
+
+    /** Returns a value for an operator, with quotes if needed. */
+    public static string quote_value(string value) {
+        bool needs_quotes = (value == "");
+        int index = 0;
+        unichar c = 0;
+        while (value.get_next_char(ref index, out c)) {
+            if (!c.isalnum() && "@._-+/".index_of_char(c) < 0) {
+                needs_quotes = true;
+            }
+        }
+        return needs_quotes
+            ? "\"%s\"".printf(
+                value.replace("\\", "\\\\").replace("\"", "\\\"")
+            )
+            : value;
+    }
+
+    /**
+     * Replaces a token in a query, or adds one if it is null.
+     *
+     * If the replacement is null, the token is removed.
+     */
+    public string replace_token(string query,
+                                SearchToken? token,
+                                string? replacement) {
+        if (token == null) {
+            string existing = query.strip();
+            return existing == ""
+                ? replacement ?? ""
+                : "%s %s".printf(existing, replacement ?? "").strip();
+        }
+        int start = token.start;
+        int end = token.end;
+        if (replacement == null) {
+            // An operator for what isn't there any more makes no sense
+            var tokens = tokenise(query);
+            for (int i = 0; i < tokens.size; i++) {
+                if (tokens[i].start == start) {
+                    if (i > 0 && tokens[i - 1].kind == OR) {
+                        start = tokens[i - 1].start;
+                    } else if (i + 1 < tokens.size && tokens[i + 1].kind == OR) {
+                        end = tokens[i + 1].end;
+                    }
+                    break;
+                }
+            }
+        }
+        string before = query.substring(0, start);
+        string after = query.substring(end);
+        if (replacement == null) {
+            before = before.chomp();
+            after = after.chug();
+            if (before != "" && after != "") {
+                before += " ";
+            }
+            return before + after;
+        }
+        return before + replacement + after;
+    }
+
+    /** Splits up a query without interpreting its operators. */
+    public Gee.List<SearchToken> tokenise(string query) {
+        var tokens = new Gee.ArrayList<SearchToken>();
+        int pos = 0;
+        while (pos < query.length) {
+            int start = pos;
+            bool is_negated = false;
+            while (query[pos] == '-' && pos + 1 < query.length &&
+                   !is_space(query, pos + 1)) {
+                is_negated = true;
+                pos++;
+            }
+
+            SearchToken? token = null;
+            char c = query[pos];
+            if (is_space(query, pos)) {
+                skip_char(query, ref pos);
+            } else if (c == '(' || c == '{') {
+                pos++;
+                token = new SearchToken(
+                    c == '(' ? SearchToken.Kind.GROUP_START
+                    : SearchToken.Kind.ANY_GROUP_START,
+                    start, pos
+                );
+            } else if (c == ')' || c == '}') {
+                pos++;
+                token = new SearchToken(GROUP_END, start, pos);
+            } else if (c == '"') {
+                token = new SearchToken(TEXT, start, pos);
+                token.value = read_quote(query, ref pos);
+                token.is_quoted = true;
+            } else {
+                token = read_word(query, start, ref pos);
+            }
+
+            if (token != null) {
+                token.end = pos;
+                token.is_negated = is_negated;
+                tokens.add(token);
+            }
+        }
+        return tokens;
+    }
+
+    /**
+     * Determines if an operator and its value can be searched for.
+     *
+     * Otherwise it is treated as if it were just text.
+     */
+    public bool is_supported(SearchToken token) {
+        return (
+            token.kind == OPERATOR &&
+            token.value != "" &&
+            !new_operator_terms(token).is_empty
+        );
     }
 
     /** Constructs a search expression from the given query string. */
     public Gee.List<Geary.SearchQuery.Term> parse_query(string query) {
-        var operands = new Gee.LinkedList<Geary.SearchQuery.Term>();
-        var tokens = new Tokeniser(query);
-        while (tokens.has_next) {
-            if (tokens.is_at_word) {
-                Geary.SearchQuery.Term? op = null;
-                var word = tokens.consume_word();
-                if (tokens.current_character == OPERATOR_SEPARATOR &&
-                    tokens.has_next) {
-                    op = new_extended_operator(word, tokens);
-                }
-                if (op == null) {
-                    op = new_text_all_operator(word, false);
-                }
-                operands.add(op);
-            } else if (tokens.is_at_quote) {
-                operands.add(
-                    new_text_all_operator(tokens.consume_quote(), true)
-                );
-            } else {
-                tokens.skip_to_next();
-            }
+        int index = 0;
+        var tokens = tokenise(query);
+        var terms = new Gee.ArrayList<Geary.SearchQuery.Term>();
+        while (index < tokens.size) {
+            terms.add_all(parse_tokens(tokens, ref index, null, false));
+            // At the end of a group that was never started
+            index++;
         }
-
-        return operands;
+        return terms;
     }
 
-    private Geary.SearchQuery.Term? new_extended_operator(string name,
-                                                          Tokeniser tokens) {
-        Geary.SearchQuery.Term? op = null;
+    /**
+     * Parses tokens up to the end of the current group.
+     *
+     * If an operator is given, it applies to all text.
+     */
+    private Gee.List<Geary.SearchQuery.Term>
+        parse_tokens(Gee.List<SearchToken> tokens,
+                     ref int index,
+                     string? group_operator,
+                     bool is_any) {
+        // Each is a list of alternatives
+        var units = new Gee.ArrayList<Gee.List<Geary.SearchQuery.Term>>();
+        // Those that are not an alternative are not grouped, so that
+        // the expression is as simple as possible
+        var is_alternative = new Gee.ArrayList<bool>();
+        bool is_or = is_any;
+        while (index < tokens.size && tokens[index].kind != GROUP_END) {
+            var token = tokens[index++];
+            var terms = new Gee.ArrayList<Geary.SearchQuery.Term>();
+            switch (token.kind) {
+            case OR:
+                is_or = true;
+                continue;
 
-        // consume the ':'
-        tokens.consume_char();
+            case GROUP_START:
+            case ANY_GROUP_START:
+                terms.add_all(
+                    parse_tokens(
+                        tokens, ref index, group_operator,
+                        token.kind == ANY_GROUP_START
+                    )
+                );
+                index++;
+                break;
 
-        bool is_quoted = false;
-        string? value = null;
-        if (tokens.is_at_word) {
-            value = tokens.consume_word();
-        } else if (tokens.is_at_quote) {
-            value = tokens.consume_quote();
-            is_quoted = true;
+            case OPERATOR:
+                if (token.value == "") {
+                    // Still being typed
+                    continue;
+                }
+                terms.add_all(new_operator_terms(token));
+                if (terms.is_empty && !token.is_group) {
+                    // The value must have been invalid
+                    terms.add(
+                        new_text_all_operator(
+                            OPERATOR_TEMPLATE.printf(token.name, token.value),
+                            false
+                        )
+                    );
+                }
+                break;
+
+            default:
+                if (group_operator != null) {
+                    token.name = group_operator;
+                    terms.add_all(new_operator_terms(token));
+                } else {
+                    terms.add_all(new_text_terms(token));
+                }
+                break;
+            }
+
+            if (terms.is_empty) {
+                continue;
+            }
+            if (token.is_negated) {
+                var term = to_single_term(terms, false);
+                term.is_negated = !term.is_negated;
+                terms.clear();
+                terms.add(term);
+            }
+            if (is_or && !units.is_empty) {
+                int last = units.size - 1;
+                if (!is_alternative[last]) {
+                    var first = to_single_term(units[last], false);
+                    units[last].clear();
+                    units[last].add(first);
+                    is_alternative[last] = true;
+                }
+                units[last].add(to_single_term(terms, false));
+            } else {
+                units.add(terms);
+                is_alternative.add(false);
+            }
+            is_or = is_any;
         }
 
-        FactoryContext? context = null;
-        if (value != null) {
-            context = this.text_operators[name];
-            if (context == null) {
-                context = this.boolean_operators[
-                    OPERATOR_TEMPLATE.printf(name, value)
-                ];
+        var expression = new Gee.ArrayList<Geary.SearchQuery.Term>();
+        for (int i = 0; i < units.size; i++) {
+            if (is_alternative[i]) {
+                expression.add(to_single_term(units[i], true));
+            } else {
+                expression.add_all(units[i]);
             }
         }
+        return expression;
+    }
 
-        if (context != null) {
-            op = context.factory(value, is_quoted);
+    private Geary.SearchQuery.Term
+        to_single_term(Gee.List<Geary.SearchQuery.Term> terms,
+                       bool is_disjunction) {
+        return terms.size == 1
+            ? terms[0]
+            : new Geary.SearchQuery.GroupTerm(is_disjunction, terms);
+    }
+
+    private static bool is_space(string query, int pos) {
+        return query.get_char(pos).isspace();
+    }
+
+    private static bool is_one_of(string query, int pos, string chars) {
+        return chars.index_of_char(query[pos]) >= 0;
+    }
+
+    private static void skip_char(string query, ref int pos) {
+        unichar c;
+        query.get_next_char(ref pos, out c);
+    }
+
+    private static string read_quote(string query, ref int pos) {
+        var quote = new GLib.StringBuilder();
+        pos++;
+        while (pos < query.length && query[pos] != '"') {
+            if (query[pos] == '\\' && pos + 1 < query.length) {
+                pos++;
+            }
+            int start = pos;
+            skip_char(query, ref pos);
+            quote.append(query.slice(start, pos));
+        }
+        if (pos < query.length) {
+            pos++;
+        }
+        return quote.str;
+    }
+
+    private SearchToken read_word(string query, int start, ref int pos) {
+        int word_start = pos;
+        while (pos < query.length && !is_space(query, pos) &&
+               !is_one_of(query, pos, "\"(){}")) {
+            if (query[pos] == ':') {
+                string? name = this.operator_names.get(
+                    query.slice(word_start, pos).down()
+                );
+                if (name != null) {
+                    pos++;
+                    var token = new SearchToken(OPERATOR, start, pos);
+                    token.name = name;
+                    read_value(token, query, ref pos);
+                    return token;
+                }
+            }
+            skip_char(query, ref pos);
         }
 
-        if (op == null) {
-            // Still no operator, so the name or value must have been
-            // invalid. Repair by treating each as separate ops, if
-            // present.
-            var term = (
-                value == null
-                ? "%s:".printf(name)
-                : "%s:%s".printf(name, value)
+        string word = query.slice(word_start, pos);
+        if (word == "OR" && word_start == start) {
+            return new SearchToken(OR, start, pos);
+        }
+        var token = new SearchToken(TEXT, start, pos);
+        // This is what happens without it
+        token.value = (word == "AND") ? "" : word;
+        return token;
+    }
+
+    private static void read_value(SearchToken token, string query, ref int pos) {
+        if (pos >= query.length) {
+            return;
+        }
+        if (query[pos] == '"') {
+            token.value = read_quote(query, ref pos);
+            token.is_quoted = true;
+        } else if (is_one_of(query, pos, "({")) {
+            int start = pos;
+            int depth = 0;
+            do {
+                if (query[pos] == '"') {
+                    read_quote(query, ref pos);
+                    continue;
+                }
+                if (is_one_of(query, pos, "({")) {
+                    depth++;
+                } else if (is_one_of(query, pos, ")}")) {
+                    depth--;
+                }
+                skip_char(query, ref pos);
+            } while (pos < query.length && depth > 0);
+            token.value = query.slice(start, pos);
+            token.is_group = true;
+        } else {
+            int start = pos;
+            while (pos < query.length && !is_space(query, pos) &&
+                   !is_one_of(query, pos, "\"){}")) {
+                skip_char(query, ref pos);
+            }
+            token.value = query.slice(start, pos);
+            while (token.value.has_suffix(",") || token.value.has_suffix(";")) {
+                token.value = token.value.slice(0, -1);
+            }
+        }
+    }
+
+    /** Returns terms for words, which not all languages have spaces for. */
+    private Gee.List<Geary.SearchQuery.Term> new_text_terms(SearchToken token) {
+        var terms = new Gee.ArrayList<Geary.SearchQuery.Term>();
+        if (token.is_quoted) {
+            if (token.value.strip() != "") {
+                terms.add(new_text_all_operator(token.value, true));
+            }
+            return terms;
+        }
+        var words = new Tokeniser(token.value);
+        while (words.has_next) {
+            if (words.is_at_word) {
+                var word = words.consume_word();
+                if (words.current_character == OPERATOR_SEPARATOR &&
+                    words.has_next) {
+                    // Not an operator, or it would be in another token
+                    words.consume_char();
+                    word = OPERATOR_TEMPLATE.printf(
+                        word, words.is_at_word ? words.consume_word() : ""
+                    );
+                }
+                terms.add(new_text_all_operator(word, false));
+            } else {
+                words.skip_to_next();
+            }
+        }
+        return terms;
+    }
+
+    /** Returns terms for an operator, or none if its value is invalid. */
+    private Gee.List<Geary.SearchQuery.Term>
+        new_operator_terms(SearchToken token) {
+        if (token.is_group) {
+            int index = 1;
+            var tokens = tokenise(token.value);
+            return parse_tokens(
+                tokens, ref index, token.name,
+                tokens[0].kind == ANY_GROUP_START
             );
-            op = new_text_all_operator(term, false);
         }
 
-        return op;
+        var terms = new Gee.ArrayList<Geary.SearchQuery.Term>();
+        Geary.SearchQuery.Term? term = null;
+        string value = token.value.strip();
+        FactoryContext? context = this.text_operators[token.name];
+        if (context == null && !token.is_quoted) {
+            context = this.boolean_operators[
+                OPERATOR_TEMPLATE.printf(token.name, value.down())
+            ];
+        }
+        if (value == "") {
+            // Nothing to look for
+        } else if (context != null) {
+            term = context.factory(value, token.is_quoted);
+        } else {
+            switch (token.name) {
+            case "is":
+                if (value.down() == "important") {
+                    term = new_folder_term(value);
+                }
+                break;
+
+            case "label":
+            case "in":
+                term = new_folder_term(value);
+                break;
+
+            case "before":
+            case "after":
+                GLib.DateTime? date = parse_date(value);
+                if (date != null) {
+                    term = new Geary.SearchQuery.EmailDateTerm(
+                        token.name == "before"
+                        ? Geary.SearchQuery.EmailDateTerm.Comparison.BEFORE
+                        : Geary.SearchQuery.EmailDateTerm.Comparison.SINCE,
+                        date
+                    );
+                }
+                break;
+
+            case "older_than":
+            case "newer_than":
+                GLib.DateTime? date = parse_age(value);
+                if (date != null) {
+                    term = new Geary.SearchQuery.EmailDateTerm(
+                        token.name == "older_than"
+                        ? Geary.SearchQuery.EmailDateTerm.Comparison.BEFORE
+                        : Geary.SearchQuery.EmailDateTerm.Comparison.SINCE,
+                        date
+                    );
+                }
+                break;
+
+            case "larger":
+            case "smaller":
+                int64 size = parse_size(value);
+                if (size >= 0) {
+                    term = new Geary.SearchQuery.EmailSizeTerm(
+                        token.name == "larger", size
+                    );
+                }
+                break;
+            }
+        }
+        if (term != null) {
+            terms.add(term);
+        }
+        return terms;
+    }
+
+    /** Parses a date as Gmail does, at the start of the day. */
+    internal static GLib.DateTime? parse_date(string value) {
+        int64 seconds = 0;
+        if (value.length > 8 && int64.try_parse(value, out seconds, null, 10)) {
+            return new GLib.DateTime.from_unix_local(seconds);
+        }
+        string[] parts = value.replace("/", "-").replace(".", "-").split("-");
+        int[] numbers = {};
+        foreach (string part in parts) {
+            int number = 0;
+            if (!int.try_parse(part, out number, null, 10) || number <= 0) {
+                return null;
+            }
+            numbers += number;
+        }
+        if (numbers.length != 3) {
+            return null;
+        }
+        if (parts[0].length == 4) {
+            return new GLib.DateTime.local(
+                numbers[0], numbers[1], numbers[2], 0, 0, 0
+            );
+        }
+        if (parts[2].length == 4) {
+            return new GLib.DateTime.local(
+                numbers[2], numbers[0], numbers[1], 0, 0, 0
+            );
+        }
+        return null;
+    }
+
+    /** Parses an age such as "2d", "3m" or "1y". */
+    internal static GLib.DateTime? parse_age(string value) {
+        int number = 0;
+        if (value.length < 2 ||
+            !int.try_parse(value.slice(0, -1), out number, null, 10) ||
+            number <= 0 || number > 9999) {
+            return null;
+        }
+        var now = new GLib.DateTime.now_local();
+        // To the minute, so that repeating a search is the same query
+        now = now.add_seconds(-now.get_seconds());
+        switch (value[value.length - 1].tolower()) {
+        case 'd':
+            return now.add_days(-number);
+        case 'w':
+            return now.add_weeks(-number);
+        case 'm':
+            return now.add_months(-number);
+        case 'y':
+            return now.add_years(-number);
+        default:
+            return null;
+        }
+    }
+
+    /** Parses a size in bytes such as "10M", returns -1 if invalid. */
+    internal static int64 parse_size(string value) {
+        string number = value.up();
+        if (number.has_suffix("B")) {
+            number = number.slice(0, -1);
+        }
+        int64 unit = 1;
+        if (number.has_suffix("K")) {
+            unit = 1024;
+        } else if (number.has_suffix("M")) {
+            unit = 1024 * 1024;
+        } else if (number.has_suffix("G")) {
+            unit = 1024 * 1024 * 1024;
+        }
+        if (unit != 1) {
+            number = number.slice(0, -1);
+        }
+        double parsed = 0;
+        if (number == "" ||
+            !(number[0].isdigit() || number[0] == '.') ||
+            !double.try_parse(number, out parsed)) {
+            return -1;
+        }
+        return (int64) (parsed * unit);
+    }
+
+    /**
+     * Returns a term for folders or labels with the given name.
+     *
+     * If there are none, the term doesn't match anything.
+     */
+    private Geary.SearchQuery.Term? new_folder_term(string name) {
+        if (this.folder_source == null) {
+            return null;
+        }
+        string key = name.casefold();
+        Geary.Folder.SpecialUse use = NONE;
+        switch (name.down()) {
+        case "anywhere":
+            return new Geary.SearchQuery.EmailFolderTerm.anywhere();
+
+        case "unread":
+            return new Geary.SearchQuery.EmailFlagTerm(Geary.EmailFlags.UNREAD);
+
+        case "starred":
+            return new Geary.SearchQuery.EmailFlagTerm(Geary.EmailFlags.FLAGGED);
+
+        case "inbox":
+            use = INBOX;
+            break;
+        case "sent":
+            use = SENT;
+            break;
+        case "draft":
+        case "drafts":
+            use = DRAFTS;
+            break;
+        case "spam":
+        case "junk":
+            use = JUNK;
+            break;
+        case "trash":
+            use = TRASH;
+            break;
+        case "important":
+            use = IMPORTANT;
+            break;
+        case "archive":
+            use = ARCHIVE;
+            break;
+        }
+
+        // Gmail lets people write "work-big-project" for a label
+        // called "Work/Big Project", since that needs no quotes
+        var exact = new Gee.ArrayList<Geary.FolderPath>();
+        var similar = new Gee.ArrayList<Geary.FolderPath>();
+        var nested = new Gee.ArrayList<Geary.FolderPath>();
+        foreach (var folder in this.folder_source.list_folders()) {
+            if (folder.used_as == SEARCH || folder.used_as == OUTBOX) {
+                continue;
+            }
+            string path = get_folder_search_name(folder).casefold();
+            if ((use != NONE && folder.used_as == use) || path == key) {
+                exact.add(folder.path);
+            } else if (to_label_key(path) == to_label_key(key)) {
+                similar.add(folder.path);
+            } else if (folder.path.name.casefold() == key ||
+                       (folder.used_as != NONE &&
+                        Util.I18n.to_folder_display_name(folder).casefold() == key)) {
+                nested.add(folder.path);
+            }
+        }
+        return new Geary.SearchQuery.EmailFolderTerm(
+            !exact.is_empty ? exact : (!similar.is_empty ? similar : nested)
+        );
+    }
+
+    private static string to_label_key(string name) {
+        return name.replace("/", "-").replace(" ", "-");
+    }
+
+    /** Returns the name to use for a folder with "in:" or "label:". */
+    public static string get_folder_search_name(Geary.Folder folder) {
+        return string.joinv("/", folder.path.as_array());
     }
 
     private inline Geary.SearchQuery.Strategy get_matching_strategy(bool is_quoted) {
@@ -572,6 +1197,20 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         // translated the user manual, the English version in the
         // manual still works.
 
+        // Names
+        ///////////////////////////////////////////////////////////
+
+        foreach (string name in new string[] {
+                "attachment", "bcc", "body", "cc", "from", "subject", "to",
+                "is", "has", "in", "label", "before", "after",
+                "older_than", "newer_than", "larger", "smaller"
+            }) {
+            this.operator_names.set(name, name);
+        }
+        for (int i = 0; i < SYNONYMS.length; i += 2) {
+            this.operator_names.set(SYNONYMS[i], SYNONYMS[i + 1]);
+        }
+
         // Text operators
         ///////////////////////////////////////////////////////////
 
@@ -587,8 +1226,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         /// or similar to combine words into one), should be short,
         /// and also match the translation in "search.page" of the
         /// Geary User Guide.
-        this.text_operators.set(C_("Search operator", "attachment"),
-                                attachment_name);
+        add_translated_name(C_("Search operator", "attachment"), "attachment");
 
         FactoryContext bcc = new FactoryContext(this.new_text_bcc_operator);
         this.text_operators.set("bcc", bcc);
@@ -600,7 +1238,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         /// or similar to combine words into one), should be short,
         /// and also match the translation in "search.page" of the
         /// Geary User Guide.
-        this.text_operators.set(C_("Search operator", "bcc"), bcc);
+        add_translated_name(C_("Search operator", "bcc"), "bcc");
 
         FactoryContext body = new FactoryContext(this.new_text_body_operator);
         this.text_operators.set("body", body);
@@ -612,7 +1250,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         /// or similar to combine words into one), should be short,
         /// and also match the translation in "search.page" of the
         /// Geary User Guide.
-        this.text_operators.set(C_("Search operator", "body"), body);
+        add_translated_name(C_("Search operator", "body"), "body");
 
         FactoryContext cc = new FactoryContext(this.new_text_cc_operator);
         this.text_operators.set("cc", cc);
@@ -624,7 +1262,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         /// or similar to combine words into one), should be short,
         /// and also match the translation in "search.page" of the
         /// Geary User Guide.
-        this.text_operators.set(C_("Search operator", "cc"), cc);
+        add_translated_name(C_("Search operator", "cc"), "cc");
 
         FactoryContext from = new FactoryContext(this.new_text_from_operator);
         this.text_operators.set("from", from);
@@ -636,7 +1274,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         /// or similar to combine words into one), should be short,
         /// and also match the translation in "search.page" of the
         /// Geary User Guide.
-        this.text_operators.set(C_("Search operator", "from"), from);
+        add_translated_name(C_("Search operator", "from"), "from");
 
         FactoryContext subject = new FactoryContext(
             this.new_text_subject_operator
@@ -650,7 +1288,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         /// or similar to combine words into one), should be short,
         /// and also match the translation in "search.page" of the
         /// Geary User Guide.
-        this.text_operators.set(C_("Search operator", "subject"), subject);
+        add_translated_name(C_("Search operator", "subject"), "subject");
 
         FactoryContext to = new FactoryContext(this.new_text_to_operator);
         this.text_operators.set("to", to);
@@ -662,7 +1300,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         /// or similar to combine words into one), should be short,
         /// and also match the translation in "search.page" of the
         /// Geary User Guide.
-        this.text_operators.set(C_("Search operator", "to"), to);
+        add_translated_name(C_("Search operator", "to"), "to");
 
         /// Translators: Can be typed in the search box after "to:",
         /// "cc:" and "bcc:" e.g.: "to:me". Matches conversations that
@@ -739,7 +1377,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         this.boolean_operators.set("is:unread", is_unread);
         this.boolean_operators.set(
             OPERATOR_TEMPLATE.printf(
-                bool_is_name, bool_is_unread_value
+                "is", bool_is_unread_value.down()
             ), is_unread
         );
 
@@ -749,7 +1387,7 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
         this.boolean_operators.set("is:read", is_read);
         this.boolean_operators.set(
             OPERATOR_TEMPLATE.printf(
-                bool_is_name, bool_is_read_value
+                "is", bool_is_read_value.down()
             ), is_read
         );
 
@@ -757,11 +1395,25 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
             this.new_boolean_starred_operator
         );
         this.boolean_operators.set("is:starred", is_starred);
+        this.boolean_operators.set("is:flagged", is_starred);
         this.boolean_operators.set(
             OPERATOR_TEMPLATE.printf(
-                bool_is_name, bool_is_starred_value
+                "is", bool_is_starred_value.down()
             ), is_starred
         );
+
+        this.boolean_operators.set(
+            OPERATOR_TEMPLATE.printf("has", ATTACHMENT_VALUE),
+            new FactoryContext(this.new_boolean_attachment_operator)
+        );
+
+        add_translated_name(bool_is_name, "is");
+    }
+
+    private void add_translated_name(string translated, string name) {
+        if (!this.operator_names.has_key(translated.down())) {
+            this.operator_names.set(translated.down(), name);
+        }
     }
 
     private Geary.SearchQuery.Term? new_text_all_operator(
@@ -887,6 +1539,12 @@ public class Util.Email.SearchExpressionFactory : Geary.BaseObject {
             op = new Geary.SearchQuery.EmailFlagTerm(Geary.EmailFlags.FLAGGED);
         }
         return op;
+    }
+
+    private Geary.SearchQuery.Term? new_boolean_attachment_operator(
+        string value, bool is_quoted
+    ) {
+        return new Geary.SearchQuery.EmailAttachmentTerm();
     }
 
 }

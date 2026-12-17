@@ -829,11 +829,17 @@ public class Application.MainWindow :
             try {
                 var expr_factory = new Util.Email.SearchExpressionFactory(
                     this.application.config.get_search_strategy(),
-                    context.account.information
+                    context.account.information,
+                    context.account
                 );
+                var expression = expr_factory.parse_query(query_text);
+                if (expression.is_empty) {
+                    // Nothing to look for yet, such as when typing
+                    // the name of an operator
+                    return;
+                }
                 var query = context.account.new_search_query(
-                    expr_factory.parse_query(query_text),
-                    query_text
+                    expression, query_text
                 );
                 this.folder_list.set_search(
                     this.application.engine, context.search
