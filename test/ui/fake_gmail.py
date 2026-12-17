@@ -9,13 +9,21 @@ Besides the Gmail API it serves:
   GET  /_test/state      all accounts' messages and labels, as JSON
   POST /_test/deliver    adds a message: {"account", "from", "subject",
                          "body", "labels": [...], "headers": {...}}
+                         or {"account", "raw", "labels": [...]} for a whole
+                         RFC 822 message. "{url}" in the HTML or raw text is
+                         replaced by this server's URL.
+  GET  /_test/raw/LABEL  the RFC 822 source of all messages with a label,
+                         e.g. SENT, as JSON
+  GET  /_test/image/NAME a PNG image, for remote images in messages
+  GET  /_test/images     the names of all images requested so far, as JSON
 """
 import base64, email.message, email.policy, email.utils, itertools, json, re
-import sys, threading, time, urllib.parse
+import struct, sys, threading, time, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOCK = threading.RLock()
 REQUESTS = []
+IMAGES = []
 ACCOUNTS = {}
 CODES = {}
 
@@ -172,6 +180,16 @@ def message(sender, to, subject, body, html=None, headers=None, attach=(), when=
     return m.as_bytes()
 
 
+def png(width=240, height=80, rgb=(0x2e, 0xc2, 0x7e)):
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data +
+                struct.pack(">I", zlib.crc32(kind + data)))
+    return (b"\x89PNG\r\n\x1a\n" +
+            chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress((b"\0" + bytes(rgb) * width) * height)) +
+            chunk(b"IEND", b""))
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -241,6 +259,23 @@ class Handler(BaseHTTPRequestHandler):
                 "id_token": "e30.%s.x" % claims})
         if path == "/_test/requests":
             return self.reply(REQUESTS)
+        if path.startswith("/_test/image/"):
+            IMAGES.append(path.rpartition("/")[2])
+            data = png()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path == "/_test/images":
+            return self.reply(IMAGES)
+        if path.startswith("/_test/raw/"):
+            label = path.rpartition("/")[2]
+            return self.reply([m["_raw"].decode(errors="replace")
+                               for a in ACCOUNTS.values()
+                               for m in a.messages.values()
+                               if label in m["labelIds"]])
         if path == "/_test/state":
             return self.reply({a.address: {
                 "labels": list(a.labels.values()), "filters": a.filters,
@@ -250,9 +285,12 @@ class Handler(BaseHTTPRequestHandler):
                         m["_raw"], policy=email.policy.default)["Subject"]))
                     for m in a.messages.values()]} for a in ACCOUNTS.values()})
         if path == "/_test/deliver":
-            body = json.loads(data)
+            url = "http://127.0.0.1:%d/" % self.server.server_address[1]
+            body = {k: v.replace("{url}", url) if k in ("html", "raw") else v
+                    for k, v in json.loads(data).items()}
             a = ACCOUNTS[body["account"]]
-            m = a.add(message(body["from"], a.address, body["subject"],
+            m = a.add(body["raw"].encode() if "raw" in body else
+                      message(body["from"], a.address, body["subject"],
                               body.get("body", ""), body.get("html"),
                               body.get("headers")),
                       body.get("labels", ["INBOX", "UNREAD", "CATEGORY_PERSONAL"]))
