@@ -531,6 +531,13 @@ Hi there!
         terms.add(unknown);
         assert_null(Search.to_query(terms, label_for));
 
+        // But excluding it makes no difference
+        unknown.is_negated = true;
+        assert_equal(
+            Search.to_query(terms, label_for),
+            "label:\"Work/Big Project\" in:trash"
+        );
+
         terms.clear();
         var inner = new Gee.ArrayList<SearchQuery.Term>();
         inner.add(new SearchQuery.EmailTextTerm(SUBJECT, EXACT, "a"));
