@@ -42,6 +42,7 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     private Application.Configuration config;
 
     private Gee.Set<Geary.App.Conversation>? selection_while_composing = null;
+    private bool was_selection_automatic = false;
 
     [GtkChild] public unowned Components.ConversationHeaderBar headerbar;
 
@@ -135,6 +136,7 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
             // MainWindow or somewhere more appropriate
             ConversationList.View conversation_list = main_window.conversation_list_view;
             this.selection_while_composing = conversation_list.selected;
+            this.was_selection_automatic = conversation_list.is_selection_automatic;
             conversation_list.unselect_all();
 
             box.vanished.connect(on_composer_closed);
@@ -577,7 +579,8 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
                         );
                     } else {
                         conversation_list.select_conversations(
-                            this.selection_while_composing
+                            this.selection_while_composing,
+                            this.was_selection_automatic
                         );
                     }
 
