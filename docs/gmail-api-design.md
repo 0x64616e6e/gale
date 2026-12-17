@@ -81,7 +81,8 @@ Options considered:
    messages, attachments, full text search, contacts, GC) and only
    replaces the remote side. **Chosen.**
 
-The UI only talks to `Geary.Account`/`Geary.Folder`/`FolderSupport.*`,
+The UI only talks to `Geary.Account`/`Geary.Folder`/`FolderSupport.*`
+(and `AccountSupport.*`, see "Labels, categories and send-as" below),
 plus `Smtp.ClientService` for the outbox/undo-send, so option 3 needs
 no client changes beyond account selection.
 
@@ -132,7 +133,7 @@ UIDs and switching backends back and forth is safe.
 | user label `A/B`              | nested folder `A` → `B`                        |
 | `UNREAD` label                | absence of `\Seen` (Geary UNREAD flag)         |
 | `STARRED` label               | `\Flagged` (Geary FLAGGED / starred)           |
-| `CATEGORY_*` (inbox tabs)     | never shown as folders (`Label.is_category`)   |
+| `CATEGORY_*` (inbox tabs)     | never shown as folders (`Label.is_category`); views of the inbox (`InboxCategoryFolder`) |
 | `CHAT`, hidden user labels    | not shown                                      |
 | threadId                      | not used; Geary threads by References headers as usual |
 
@@ -141,6 +142,86 @@ so each location gets a synthetic UID = `internalDate` in seconds
 (fits a 32-bit UID until 2106), probing upwards on collision within a
 folder. This keeps “newest first” ordering that the conversation list
 relies on, and is stable across restarts because it is stored.
+
+## Labels, categories and send-as
+
+Only Gmail API accounts have these, so they are optional interfaces in
+`src/engine/api/`, used like `FolderSupport.*`: the client casts the
+account (`account as Geary.AccountSupport.Labels`) and gets null for
+IMAP accounts. Nothing in them refers to `GmailApi` types.
+
+| Interface                          | Provides |
+|------------------------------------|----------|
+| `AccountSupport.Labels`            | the user's labels with colours, labels of email, changing them with undo, creating and colouring labels |
+| `AccountSupport.InboxCategories`   | category of email, and a view of the inbox per category |
+| `AccountSupport.SendAs`            | verified send-as addresses with name and HTML signature |
+
+**Labels.** `EmailLabel` is the public form of a label. The account
+keeps one instance per label while it is open and updates it in place,
+so instances can be compared and bound to. `list_labels()` has only
+user labels that are not hidden; system labels can only be looked up
+by id. Gmail's "hide in message list" setting is
+`EmailLabel.is_shown_on_email`. `list_label_colors()` are the
+combinations Gmail's own colour picker has, since the API rejects any
+colour outside of its palette. Labels are kept in `GmailApiLabelTable`
+and are loaded before the account's `opened` signal.
+
+**Labels of email.** `get_email_labels()` takes any number of ids and
+is one query. The conversation list doesn't need it though: labels
+follow the same path as email flags. `App.ConversationMonitor` looks up
+the labels of each batch of email it loads, sets `Email.labels`, and
+keeps them up to date from `email_labels_changed`.
+`Conversation.get_labels()` is then just a union in memory, and
+`Conversation.labels_changed` is fired if it may be different,
+including when a label's name or colour changes.
+
+Every change to a message's labels, local or not, goes through
+`Synchronizer.reconcile()`, `store_new()` or `remove_local()`. These
+record the labels before and after in the `ChangeSet`, from which both
+`email_labels_changed` and the categories' signals are derived when it
+is flushed.
+
+**Changing labels.** `change_email_labels()` is one
+`messages.batchModify` (per 1000 messages) for any number of labels and
+email, leaving out email it makes no difference to. Like other local
+actions it is applied locally first and reverted if it fails. The
+returned `Revokable` restores the labels each message had, rather than
+applying the opposite change to all of them: undoing "add Work" must
+not remove Work from a message that already had it.
+
+**Categories.** A message has the category of its first `CATEGORY_*`
+label in the order Social, Promotions, Updates, Forums, and is primary
+if it has none of those. `CATEGORY_PERSONAL` is ignored, as many
+messages Gmail shows as primary do not have it. The category is worked
+out from the stored `label_ids` by each query
+(`Labels.category_sql()`), so it can't disagree with them.
+
+`get_category_folder()` returns a `GmailApi.CategoryFolder`, a
+`Geary.Folder` that shows only one category of the inbox and can be
+the base folder of a `ConversationMonitor`:
+
+* It has no local folder. It lists the inbox's local folder joined with
+  the labels, so a page is always full of mail from the category no
+  matter how little of the inbox that is.
+* Its path is a child of the inbox's, which does not exist in the
+  database. A conversation is in the category if any of its messages
+  is, so this has to be told apart from being in the inbox. The monitor
+  asks the folder which email it contains, since
+  `get_containing_folders_async()` knows only actual folders.
+* It is not in `list_folders()` and the account's signals are not fired
+  for it, so mail is not reported twice.
+* Operations are passed on to the inbox.
+* `properties.email_unread` is kept up to date whether or not it is
+  open. This is the number of unread messages stored locally, plus the
+  ids of unread messages in the inbox from before the download window.
+  The latter are listed once per session, then the history says when
+  any of them is read or removed. (Gmail's own count for a category
+  label can't be used, as it includes archived mail.)
+
+**Send-as.** Taken from `settings/sendAs` and kept in
+`GmailApiSendAsTable`. Addresses waiting for verification are left out.
+The account's own sender list and signature are never changed from
+this, apart from the sender name as described below.
 
 ## Sync
 
@@ -158,7 +239,11 @@ sets), run by `GmailApi.Synchronizer`, serialised on one queue.
    (8 in flight, stored in chunks of 40), parsed with GMime into a full `Geary.Email`
    (headers, body, attachments, preview), stored once in ImapDB.
 5. Reconcile every folder: associate missing ids, detach extras.
-   Flags come from the `UNREAD` / `STARRED` listings.
+   Flags come from the `UNREAD` / `STARRED` listings, and categories
+   from listings of `CATEGORY_SOCIAL`, `_PROMOTIONS`, `_UPDATES` and
+   `_FORUMS`, so that messages that have moved to another category are
+   noticed. Other labels that aren't folders (hidden ones, for example)
+   are not compared, and are left as they were.
 6. Save `historyId`.
 
 The window is the account's existing “Download mail” setting
@@ -178,6 +263,9 @@ back-off. A poll that finds nothing is one `history.list` request
 (2 quota units, about 12 units a minute per account while focused) with
 no local writes and no progress indicator; label counts are refetched
 only for labels of changed messages, plus all of them every 10 minutes.
+The labels themselves and the send-as addresses are refetched then too,
+and when the account is first synced after opening it, since changes to
+them (such as colours) are not in the history.
 Each sync is:
 `users.history.list?startHistoryId=…` (all pages). Each record's
 `messagesAdded` / `labelsAdded` / `labelsRemoved` mark ids as changed;
@@ -224,6 +312,10 @@ least every 10 minutes), with local read/unread changes applied on top
 immediately. Only part of a label may be stored locally, so local counts
 would understate unread mail.
 
+When a folder is added for a label that stored messages already have,
+because it was renamed or was created elsewhere and applied before it
+was known here, those messages are added to it at once.
+
 The sender name is taken once from Gmail's send-as settings
 (`settings/sendAs`: the primary address's `displayName`, else the
 default's), after the first successful sync, and only when the
@@ -240,8 +332,30 @@ while the local store is changed (never across message downloads), so
 user actions stay responsive during a large first sync.
 
 Scrolling past the oldest local message in a folder fetches older mail
-on demand: `messages.list?labelIds=L&q=before:<oldest>` and the missing
-messages are downloaded, as the IMAP backend does.
+on demand: `messages.list?labelIds=L&q=before:<window start>` is paged
+through and messages that are missing are downloaded, until enough have
+been added to the folder. It starts from the download window rather
+than the oldest message, as that may be much older than the rest (a
+message is stored if it changes, whatever its age). For categories the
+category's label is added to the request, or for primary
+`-category:social` and so on to the query.
+`Folder.may_have_older_email` tells the conversation monitor that it
+should keep asking even though it has everything in the folder's total.
+It is false if the account downloads all mail, or there is no more.
+
+## Schema
+
+The backend's tables are created by `Store.open()`. Their version is
+the `schema_version` entry in `GmailApiStateTable`:
+
+1. (No entry.) `GmailApiMessageTable`, `GmailApiLabelTable` with only
+   id, name and type, `GmailApiStateTable`.
+2. Colours and message list visibility in `GmailApiLabelTable`, and
+   `GmailApiSendAsTable`. Existing labels have no colours until the
+   next sync, which does not need to be a full one.
+
+To change it, add a step to `Store.do_upgrade()`. New databases run the
+same steps.
 
 ## Code
 
@@ -255,7 +369,9 @@ messages are downloaded, as the IMAP backend does.
   an in-process fake Gmail API (`Soup.Server`) covering full and
   incremental sync, history expiry, paging, nested labels,
   read/star/archive/undo, trash/delete/empty, failure rollback, token
-  refresh, drafts, sending (incl. Bcc) and offline restart.
+  refresh, drafts, sending (incl. Bcc) and offline restart, as well as
+  labels, inbox categories, fetching older mail, send-as addresses and
+  upgrading the tables.
   `gmail-api-oauth-test.vala` covers the OAuth flow against a fake
   token endpoint and a fake browser:
   * the RFC 7636 PKCE vector and client-file parsing;
@@ -276,14 +392,13 @@ messages are downloaded, as the IMAP backend does.
   would just trigger the same history sync, so polling stays as the
   fallback. Until then, focused polling every 10 s gives near-instant
   pickup.
-* Loading mail older than the download window on scroll.
 * Lazy body download (`format=metadata` first). v1 fetches `raw` for
   everything in the window, like Geary's IMAP prefetcher does.
-* Creating/renaming/deleting labels from Geary; label colours.
+* Renaming and deleting labels from Geary.
 * Thread-level actions.
 * HTTP batch requests (`/batch/gmail/v1`); v1 uses parallel requests.
-* Send-as aliases from `users.settings.sendAs` (Geary's own sender
-  aliases still work if Gmail accepts them).
+* Using send-as addresses without the user adding them (Geary's own
+  sender aliases still work if Gmail accepts them).
 * Account-editor UI toggle for the backend (config key / env var only).
   Server Settings shows "Mail access: Gmail API" instead of the unused
   IMAP/SMTP rows. A failed Google sign-in is not retried automatically.
