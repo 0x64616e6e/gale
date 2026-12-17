@@ -37,6 +37,9 @@ public class SearchBar : Adw.Bin {
 
     public signal void search_text_changed(string search_text);
 
+    /** Fired when the results should be focused. */
+    public signal void focus_results();
+
 
     public SearchBar(Geary.Engine engine, Application.Configuration config) {
         var bar = new Gtk.SearchBar();
@@ -58,6 +61,20 @@ public class SearchBar : Adw.Bin {
             search_text_changed(this.entry.text);
         });
         this.entry.placeholder_text = DEFAULT_SEARCH_TEXT;
+
+        // Would otherwise move to the filters, which are less likely to
+        // be what is wanted next. Tab still does that.
+        var keys = new Gtk.ShortcutController();
+        keys.add_shortcut(
+            new Gtk.Shortcut(
+                new Gtk.KeyvalTrigger(Gdk.Key.Down, 0),
+                new Gtk.CallbackAction(() => {
+                    focus_results();
+                    return Gdk.EVENT_STOP;
+                })
+            )
+        );
+        this.entry.add_controller(keys);
 
         this.filters = new Components.SearchFilters(config);
         this.filters.query_changed.connect(on_query_changed);
@@ -100,7 +117,12 @@ public class SearchBar : Adw.Bin {
      */
     public void start_search() {
         this.search_mode_enabled = true;
-        this.entry.grab_focus();
+        Gtk.Widget? focus = this.entry.get_focus_child();
+        if (focus == null || !focus.has_focus) {
+            this.entry.grab_focus();
+            // There may be an old search, so let typing replace it
+            this.entry.select_region(0, -1);
+        }
     }
 
     /** Removes all filters from the search, but not other text. */

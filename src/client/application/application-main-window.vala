@@ -1119,6 +1119,7 @@ public class Application.MainWindow :
             this.application.engine, this.application.config
         );
         this.search_bar.search_text_changed.connect(on_search);
+        this.search_bar.focus_results.connect(on_focus_results);
         this.search_bar.notify["search-mode-enabled"].connect(
             on_search_mode_changed
         );
@@ -2388,6 +2389,12 @@ public class Application.MainWindow :
             stop_search(true);
         } else {
             this.start_search(text, true);
+        }
+    }
+
+    private void on_focus_results() {
+        if (this.conversations != null && this.conversations.size > 0) {
+            this.conversation_list_view.grab_focus();
         }
     }
 
