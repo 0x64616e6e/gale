@@ -14,6 +14,7 @@ public class Application.MainWindow :
     // Named actions.
     public const string ACTION_ARCHIVE_CONVERSATION = "archive-conversation";
     public const string ACTION_CONVERSATION_DOWN = "down-conversation";
+    public const string ACTION_CANCEL_SELECTION = "cancel-selection";
     public const string ACTION_CONVERSATION_UP = "up-conversation";
     public const string ACTION_DELETE_CONVERSATION = "delete-conversation";
     public const string ACTION_FIND_IN_CONVERSATION = "find-in-conversation";
@@ -44,6 +45,7 @@ public class Application.MainWindow :
         { ACTION_FIND_IN_CONVERSATION, on_find_in_conversation_action },
         { ACTION_SEARCH, on_search_activated },
         { ACTION_SELECT_ALL, on_select_all },
+        { ACTION_CANCEL_SELECTION, on_cancel_selection },
         { ACTION_SELECT_INBOX, on_select_inbox, "i" },
 
         // Message actions
@@ -206,9 +208,13 @@ public class Application.MainWindow :
 
     private GLib.SimpleActionGroup edit_actions = new GLib.SimpleActionGroup();
 
-    // Determines if the conversation viewer should auto-mark messages
-    // on next load
-    private bool previous_selection_was_interactive = false;
+    // Set while updating the conversation list's selection to match
+    // the conversations being shown
+    private bool is_selecting_conversations = false;
+
+    // Set when the conversation list should have been focused, but had
+    // nothing in it yet
+    private bool is_list_focus_pending = false;
 
     // Caches the last non-search folder so it can be re-selected on
     // the search folder closing
@@ -234,7 +240,6 @@ public class Application.MainWindow :
     [GtkChild] private unowned Gtk.ToggleButton selection_button;
     [GtkChild] private unowned Gtk.ToggleButton bottom_search_button;
     [GtkChild] private unowned Gtk.ToggleButton bottom_selection_button;
-    [GtkChild] private unowned Gtk.Button cancel_selection_button;
     [GtkChild] private unowned Gtk.MenuButton app_menu_button;
     [GtkChild] private unowned MonitoredSpinner headerbar_spinner;
 
@@ -313,6 +318,7 @@ public class Application.MainWindow :
 
         update_command_actions();
         update_conversation_actions(NONE);
+        on_selection_mode_changed();
 
         this.attachments = new AttachmentManager(this);
 
@@ -607,7 +613,8 @@ public class Application.MainWindow :
             this.conversation_viewer.show_loading();
             this.conversation_viewer.headerbar.show_title = false;
             this.conversation_list_stack.visible_child_name = PAGE_LIST;
-            this.previous_selection_was_interactive = is_interactive;
+            this.selection_button.sensitive = true;
+            this.bottom_selection_button.sensitive = true;
 
             debug("Folder selected: %s",
                   (to_select != null) ? to_select.to_string() : "(null)");
@@ -742,7 +749,7 @@ public class Application.MainWindow :
         this.outer_view.show_content = false;
         this.inner_view.show_content = true;
 
-        this.search_bar.grab_focus();
+        this.search_bar.start_search();
         if (text != null) {
             this.search_bar.entry.text = text;
         }
@@ -1087,6 +1094,9 @@ public class Application.MainWindow :
         // Search bar
         this.search_bar = new SearchBar(this.application.engine);
         this.search_bar.search_text_changed.connect(on_search);
+        this.search_bar.notify["search-mode-enabled"].connect(
+            on_search_mode_changed
+        );
         this.conversation_list_toolbar_view.add_top_bar(this.search_bar);
 
         // Folder list
@@ -1140,20 +1150,6 @@ public class Application.MainWindow :
                 SYNC_CREATE | BIDIRECTIONAL
             );
         }
-        this.cancel_selection_button.clicked.connect(() => {
-            this.conversation_list_view.selection_mode_enabled = false;
-        });
-        // The list itself handles this only when it has the focus
-        this.conversation_shortcuts.add_shortcut(
-            new Gtk.Shortcut(
-                new Gtk.KeyvalTrigger(Gdk.Key.Escape, 0),
-                new Gtk.CallbackAction(() => {
-                    bool handled = this.conversation_list_view.selection_mode_enabled;
-                    this.conversation_list_view.selection_mode_enabled = false;
-                    return handled;
-                })
-            )
-        );
 
         // These can't be set up in the UI file since the viewer
         // doesn't exist yet when it is loaded
@@ -1165,8 +1161,11 @@ public class Application.MainWindow :
         this.narrow_breakpoint.add_setter(
             this.conversation_viewer, "compact", true
         );
-        this.narrow_breakpoint.apply.connect(update_conversation_list_bottom_bar);
-        this.narrow_breakpoint.unapply.connect(update_conversation_list_bottom_bar);
+        // Not the breakpoint's signals, since when these are emitted
+        // its setters may not have been applied or undone yet
+        this.compose_button.notify["visible"].connect(
+            update_conversation_list_bottom_bar
+        );
 
         this.headerbar_spinner.set_progress_monitor(progress_monitor);
 
@@ -1284,8 +1283,7 @@ public class Application.MainWindow :
     }
 
     /** Un-does the last executed application command, if any. */
-    private async void undo() {
-        AccountContext? selected = get_selected_account_context();
+    private async void undo(AccountContext? selected) {
         if (selected != null) {
             selected.commands.undo.begin(
                 selected.cancellable,
@@ -1301,8 +1299,7 @@ public class Application.MainWindow :
     }
 
     /** Re-does the last undone application command, if any. */
-    private async void redo() {
-        AccountContext? selected = get_selected_account_context();
+    private async void redo(AccountContext? selected) {
         if (selected != null) {
             selected.commands.redo.begin(
                 selected.cancellable,
@@ -1440,16 +1437,14 @@ public class Application.MainWindow :
     private async void select_conversations(Gee.Collection<Geary.App.Conversation> to_select,
                                             Gee.Collection<Geary.EmailIdentifier> scroll_to,
                                             bool is_interactive) {
-        bool start_mark_timer = (
-            this.previous_selection_was_interactive && is_interactive
-        );
-        this.previous_selection_was_interactive = is_interactive;
-
         // Ensure that the conversations are selected in the UI if
         // this was called by something other than the selection
-        // changed callback. That will check to ensure that we're not
-        // setting it again.
+        // changed callback. That must not load them a second time, or
+        // treat this as if it was requested by the user.
+        this.is_selecting_conversations = true;
         this.conversation_list_view.select_conversations(to_select);
+        this.is_selecting_conversations = false;
+        update_conversation_list_title();
 
         foreach (var actions in this.folder_conversation_actions) {
             actions.selected_conversations = to_select.size;
@@ -1480,7 +1475,7 @@ public class Application.MainWindow :
                             scroll_to,
                             context.emails,
                             context.contacts,
-                            start_mark_timer
+                            is_interactive
                         );
                     } catch (Geary.EngineError.NOT_FOUND err) {
                         // The first interesting email from the
@@ -1608,13 +1603,27 @@ public class Application.MainWindow :
 
     private void on_conversations_selected(Gee.Set<Geary.App.Conversation> selected,
                                            bool is_automatic) {
+        if (this.is_selecting_conversations) {
+            // Already being handled
+            return;
+        }
+
+        if (!this.outer_view.collapsed) {
+            // Keep showing a conversation when the window gets too
+            // small for both panes, but only if someone opened it
+            this.outer_view.show_content = (
+                selected.size == 1 &&
+                !is_automatic &&
+                !this.conversation_list_view.selection_mode_enabled
+            );
+        }
+
         if (selected.size > 1 || this.is_conversation_viewer_shown) {
-            if (is_automatic) {
-                // Nobody asked for this conversation, so seeing it
-                // doesn't mean it was read
-                this.previous_selection_was_interactive = false;
-            }
-            select_conversations.begin(selected, Gee.Collection.empty(), true);
+            // If nobody asked for this conversation, seeing it
+            // doesn't mean it was read
+            select_conversations.begin(
+                selected, Gee.Collection.empty(), !is_automatic
+            );
             if (selected.is_empty &&
                 this.outer_view.collapsed &&
                 !this.has_composer) {
@@ -1645,6 +1654,7 @@ public class Application.MainWindow :
                     true
                 );
             } else {
+                this.outer_view.show_content = true;
                 var current = this.conversation_viewer.current_list;
                 if (current != null && current.conversation == activated) {
                     // It may have been opened automatically and hence
@@ -1677,7 +1687,8 @@ public class Application.MainWindow :
         // so we don't clobber it
         if (!this.has_composer) {
             if (this.conversations.size == 0) {
-                this.conversation_viewer.show_none_selected();
+                // The list explains why
+                this.conversation_viewer.show_nothing();
                 this.conversation_viewer.headerbar.show_title = false;
                 update_conversation_actions(NONE);
             } else {
@@ -1728,6 +1739,23 @@ public class Application.MainWindow :
             }
         }
         this.conversation_list_stack.visible_child_name = page;
+        bool has_list = (page == PAGE_LIST);
+        // While syncing, the first conversation to arrive isn't the
+        // newest, and the list would stay scrolled to it
+        if (has_list &&
+            this.is_list_focus_pending &&
+            !this.selected_folder.account.background_progress.is_in_progress) {
+            this.is_list_focus_pending = false;
+            if (this.outer_view.collapsed) {
+                // The list gets updated after this
+                GLib.Idle.add(() => {
+                    focus_visible_list();
+                    return GLib.Source.REMOVE;
+                });
+            }
+        }
+        this.selection_button.sensitive = has_list;
+        this.bottom_selection_button.sensitive = has_list;
     }
 
     private void on_email_flags_changed(Geary.App.Conversation conversation,
@@ -1942,12 +1970,26 @@ public class Application.MainWindow :
         }
         on_view_changed();
 
-        if (!this.outer_view.collapsed && !this.has_composer) {
+        if (this.has_composer) {
+            // The panes get moved to another parent, which drops the
+            // focus, so typing would get interrupted
+            GLib.Idle.add(() => {
+                if (this.has_composer && get_focus() == null) {
+                    this.conversation_viewer.current_composer.set_focus();
+                }
+                return GLib.Source.REMOVE;
+            });
+        } else if (!this.outer_view.collapsed) {
             // Now there is a viewer, so show something in it
             var selected = this.conversation_list_view.selected;
+            var current = this.conversation_viewer.current_list;
             if (selected.is_empty) {
                 this.conversation_list_view.autoselect_first();
-            } else {
+            } else if (selected.size > 1 ||
+                       current == null ||
+                       !(current.conversation in selected)) {
+                // Not if already being shown, since that would lose
+                // the scroll position
                 select_conversations.begin(
                     selected,
                     Gee.Collection.empty<Geary.EmailIdentifier>(),
@@ -1971,13 +2013,13 @@ public class Application.MainWindow :
         update_conversation_list_bottom_bar();
 
         if (this.outer_view.collapsed) {
-            // Ensure something useful gets the keyboard focus, given
-            // GNOME/libhandy#179
-            if (this.is_conversation_list_shown) {
-                this.conversation_list_view.grab_focus();
-            } else if (this.is_folder_list_shown) {
-                this.folder_list.grab_focus();
-            }
+            // Ensure something useful gets the keyboard focus. The
+            // split view moves it when done switching pages, so that
+            // has to be waited for.
+            GLib.Idle.add(() => {
+                focus_visible_list();
+                return GLib.Source.REMOVE;
+            });
 
             // Close any open composer that is no longer visible
             if (this.has_composer && !this.is_conversation_viewer_shown) {
@@ -1986,7 +2028,34 @@ public class Application.MainWindow :
         }
     }
 
+    private void focus_visible_list() {
+        Gtk.Widget? focus = get_focus();
+        if (this.is_closing ||
+            this.app_menu_button.active ||
+            (focus != null && focus.get_mapped() && focus is Gtk.Editable)) {
+            // Something else was requested at the same time
+            return;
+        }
+        if (this.is_conversation_list_shown) {
+            this.is_list_focus_pending = (
+                this.conversations == null || this.conversations.size == 0
+            );
+            if (!this.conversation_list_view.get_mapped() ||
+                !this.conversation_list_view.grab_focus()) {
+                // The folder is empty, but without any focus the
+                // split view doesn't get its shortcuts for going back
+                this.conversation_list_toolbar_view.child_focus(TAB_FORWARD);
+            }
+        } else if (this.is_folder_list_shown) {
+            this.folder_list.grab_focus();
+        }
+    }
+
     private void on_selection_mode_changed() {
+        // Otherwise the shortcut would swallow Escape
+        get_window_action(ACTION_CANCEL_SELECTION).set_enabled(
+            this.conversation_list_view.selection_mode_enabled
+        );
         update_conversation_list_bottom_bar();
         update_conversation_list_title();
     }
@@ -2086,12 +2155,12 @@ public class Application.MainWindow :
         }
     }
 
-    private void on_command_execute(Command command) {
+    private void on_command_execute(CommandStack stack, Command command) {
         // Commands that shouldn't be notified about have no label
-        on_command_redo(command);
+        on_command_redo(stack, command);
     }
 
-    private void on_command_undo(Command command) {
+    private void on_command_undo(CommandStack stack, Command command) {
         update_command_actions();
         EmailCommand? email = command as EmailCommand;
         if (email != null) {
@@ -2105,39 +2174,60 @@ public class Application.MainWindow :
                 );
             }
         }
+        Adw.Toast? toast = null;
         if (command.undone_label != null) {
-            var toast = new Adw.Toast(command.undone_label);
+            toast = new Adw.Toast(command.undone_label);
             toast.button_label = _("Redo");
-            toast.action_name = Action.Edit.prefix(Action.Edit.REDO);
-            show_command_toast(toast);
+            AccountContext? context = get_context_for_commands(stack);
+            toast.button_clicked.connect(() => {
+                if (context != null) {
+                    this.redo.begin(context);
+                }
+            });
         }
+        show_command_toast(toast);
     }
 
-    private void on_command_redo(Command command) {
+    private void on_command_redo(CommandStack stack, Command command) {
         update_command_actions();
+        Adw.Toast? toast = null;
         if (command.executed_label != null) {
-            var toast = new Adw.Toast(command.executed_label);
+            toast = new Adw.Toast(command.executed_label);
             toast.button_label = _("Undo");
-            toast.action_name = Action.Edit.prefix(Action.Edit.UNDO);
+            AccountContext? context = get_context_for_commands(stack);
+            toast.button_clicked.connect(() => {
+                if (context != null) {
+                    this.undo.begin(context);
+                }
+            });
             if (command.executed_notification_brief)
                 toast.timeout = application.config.brief_notification_duration;
-            show_command_toast(toast);
         }
+        show_command_toast(toast);
+    }
+
+    private AccountContext? get_context_for_commands(CommandStack stack) {
+        return this.accounts.first_match((context) => context.commands == stack);
     }
 
     /**
      * Shows a toast for a command, replacing that of the previous one.
      *
      * Undo and redo apply to the last command only, so the button of
-     * any older toast would do something else than what it says.
+     * any older toast would do something else than what it says. Hence
+     * also call this with null for commands without a toast. The
+     * buttons don't use the window's undo and redo actions since those
+     * are for the selected account, but the command may be another's.
      */
-    private void show_command_toast(Adw.Toast toast) {
+    private void show_command_toast(Adw.Toast? toast) {
         if (this.command_toast != null) {
             this.command_toast.dismiss();
         }
         this.command_toast = toast;
-        toast.dismissed.connect(on_command_toast_dismissed);
-        add_toast(toast);
+        if (toast != null) {
+            toast.dismissed.connect(on_command_toast_dismissed);
+            add_toast(toast);
+        }
     }
 
     private void on_command_toast_dismissed(Adw.Toast toast) {
@@ -2159,11 +2249,11 @@ public class Application.MainWindow :
     // Window-level action callbacks
 
     private void on_undo() {
-        this.undo.begin();
+        this.undo.begin(get_selected_account_context());
     }
 
     private void on_redo() {
-        this.redo.begin();
+        this.redo.begin(get_selected_account_context());
     }
 
     private void on_close() {
@@ -2207,6 +2297,13 @@ public class Application.MainWindow :
             stop_search(true);
         } else {
             this.start_search(text, true);
+        }
+    }
+
+    private void on_search_mode_changed() {
+        if (!this.search_bar.search_mode_enabled &&
+            this.is_conversation_list_shown) {
+            focus_visible_list();
         }
     }
 
@@ -2264,6 +2361,10 @@ public class Application.MainWindow :
         if (this.is_conversation_list_shown) {
             this.conversation_list_view.select_all();
         }
+    }
+
+    private void on_cancel_selection() {
+        this.conversation_list_view.selection_mode_enabled = false;
     }
 
     private void on_show_copy_menu() {

@@ -141,6 +141,13 @@
             <property name="action">action(win.select-all-conversations)</property>
           </object>
         </child>
+        <!-- The list itself handles this only when it has the focus -->
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">Escape</property>
+            <property name="action">action(win.cancel-selection)</property>
+          </object>
+        </child>
       </object>
     </child>
     <!-- These match Gmail's, see: https://support.google.com/mail/answer/6594 -->
@@ -486,10 +493,11 @@
                                             <property name="child">
                                               <object class="GtkBox">
                                                 <child>
-                                                  <object class="GtkButton" id="cancel_selection_button">
+                                                  <object class="GtkButton">
                                                     <!-- Translators: Button tool-tip, leaves the mode for selecting several conversations -->
                                                     <property name="tooltip_text" translatable="yes">Cancel selection</property>
                                                     <property name="icon-name">window-close-symbolic</property>
+                                                    <property name="action-name">win.cancel-selection</property>
                                                   </object>
                                                 </child>
                                                 <child>

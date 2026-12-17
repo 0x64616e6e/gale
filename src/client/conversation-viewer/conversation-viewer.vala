@@ -55,6 +55,7 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
 
     // Stack pages
     [GtkChild] private unowned Adw.Spinner loading_page;
+    [GtkChild] private unowned Adw.Bin blank_page;
     [GtkChild] private unowned Adw.StatusPage no_conversations_page;
     [GtkChild] private unowned Gtk.Box conversation_page;
     [GtkChild] private unowned Adw.StatusPage multiple_conversations_page;
@@ -174,6 +175,13 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     }
 
     /**
+     * Shows no UI at all, for when there are no conversations to select.
+     */
+    public void show_nothing() {
+        set_visible_child(this.blank_page);
+    }
+
+    /**
      * Shows the UI when no conversations have been selected
      */
     public void show_none_selected() {
@@ -211,9 +219,12 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
                                         bool start_mark_timer)
         throws GLib.Error {
         // Otherwise the focus ends up somewhere random, e.g. on a toast
+        var window = get_root() as Gtk.Window;
+        Gtk.Widget? focus = window != null ? window.get_focus() : null;
         bool had_focus = (
+            focus != null &&
             this.current_list != null &&
-            this.current_list.get_focus_child() != null
+            focus.is_ancestor(this.current_list)
         );
         var old_viewport = remove_current_list();
 
@@ -474,6 +485,11 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
                     }
 
                     this.selection_while_composing = null;
+                }
+
+                // Otherwise GTK picks one of the header bar's buttons
+                if (main_window.is_conversation_list_shown) {
+                    main_window.conversation_list_view.grab_focus();
                 }
             }
         }

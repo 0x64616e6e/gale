@@ -57,9 +57,16 @@ public class SearchBar : Adw.Bin {
         search_bar.child = column;
     }
 
-    public override bool grab_focus() {
+    /**
+     * Shows the bar and focuses its entry.
+     *
+     * This must not be done when grabbing the focus, since GTK also
+     * does that for the parents of a focused widget being hidden, so
+     * the bar could not be closed.
+     */
+    public void start_search() {
         this.search_mode_enabled = true;
-        return this.entry.grab_focus();
+        this.entry.grab_focus();
     }
 
     public void set_account(Geary.Account? account) {
@@ -93,6 +100,8 @@ public class SearchBar : Adw.Bin {
     }
 
     private void on_search_mode_changed() {
+        // The inner bar also changes it by itself, e.g. on Escape
+        notify_property("search-mode-enabled");
         if (!this.search_mode_enabled) {
             this.search_undo.reset();
         }

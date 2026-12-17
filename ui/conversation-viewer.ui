@@ -33,6 +33,15 @@
 
                 <child>
                   <object class="GtkStackPage">
+                    <property name="name">blank_page</property>
+                    <property name="child">
+                      <object class="AdwBin" id="blank_page"/>
+                    </property>
+                  </object>
+                </child>
+
+                <child>
+                  <object class="GtkStackPage">
                     <property name="name">no_conversations_page</property>
                     <property name="child">
                       <object class="AdwStatusPage" id="no_conversations_page">
@@ -84,7 +93,7 @@
                                     <property name="receives_default">True</property>
                                     <property name="icon_name">go-down-symbolic</property>
                                     <property name="tooltip_text" translatable="yes">Find the next occurrence of the search string.</property>
-                                    <signal name="activate" handler="on_find_next" swapped="no"/>
+                                    <signal name="clicked" handler="on_find_next" swapped="no"/>
                                   </object>
                                 </child>
                                 <style>
@@ -99,7 +108,9 @@
                             <property name="can_focus">True</property>
                             <property name="hexpand">True</property>
                             <property name="vexpand">True</property>
-                            <property name="hscrollbar_policy">never</property>
+                            <!-- Only for email that doesn't fit, which must not make the
+                                 whole window wider -->
+                            <property name="hscrollbar_policy">automatic</property>
                             <child>
                               <object class="GtkEventControllerScroll">
                                 <signal name="scroll" handler="on_conversation_scroll"/>
