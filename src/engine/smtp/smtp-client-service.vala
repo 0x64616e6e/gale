@@ -277,7 +277,7 @@ public class Geary.Smtp.ClientService : Geary.ClientService {
         throws GLib.Error {
         // To prevent spurious connection failures, ensure tokens are
         // up-to-date before attempting to send the email
-        if (!yield this.account.load_outgoing_credentials(cancellable)) {
+        if (!yield load_credentials(cancellable)) {
             throw new SmtpError.AUTHENTICATION_FAILED("Credentials not loaded");
         }
 
@@ -326,6 +326,18 @@ public class Geary.Smtp.ClientService : Geary.ClientService {
         // send and saved we want to try to remove it anyway.
         debug("Outbox postie: Deleting row %s", email.id.to_string());
         yield this.outbox.remove_email_async(Collection.single(email.id), null);
+    }
+
+    /**
+     * Loads the credentials needed to send email, if any.
+     *
+     * Returns false if they are needed but could not be loaded.
+     * Subclasses that obtain these in some other way than from the
+     * account's credentials mediator should override this.
+     */
+    protected virtual async bool load_credentials(Cancellable? cancellable)
+        throws GLib.Error {
+        return yield this.account.load_outgoing_credentials(cancellable);
     }
 
     /**

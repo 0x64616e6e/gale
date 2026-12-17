@@ -34,6 +34,15 @@ internal class Geary.GmailApi.SendService : Smtp.ClientService {
     }
 
     /** {@inheritDoc} */
+    protected override async bool load_credentials(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        // The client gets access tokens by itself when needed. There
+        // is nothing for the mediator to load when signed in to Google
+        // using the browser.
+        return true;
+    }
+
+    /** {@inheritDoc} */
     protected override async void send_email_internal(RFC822.Message rfc822,
                                                       GLib.Cancellable? cancellable)
         throws GLib.Error {
