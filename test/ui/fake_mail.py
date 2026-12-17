@@ -11,7 +11,8 @@ serves an autoconfig file for any domain starting with "auto".
 """
 import base64, pathlib, re, select, socketserver, ssl, subprocess, sys
 import tempfile, threading, time
-from email.utils import formatdate
+from email import message_from_string
+from email.utils import formatdate, parseaddr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PASSWORD = "secret"
@@ -84,7 +85,7 @@ class Mailbox:
             self.add(set(), text)
 
     def add(self, flags, text):
-        self.messages[self.next_uid] = [flags, text]
+        self.messages[self.next_uid] = [set(flags), text]
         self.next_uid += 1
 
 
@@ -112,6 +113,8 @@ def in_set(number, text, last):
 
 
 class Imap(Handler):
+    mailbox = None
+
     def fetch(self, seq, uid, items):
         flags, text = self.mailbox.messages[uid]
         head, _, body = text.partition("\r\n\r\n")
@@ -121,6 +124,16 @@ class Imap(Handler):
             item = item.upper()
             if item == "FLAGS":
                 out.append("FLAGS (%s)" % " ".join(sorted(flags)))
+            elif item == "ENVELOPE":
+                fields = message_from_string(head)
+                quote = lambda text: '"%s"' % text if text else "NIL"
+                people = lambda name: "((%s NIL %s %s))" % tuple(map(quote, (
+                    lambda name, address: (name, *address.split("@"))
+                )(*parseaddr(fields[name])))) if fields[name] else "NIL"
+                sender = people("From")
+                out.append("ENVELOPE (%s %s %s %s %s %s NIL NIL NIL %s)" % (
+                    quote(fields["Date"]), quote(fields["Subject"]), sender,
+                    sender, sender, people("To"), quote(fields["Message-ID"])))
             elif item == "INTERNALDATE":
                 date = re.search(r"Date: \w+, (\d+) (\w+) (\d+) (\S+)", head)
                 out.append('INTERNALDATE "%02d-%s-%s %s +0000"'
@@ -136,7 +149,9 @@ class Imap(Handler):
                     data = "".join(l + "\r\n" for l in head.split("\r\n")
                                    if l.partition(":")[0].upper() in names) + "\r\n"
                 else:
-                    data = {"HEADER": head + "\r\n\r\n", "TEXT": body}.get(section.upper(), text)
+                    data = {"HEADER": head + "\r\n\r\n", "TEXT": body, "1": body,
+                            "1.MIME": "Content-Type: text/plain; charset=utf-8\r\n\r\n",
+                            }.get(section.upper(), text)
                 if start:
                     data = data[int(start):int(start) + int(length)]
                     start = "<%s>" % start
@@ -152,27 +167,37 @@ class Imap(Handler):
         messages = self.mailbox.messages
         if command == "SEARCH":
             self.send("* SEARCH " + " ".join(map(str, messages)))
-            return
+            return "OK done"
         numbers, _, args = args.partition(" ")
         last = max(messages, default=0) if by_uid else len(messages)
         removed = []
+        copied = []
         for seq, uid in enumerate(list(messages), 1):
             if not in_set(uid if by_uid else seq, numbers, last):
                 continue
             if command == "FETCH":
                 self.fetch(seq, uid, args)
             elif command == "STORE":
-                change = set(re.findall(r"\\?\w+", args.partition(" ")[2]))
+                # Flags are not case-sensitive
+                change = {"\\" + f[1:].capitalize() if f[0] == "\\" else f for f in
+                          re.findall(r"\\?\w+", args.partition(" ")[2])}
                 flags = messages[uid][0]
                 flags.difference_update(change) if args[0] == "-" else flags.update(change)
                 self.fetch(seq, uid, "FLAGS")
             elif command in ("COPY", "MOVE"):
-                self.server.mailboxes[args.strip('"')].add(*messages[uid])
+                target = self.server.mailboxes[args.strip('"')]
+                copied.append((uid, target.next_uid))
+                target.add(*messages[uid])
             if command == "MOVE" or (command == "EXPUNGE" and "\\Deleted" in messages[uid][0]):
                 removed.append((seq, uid))
         for seq, uid in reversed(removed):
             del messages[uid]
             self.send("* %d EXPUNGE" % seq)
+        if copied:
+            # Moving can't be undone without this
+            return "OK [COPYUID 1 %s %s] done" % tuple(
+                ",".join(map(str, uids)) for uids in zip(*copied))
+        return "OK done"
 
     def serve(self):
         self.send("* OK fake IMAP server")
@@ -226,9 +251,14 @@ class Imap(Handler):
                           "* OK [UIDNEXT %d] ok" % self.mailbox.next_uid)
                 ok = "OK [READ-WRITE] done"
             elif command in ("UID", "FETCH", "STORE", "SEARCH"):
-                self.on_messages(command, args)
+                ok = self.on_messages(command, args)
             elif command == "IDLE":
                 self.send("+ idling")
+                count = len(self.mailbox.messages) if self.mailbox else 0
+                while not select.select([self.request], [], [], 0.3)[0]:
+                    if self.mailbox and len(self.mailbox.messages) > count:
+                        count = len(self.mailbox.messages)
+                        self.send("* %d EXISTS" % count)
                 self.receive()
             elif command == "LOGOUT":
                 self.send("* BYE", tag + " OK bye")
