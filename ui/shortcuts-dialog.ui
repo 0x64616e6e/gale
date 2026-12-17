@@ -61,8 +61,14 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Label or move conversations</property>
-            <property name="accelerator">&lt;Control&gt;b &lt;Control&gt;m</property>
+            <property name="title" translatable="yes" context="shortcut window">Label conversations</property>
+            <property name="accelerator">&lt;Control&gt;b</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Move conversations</property>
+            <property name="accelerator">&lt;Control&gt;m</property>
           </object>
         </child>
         <child>
@@ -346,8 +352,14 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Label or move conversations</property>
-            <property name="accelerator">l v</property>
+            <property name="title" translatable="yes" context="shortcut window">Label conversations</property>
+            <property name="accelerator">l</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Move conversations</property>
+            <property name="accelerator">v</property>
           </object>
         </child>
         <child>

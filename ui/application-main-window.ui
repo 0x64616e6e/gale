@@ -73,8 +73,14 @@
         <!-- Moving and labelling -->
         <child>
           <object class="GtkShortcut">
-            <property name="trigger">&lt;Control&gt;b|&lt;Control&gt;m</property>
+            <property name="trigger">&lt;Control&gt;b</property>
             <property name="action">action(win.show-copy-menu)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">&lt;Control&gt;m</property>
+            <property name="action">action(win.show-move-menu)</property>
           </object>
         </child>
         <child>
@@ -192,8 +198,14 @@
         </child>
         <child>
           <object class="GtkShortcut">
-            <property name="trigger">l|v</property>
+            <property name="trigger">l</property>
             <property name="action">action(win.show-copy-menu)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">v</property>
+            <property name="action">action(win.show-move-menu)</property>
           </object>
         </child>
         <child>

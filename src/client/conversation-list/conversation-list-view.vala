@@ -219,6 +219,30 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         popup_menu.popup();
     }
 
+    /**
+     * Shows a popover for the selected conversations.
+     *
+     * The popover is destroyed when closed. Returns false if no
+     * selected conversation is visible.
+     */
+    public bool show_popover(Gtk.Popover popover) {
+        var selected = this.list.get_selected_rows();
+        Gtk.ListBoxRow? row = selected != null ? selected.data : null;
+        if (row == null || !row.get_mapped()) {
+            return false;
+        }
+        popover.set_parent(row);
+        popover.closed.connect(() => {
+            GLib.Idle.add(() => {
+                Util.Gtk.dispose_popover(popover);
+                grab_focus();
+                return GLib.Source.REMOVE;
+            });
+        });
+        popover.popup();
+        return true;
+    }
+
     private Gtk.Popover construct_popover(Row row, uint selection_size) {
         GLib.Menu context_menu_model = new GLib.Menu();
         var main = get_root() as Application.MainWindow;

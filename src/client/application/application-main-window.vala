@@ -29,6 +29,7 @@ public class Application.MainWindow :
     public const string ACTION_SELECT_ALL = "select-all-conversations";
     public const string ACTION_SELECT_INBOX = "select-inbox";
     public const string ACTION_SHOW_COPY_MENU = "show-copy-menu";
+    public const string ACTION_SHOW_MOVE_MENU = "show-move-menu";
     public const string ACTION_TOGGLE_JUNK = "toggle-conversation-junk";
     public const string ACTION_TRASH_CONVERSATION = "trash-conversation";
     public const string ACTION_ZOOM = "zoom";
@@ -56,6 +57,7 @@ public class Application.MainWindow :
         { ACTION_TRASH_CONVERSATION, on_trash_conversation },
         { ACTION_DELETE_CONVERSATION, on_delete_conversation },
         { ACTION_SHOW_COPY_MENU, on_show_copy_menu },
+        { ACTION_SHOW_MOVE_MENU, on_show_move_menu },
         { ACTION_CONVERSATION_UP, on_conversation_up },
         { ACTION_CONVERSATION_DOWN, on_conversation_down },
         // Message marking actions
@@ -175,6 +177,21 @@ public class Application.MainWindow :
     public bool selected_folder_supports_trash {
         get {
             return Controller.does_folder_support_trash(this.selected_folder);
+        }
+    }
+
+    /**
+     * Determines if conversations in the selected folder can be labelled.
+     *
+     * Unlike copying, this is also possible for search results.
+     */
+    private bool can_label_conversations {
+        get {
+            return (
+                this.selected_folder != null &&
+                this.selected_folder.used_as != OUTBOX &&
+                this.selected_folder.account is Geary.AccountSupport.Labels
+            );
         }
     }
 
@@ -1104,6 +1121,7 @@ public class Application.MainWindow :
         this.folder_list.move_conversation.connect(on_move_conversation);
         this.folder_list.copy_conversation.connect(on_copy_conversation);
         this.folder_list.folder_activated.connect(on_folder_activated);
+        this.folder_list.label_color_chosen.connect(on_label_color_chosen);
         this.folder_list_scrolled.child = this.folder_list;
 
         // Conversation list
@@ -1130,6 +1148,9 @@ public class Application.MainWindow :
         this.conversation_viewer.conversation_added.connect(
             on_conversation_view_added
         );
+
+        this.conversation_viewer.label_activated.connect(on_label_activated);
+        this.conversation_viewer.label_removed.connect(on_label_removed);
 
         this.conversation_viewer.hexpand = true;
         this.conversation_viewer_page.child = this.conversation_viewer;
@@ -1181,10 +1202,19 @@ public class Application.MainWindow :
         }
 
         foreach (var actions in this.folder_conversation_actions) {
-            var popover = actions.copy_move_popover;
-            popover.copy_conversation.connect(on_copy_conversation);
-            popover.move_conversation.connect(on_move_conversation);
+            connect_folder_popover(actions.copy_move_popover);
+            connect_label_popover(actions.label_popover);
         }
+    }
+
+    private void connect_folder_popover(FolderPopover popover) {
+        popover.copy_conversation.connect(on_copy_conversation);
+        popover.move_conversation.connect(on_move_conversation);
+    }
+
+    private void connect_label_popover(Components.LabelPopover popover) {
+        popover.load_requested.connect(on_label_popover_load);
+        popover.apply.connect(on_label_conversations);
     }
 
     // GTK's list widgets have their own, less useful bindings for some
@@ -1212,12 +1242,14 @@ public class Application.MainWindow :
     /** Determines if a key should act on the selected conversations. */
     private void update_shortcuts() {
         Gtk.Widget? focus = get_focus();
-        // Key events in a dialog or composer get here if unused by
-        // them, but must not do things to the conversations behind.
+        // Key events in a dialog, popover or composer get here if
+        // unused by them, but must not do things to the conversations
+        // behind.
         bool enabled = (
             this.visible_dialog == null &&
             (focus == null ||
-             focus.get_ancestor(typeof(Composer.Widget)) == null)
+             (focus.get_native() == this &&
+              focus.get_ancestor(typeof(Composer.Widget)) == null))
         );
         this.conversation_shortcuts.propagation_phase = (
             enabled ? Gtk.PropagationPhase.BUBBLE : Gtk.PropagationPhase.NONE
@@ -1791,11 +1823,21 @@ public class Application.MainWindow :
         get_window_action(ACTION_FORWARD_CONVERSATION).set_enabled(reply_sensitive);
 
         bool copy_enabled = (
-            sensitive && (this.selected_folder is Geary.FolderSupport.Copy)
+            sensitive &&
+            (this.selected_folder is Geary.FolderSupport.Copy ||
+             this.can_label_conversations)
+        );
+        // Without labels, moving is part of the copy menu
+        bool move_enabled = (
+            (this.selected_account is Geary.AccountSupport.Labels)
+            ? sensitive && this.selected_folder is Geary.FolderSupport.Move
+            : copy_enabled
         );
         get_window_action(ACTION_SHOW_COPY_MENU).set_enabled(copy_enabled);
+        get_window_action(ACTION_SHOW_MOVE_MENU).set_enabled(move_enabled);
         foreach (var actions in this.folder_conversation_actions) {
             actions.set_copy_sensitive(copy_enabled);
+            actions.set_move_sensitive(move_enabled);
         }
 
         bool mark_enabled = (
@@ -1865,10 +1907,15 @@ public class Application.MainWindow :
                 supported_operations.add_all(selected_operations.get_values());
             }
 
-            get_window_action(ACTION_SHOW_COPY_MENU).set_enabled(
+            bool copy_enabled = (
                 sensitive &&
-                (supported_operations.contains(typeof(Geary.FolderSupport.Copy)))
+                (supported_operations.contains(typeof(Geary.FolderSupport.Copy)) ||
+                 this.can_label_conversations)
             );
+            get_window_action(ACTION_SHOW_COPY_MENU).set_enabled(copy_enabled);
+            if (!(this.selected_account is Geary.AccountSupport.Labels)) {
+                get_window_action(ACTION_SHOW_MOVE_MENU).set_enabled(copy_enabled);
+            }
         }
     }
 
@@ -2193,13 +2240,16 @@ public class Application.MainWindow :
         Adw.Toast? toast = null;
         if (command.executed_label != null) {
             toast = new Adw.Toast(command.executed_label);
-            toast.button_label = _("Undo");
-            AccountContext? context = get_context_for_commands(stack);
-            toast.button_clicked.connect(() => {
-                if (context != null) {
-                    this.undo.begin(context);
-                }
-            });
+            if (command.can_undo) {
+                // Otherwise this would undo the command before it
+                toast.button_label = _("Undo");
+                AccountContext? context = get_context_for_commands(stack);
+                toast.button_clicked.connect(() => {
+                    if (context != null) {
+                        this.undo.begin(context);
+                    }
+                });
+            }
             if (command.executed_notification_brief)
                 toast.timeout = application.config.brief_notification_duration;
         }
@@ -2370,11 +2420,73 @@ public class Application.MainWindow :
     private void on_show_copy_menu() {
         foreach (var actions in this.folder_conversation_actions) {
             if (actions.can_show_copy_menu) {
+                restore_focus_after(
+                    this.can_label_conversations
+                    ? (Gtk.Popover) actions.label_popover
+                    : actions.copy_move_popover
+                );
                 actions.show_copy_menu();
                 return;
             }
         }
-        error_bell();
+        // There's no button when only the list is being shown
+        if (this.can_label_conversations) {
+            var popover = new Components.LabelPopover();
+            connect_label_popover(popover);
+            show_list_popover(popover);
+        } else {
+            show_folder_list_popover(false);
+        }
+    }
+
+    private void on_show_move_menu() {
+        if (!(this.selected_account is Geary.AccountSupport.Labels)) {
+            on_show_copy_menu();
+            return;
+        }
+        foreach (var actions in this.folder_conversation_actions) {
+            if (actions.can_show_move_menu) {
+                restore_focus_after(actions.copy_move_popover);
+                actions.show_move_menu();
+                return;
+            }
+        }
+        show_folder_list_popover(true);
+    }
+
+    /**
+     * Focuses the current widget again once a button's popover is closed.
+     *
+     * GTK would focus the button, which for someone using a shortcut is
+     * not where they were.
+     */
+    private void restore_focus_after(Gtk.Popover popover) {
+        var focus = GLib.WeakRef(get_focus());
+        ulong handler = 0;
+        handler = popover.closed.connect(() => {
+            popover.disconnect(handler);
+            GLib.Idle.add(() => {
+                var widget = focus.get() as Gtk.Widget;
+                if (widget != null && widget.get_mapped()) {
+                    widget.grab_focus();
+                }
+                return GLib.Source.REMOVE;
+            });
+        });
+    }
+
+    private void show_folder_list_popover(bool move_only) {
+        var popover = new FolderPopover(this.application.config);
+        popover.account = this.selected_account;
+        popover.move_only = move_only;
+        connect_folder_popover(popover);
+        show_list_popover(popover);
+    }
+
+    private void show_list_popover(Gtk.Popover popover) {
+        if (!this.conversation_list_view.show_popover(popover)) {
+            error_bell();
+        }
     }
 
     private void on_conversation_up() {
@@ -2580,7 +2692,86 @@ public class Application.MainWindow :
         this.conversation_list_view.selection_mode_enabled = false;
     }
 
+    private void on_label_popover_load(Components.LabelPopover popover) {
+        var account = this.selected_account as Geary.AccountSupport.Labels;
+        if (account != null) {
+            popover.load(account, this.conversation_list_view.selected);
+        }
+    }
+
+    private void on_label_conversations(Gee.Collection<Geary.App.Conversation> conversations,
+                                        Gee.Collection<Geary.EmailLabel> to_add,
+                                        Gee.Collection<Geary.EmailLabel> to_remove) {
+        Geary.Folder? location = this.selected_folder;
+        if (location != null) {
+            this.controller.label_conversations.begin(
+                location,
+                conversations,
+                to_add,
+                to_remove,
+                (obj, res) => {
+                    try {
+                        this.controller.label_conversations.end(res);
+                    } catch (GLib.Error err) {
+                        handle_error(location.account.information, err);
+                    }
+                }
+            );
+        }
+        this.conversation_list_view.selection_mode_enabled = false;
+    }
+
+    private void on_label_removed(Geary.App.Conversation conversation,
+                                  Geary.EmailLabel label) {
+        on_label_conversations(
+            Geary.Collection.single(conversation),
+            Gee.Collection.empty<Geary.EmailLabel>(),
+            Geary.Collection.single(label)
+        );
+    }
+
+    private void on_label_activated(Geary.EmailLabel label) {
+        var account = this.selected_account as Geary.AccountSupport.Labels;
+        Geary.Folder? folder = (
+            account != null ? account.get_label_folder(label) : null
+        );
+        if (folder != null) {
+            this.select_folder.begin(folder, true);
+        }
+    }
+
+    private void on_label_color_chosen(Geary.AccountSupport.Labels account,
+                                       Geary.EmailLabel label,
+                                       Geary.EmailLabel.Color? color) {
+        account.set_label_color.begin(
+            label,
+            color,
+            null,
+            (obj, res) => {
+                try {
+                    account.set_label_color.end(res);
+                } catch (GLib.Error err) {
+                    handle_error(account.information, err);
+                }
+            }
+        );
+    }
+
     private void on_copy_conversation(Geary.Folder destination) {
+        var labelled = destination.account as Geary.AccountSupport.Labels;
+        Geary.EmailLabel? label = (
+            labelled != null ? labelled.get_folder_label(destination) : null
+        );
+        if (label != null && label.is_user_label) {
+            // Unlike copying, this can be undone
+            on_label_conversations(
+                this.conversation_list_view.selected,
+                Geary.Collection.single(label),
+                Gee.Collection.empty<Geary.EmailLabel>()
+            );
+            return;
+        }
+
         Geary.FolderSupport.Copy source =
             this.selected_folder as Geary.FolderSupport.Copy;
         if (source != null) {

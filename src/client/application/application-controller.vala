@@ -895,6 +895,66 @@ internal class Application.Controller :
         }
     }
 
+    /**
+     * Adds labels to and removes them from conversations.
+     *
+     * This affects all email in the conversations, like Gmail does. It
+     * may only be used if the account supports labels.
+     */
+    public async void label_conversations(Geary.Folder location,
+                                          Gee.Collection<Geary.App.Conversation> conversations,
+                                          Gee.Collection<Geary.EmailLabel> to_add,
+                                          Gee.Collection<Geary.EmailLabel> to_remove)
+        throws GLib.Error {
+        AccountContext? context = this.accounts.get(location.account.information);
+        if (context != null) {
+            string executed_label;
+            if (to_add.size == 1 && to_remove.is_empty) {
+                /// Translators: Label for in-app notification. String
+                /// substitution is the name of the label.
+                executed_label = ngettext(
+                    "Conversation labelled as %s",
+                    "Conversations labelled as %s",
+                    conversations.size
+                ).printf(Geary.Collection.first(to_add).display_name);
+            } else if (to_add.is_empty && to_remove.size == 1) {
+                /// Translators: Label for in-app notification. String
+                /// substitution is the name of the label.
+                executed_label = ngettext(
+                    "Conversation un-labelled as %s",
+                    "Conversations un-labelled as %s",
+                    conversations.size
+                ).printf(Geary.Collection.first(to_remove).display_name);
+            } else {
+                /// Translators: Label for in-app notification, shown
+                /// when several labels were added or removed at once.
+                executed_label = ngettext(
+                    "Labels of conversation changed",
+                    "Labels of conversations changed",
+                    conversations.size
+                );
+            }
+            yield context.commands.execute(
+                new LabelEmailCommand(
+                    location,
+                    conversations,
+                    to_all_email_ids(conversations),
+                    to_add,
+                    to_remove,
+                    executed_label,
+                    /// Translators: Label for in-app notification, shown
+                    /// after undoing a change of labels.
+                    ngettext(
+                        "Labels of conversation restored",
+                        "Labels of conversations restored",
+                        conversations.size
+                    )
+                ),
+                context.cancellable
+            );
+        }
+    }
+
     public async void delete_conversations(Geary.FolderSupport.Remove target,
                                            Gee.Collection<Geary.App.Conversation> conversations)
         throws GLib.Error {
@@ -2150,7 +2210,8 @@ private abstract class Application.RevokableCommand : EmailCommand {
         set_revokable(null);
     }
 
-    protected abstract async Geary.Revokable
+    /** Carries out the command, returning null if nothing was changed. */
+    protected abstract async Geary.Revokable?
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error;
 
@@ -2220,7 +2281,7 @@ private class Application.MoveEmailCommand : RevokableCommand {
         );
     }
 
-    protected override async Geary.Revokable
+    protected override async Geary.Revokable?
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error {
         bool open = false;
@@ -2315,7 +2376,7 @@ private class Application.ArchiveEmailCommand : RevokableCommand {
         );
     }
 
-    protected override async Geary.Revokable
+    protected override async Geary.Revokable?
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error {
         bool open = false;
@@ -2336,6 +2397,59 @@ private class Application.ArchiveEmailCommand : RevokableCommand {
                 }
             }
         }
+    }
+
+}
+
+
+private class Application.LabelEmailCommand : RevokableCommand {
+
+
+    private Gee.Collection<Geary.EmailLabel> to_add;
+    private Gee.Collection<Geary.EmailLabel> to_remove;
+
+
+    public LabelEmailCommand(Geary.Folder location,
+                             Gee.Collection<Geary.App.Conversation> conversations,
+                             Gee.Collection<Geary.EmailIdentifier> messages,
+                             Gee.Collection<Geary.EmailLabel> to_add,
+                             Gee.Collection<Geary.EmailLabel> to_remove,
+                             string? executed_label = null,
+                             string? undone_label = null) {
+        base(location, conversations, messages);
+        this.to_add = to_add;
+        this.to_remove = to_remove;
+
+        this.executed_label = executed_label;
+        this.undone_label = undone_label;
+    }
+
+    public override bool equal_to(Command other) {
+        if (!base.equal_to(other)) {
+            return false;
+        }
+        var other_label = (LabelEmailCommand) other;
+        return (
+            this.to_add.size == other_label.to_add.size &&
+            this.to_remove.size == other_label.to_remove.size &&
+            this.to_add.contains_all(other_label.to_add) &&
+            this.to_remove.contains_all(other_label.to_remove)
+        );
+    }
+
+    protected override async Geary.Revokable?
+        execute_impl(GLib.Cancellable cancellable)
+        throws GLib.Error {
+        var account = this.location.account as Geary.AccountSupport.Labels;
+        if (account == null) {
+            throw new Geary.EngineError.UNSUPPORTED(
+                "Account does not support labels: %s",
+                this.location.account.to_string()
+            );
+        }
+        return yield account.change_email_labels(
+            this.email, this.to_add, this.to_remove, cancellable
+        );
     }
 
 }

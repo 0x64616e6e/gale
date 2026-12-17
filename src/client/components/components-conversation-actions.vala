@@ -50,11 +50,16 @@ public class Components.ConversationActions : Gtk.Box {
         }
     }
 
-    public FolderPopover copy_move_popover {
-        get {
-            unowned var popover = this.copy_message_button.popover as FolderPopover;
-            return popover;
-        }
+    /**
+     * Copies or moves conversations to another folder.
+     *
+     * If the account supports labels, this can only move them.
+     */
+    public FolderPopover copy_move_popover { get; private set; }
+
+    /** Changes labels, if supported by the account. */
+    public LabelPopover label_popover {
+        get; private set; default = new LabelPopover();
     }
 
     public int selected_conversations { get; set; }
@@ -66,6 +71,7 @@ public class Components.ConversationActions : Gtk.Box {
         }
         set {
             this._account = value;
+            update_popovers();
             this.update_conversation_buttons();
         }
     }
@@ -76,6 +82,7 @@ public class Components.ConversationActions : Gtk.Box {
 
     [GtkChild] private unowned Gtk.MenuButton mark_message_button { get; }
     [GtkChild] private unowned Gtk.MenuButton copy_message_button { get;  }
+    [GtkChild] private unowned Gtk.MenuButton move_message_button;
 
     [GtkChild] private unowned Gtk.Box action_buttons;
     [GtkChild] private unowned Gtk.Button archive_button;
@@ -112,11 +119,12 @@ public class Components.ConversationActions : Gtk.Box {
     }
 
     public void init(Application.Configuration config) {
-        this.copy_message_button.popover = new FolderPopover(config);
+        this.copy_move_popover = new FolderPopover(config);
         this.bind_property(
-            "account", this.copy_message_button.popover,
+            "account", this.copy_move_popover,
             "account", BindingFlags.SYNC_CREATE
         );
+        update_popovers();
 
         // With both groups shown, they go to opposite ends
         this.action_buttons.hexpand = (
@@ -124,8 +132,14 @@ public class Components.ConversationActions : Gtk.Box {
         );
     }
 
+    /** Determines if conversations can be labelled, or copied if not supported. */
     public void set_copy_sensitive(bool is_sensitive) {
         this.copy_message_button.sensitive = is_sensitive;
+    }
+
+    /** Determines if conversations can be moved, where that has its own button. */
+    public void set_move_sensitive(bool is_sensitive) {
+        this.move_message_button.sensitive = is_sensitive;
     }
 
     public void set_menu_sensitive(bool is_sensitive) {
@@ -146,9 +160,45 @@ public class Components.ConversationActions : Gtk.Box {
         this.copy_message_button.active = true;
     }
 
+    /** Determines if the move menu's button is visible and usable. */
+    public bool can_show_move_menu {
+        get {
+            return (
+                this.move_message_button.get_mapped() &&
+                this.move_message_button.is_sensitive()
+            );
+        }
+    }
+
+    public void show_move_menu() {
+        this.move_message_button.active = true;
+    }
+
     public void update_trash_button(bool show_trash) {
         this.show_trash_button = show_trash;
         update_conversation_buttons();
+    }
+
+    /** Assigns the popovers to the buttons, as needed by the account. */
+    private void update_popovers() {
+        if (this.copy_move_popover == null) {
+            return;
+        }
+        bool has_labels = (this.account is Geary.AccountSupport.Labels);
+        unowned Gtk.MenuButton folder_button = (
+            has_labels ? this.move_message_button : this.copy_message_button
+        );
+        if (folder_button.popover != this.copy_move_popover) {
+            // Needs to be removed from one before adding it to the other
+            this.copy_message_button.popover = null;
+            this.move_message_button.popover = null;
+            folder_button.popover = this.copy_move_popover;
+            if (has_labels) {
+                this.copy_message_button.popover = this.label_popover;
+            }
+        }
+        this.copy_move_popover.move_only = has_labels;
+        this.move_message_button.visible = has_labels;
     }
 
     /** Updates tooltip text depending on number of conversations selected. */
@@ -160,13 +210,28 @@ public class Components.ConversationActions : Gtk.Box {
             );
 
         if (this.account != null) {
+            this.move_message_button.tooltip_text = ngettext(
+                /// Translators: Tooltip for the button of the menu for
+                /// moving conversations to another folder
+                "Move conversation",
+                "Move conversations",
+                this.selected_conversations
+                );
             switch (this.account.information.service_provider) {
             case Geary.ServiceProvider.GMAIL:
-                this.copy_message_button.tooltip_text = ngettext(
-                    "Add label to conversation",
-                    "Add label to conversations",
-                    this.selected_conversations
-                    );
+                this.copy_message_button.tooltip_text = (
+                    (this.account is Geary.AccountSupport.Labels)
+                    ? ngettext(
+                        "Change labels of conversation",
+                        "Change labels of conversations",
+                        this.selected_conversations
+                    )
+                    : ngettext(
+                        "Add label to conversation",
+                        "Add label to conversations",
+                        this.selected_conversations
+                    )
+                );
                 this.copy_message_button.icon_name = "tag-symbolic";
                 break;
             default:
