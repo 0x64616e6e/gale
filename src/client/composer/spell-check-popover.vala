@@ -4,7 +4,10 @@
  * (version 2.1 or later).  See the COPYING file in this distribution.
  */
 
-public class SpellCheckPopover {
+/**
+ * A popover for selecting the languages to check spelling with.
+ */
+public class SpellCheckPopover : Gtk.Popover {
 
     /**
      * This signal is emitted then the selection of rows changes.
@@ -14,13 +17,10 @@ public class SpellCheckPopover {
      */
     public signal void selection_changed(string[] active_langs);
 
-    private Gtk.Popover? popover = null;
     private GLib.GenericSet<string> selected_rows;
-    private bool is_expanded = false;
     private Gtk.ListBox langs_list;
     private Gtk.SearchEntry search_box;
     private Gtk.ScrolledWindow view;
-    private Gtk.Box content;
     private Application.Configuration config;
 
     private enum SpellCheckStatus {
@@ -59,47 +59,40 @@ public class SpellCheckPopover {
                 : SpellCheckStatus.INACTIVE;
             this.is_lang_visible = is_active || is_visible;
 
-            Gtk.Box box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
-            box.margin_start = 12;
-            box.margin_end = 6;
-            box.margin_top = 6;
-            box.margin_bottom = 6;
+            var box = new Gtk.Box(HORIZONTAL, 6);
 
             lang_name = Util.I18n.language_name_from_locale(lang_code);
             country_name = Util.I18n.country_name_from_locale(lang_code);
 
-            string label_text = lang_name;
-            Gtk.Label label = new Gtk.Label(label_text);
-            label.tooltip_text = label_text;
-            label.halign = Gtk.Align.START;
+            var label_box = new Gtk.Box(VERTICAL, 0);
+            label_box.hexpand = true;
+            label_box.valign = CENTER;
+            box.append(label_box);
+
+            var label = new Gtk.Label(lang_name);
             label.ellipsize = END;
             label.xalign = 0;
+            label_box.append(label);
 
             if (country_name != null) {
-                Gtk.Box label_box = new Gtk.Box(VERTICAL, 3);
-                Gtk.Label country_label = new Gtk.Label(country_name);
-                country_label.tooltip_text = country_name;
-                country_label.halign = Gtk.Align.START;
+                var country_label = new Gtk.Label(country_name);
                 country_label.ellipsize = END;
                 country_label.xalign = 0;
-                country_label.add_css_class("dim-label");
-
-                label_box.append(label);
+                country_label.add_css_class("dimmed");
+                country_label.add_css_class("caption");
                 label_box.append(country_label);
-                box.append(label_box);
-            } else {
-                box.append(label);
             }
 
-            active_image = new Gtk.Image.from_icon_name("object-select-symbolic");
+            this.active_image = new Gtk.Image.from_icon_name(
+                "object-select-symbolic"
+            );
+            box.append(this.active_image);
+
             this.visibility_button = new Gtk.Button();
             this.visibility_button.add_css_class("flat");
-            box.append(active_image);
-            box.append(this.visibility_button);
-            this.visibility_button.halign = Gtk.Align.END; // Make the button stay at the right end of the screen
             this.visibility_button.valign = CENTER;
-
             this.visibility_button.clicked.connect(on_visibility_clicked);
+            box.append(this.visibility_button);
 
             update_images();
             this.child = box;
@@ -110,14 +103,15 @@ public class SpellCheckPopover {
         }
 
         private void update_images() {
-            switch (lang_active) {
-            case SpellCheckStatus.ACTIVE:
-                this.active_image.set_from_icon_name("object-select-symbolic");
-                break;
-            case SpellCheckStatus.INACTIVE:
-                this.active_image.clear();
-                break;
-            }
+            // Keep the space for the image so the names don't move
+            this.active_image.opacity = is_lang_active() ? 1.0 : 0.0;
+            update_state(
+                Gtk.AccessibleState.CHECKED,
+                is_lang_active()
+                ? Gtk.AccessibleTristate.TRUE
+                : Gtk.AccessibleTristate.FALSE,
+                -1
+            );
 
             if (is_lang_visible) {
                 this.visibility_button.icon_name = "list-remove-symbolic";
@@ -191,26 +185,27 @@ public class SpellCheckPopover {
 
     }
 
-    public SpellCheckPopover(Gtk.MenuButton button, Application.Configuration config) {
-        this.popover = new Gtk.Popover();
-        button.popover = this.popover;
+    public SpellCheckPopover(Application.Configuration config) {
         this.config = config;
         this.selected_rows = new GLib.GenericSet<string>(GLib.str_hash, GLib.str_equal);
         setup_popover();
     }
 
-    private void header_function(Gtk.ListBoxRow row, Gtk.ListBoxRow? before) {
-        if (before != null) {
-            if (row.get_header() == null) {
-                row.set_header(new Gtk.Separator(HORIZONTAL));
-            }
+    // Static so that the list doesn't hold a reference to the popover,
+    // which would then never be released
+    private static bool filter_function(Gtk.ListBoxRow row) {
+        var popover = row.get_ancestor(
+            typeof(SpellCheckPopover)
+        ) as SpellCheckPopover;
+        if (popover == null) {
+            return true;
         }
-    }
-
-    private bool filter_function (Gtk.ListBoxRow row) {
-        string text = search_box.get_text();
-        SpellCheckLangRow r = row as SpellCheckLangRow;
-        return (r.is_row_visible(is_expanded) && r.match_filter(text));
+        string text = popover.search_box.text.strip();
+        // Search in all languages, not just those in the list
+        var lang_row = (SpellCheckLangRow) row;
+        return (
+            lang_row.is_row_visible(text != "") && lang_row.match_filter(text)
+        );
     }
 
     private void setup_popover() {
@@ -219,18 +214,29 @@ public class SpellCheckPopover {
         string[] enabled_langs = this.config.get_spell_check_languages();
         string[] visible_langs = this.config.get_spell_check_visible_languages();
 
-        content = new Gtk.Box(Gtk.Orientation.VERTICAL, 6);
+        var content = new Gtk.Box(VERTICAL, 6);
         search_box = new Gtk.SearchEntry();
         search_box.set_placeholder_text(_("Search for more languages"));
-        search_box.changed.connect(on_search_box_changed);
+        search_box.search_changed.connect(on_search_box_changed);
+        search_box.stop_search.connect(popdown);
+        search_box.set_key_capture_widget(this);
         content.append(search_box);
 
         view = new Gtk.ScrolledWindow();
-        view.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC);
+        view.hscrollbar_policy = NEVER;
         view.vexpand = true;
 
+        var placeholder = new Gtk.Label(
+            /// Translators: Displayed when a search for spell checking
+            /// languages did not find any
+            _("No languages found")
+        );
+        placeholder.add_css_class("dimmed");
+
         langs_list = new Gtk.ListBox();
-        langs_list.set_selection_mode(Gtk.SelectionMode.NONE);
+        langs_list.selection_mode = NONE;
+        langs_list.add_css_class("navigation-sidebar");
+        langs_list.set_placeholder(placeholder);
         foreach (string lang in languages) {
             SpellCheckLangRow row = new SpellCheckLangRow(
                 lang,
@@ -250,21 +256,19 @@ public class SpellCheckPopover {
 
         content.append(view);
 
-        langs_list.set_filter_func(this.filter_function);
-        langs_list.set_header_func(this.header_function);
+        langs_list.set_filter_func(filter_function);
 
-        this.popover.child = content;
+        this.child = content;
+        this.set_size_request(300, 350);
+    }
 
+    public override void map() {
+        search_box.text = "";
+        langs_list.invalidate_filter();
+        base.map();
         // Make sure that the search box does not get the focus first. We want it to have it only
         // if the user wants to perform an extended search.
-        content.set_focus_child(view);
-        content.set_margin_start(6);
-        content.set_margin_end(6);
-        content.set_margin_top(6);
-        content.set_margin_bottom(6);
-
-        this.popover.show.connect(this.on_shown);
-        this.popover.set_size_request(360, 350);
+        langs_list.child_focus(TAB_FORWARD);
     }
 
     private void on_row_activated(Gtk.ListBoxRow row) {
@@ -276,18 +280,6 @@ public class SpellCheckPopover {
     }
 
     private void on_search_box_changed() {
-        langs_list.invalidate_filter();
-    }
-
-    private void set_expanded(bool expanded) {
-        is_expanded = expanded;
-        langs_list.invalidate_filter();
-    }
-
-    private void on_shown() {
-        search_box.set_text("");
-        content.set_focus_child(view);
-        is_expanded = false;
         langs_list.invalidate_filter();
     }
 

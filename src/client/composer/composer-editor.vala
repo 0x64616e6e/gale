@@ -6,15 +6,66 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-//XXX GTK4
-// [CCode (cname = "components_reflow_box_get_type")]
-// private extern Type components_reflow_box_get_type();
-
 /**
  * A widget for editing the body of an email message.
  */
 [GtkTemplate (ui = "/org/gnome/Geary/composer-editor.ui")]
-public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
+public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
+
+
+    // Displays the icon for the font colour button using the current
+    // font colour.
+    private class ColorIcon : Gtk.Widget {
+
+        private const string ICON_NAME = "font-color-symbolic";
+        private const int ICON_SIZE = 16;
+
+        private Gdk.RGBA? color = null;
+
+        construct {
+            this.halign = CENTER;
+            this.valign = CENTER;
+        }
+
+        public void set_color(Gdk.RGBA? color) {
+            this.color = color;
+            queue_draw();
+        }
+
+        public override void measure(Gtk.Orientation orientation,
+                                     int for_size,
+                                     out int minimum,
+                                     out int natural,
+                                     out int minimum_baseline,
+                                     out int natural_baseline) {
+            minimum = natural = ICON_SIZE;
+            minimum_baseline = natural_baseline = -1;
+        }
+
+        public override void snapshot(Gtk.Snapshot snapshot) {
+            Gtk.IconPaintable icon = Gtk.IconTheme.get_for_display(
+                get_display()
+            ).lookup_icon(
+                ICON_NAME,
+                null,
+                ICON_SIZE,
+                get_scale_factor(),
+                get_direction(),
+                FORCE_SYMBOLIC
+            );
+            // The swatch uses the success colour, which comes last
+            Gdk.RGBA foreground = get_color();
+            Gdk.RGBA swatch = this.color ?? foreground;
+            icon.snapshot_symbolic(
+                snapshot,
+                get_width(),
+                get_height(),
+                { foreground, foreground, foreground, swatch }
+            );
+        }
+
+    }
+
 
     private const string ACTION_BOLD = "bold";
     private const string ACTION_COLOR = "color";
@@ -126,6 +177,11 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
     private Menu context_menu_webkit_text_entry;
     private Menu context_menu_inspector;
 
+    /** Displays the files to be attached to the message. */
+    [GtkChild] internal unowned Gtk.ListBox attachments_list;
+
+    [GtkChild] private unowned Gtk.ScrolledWindow attachments_scroller;
+
     [GtkChild] private unowned Adw.Bin body_bin;
 
     [GtkChild] private unowned Gtk.Label message_overlay_label;
@@ -143,19 +199,25 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
     [GtkChild] private unowned Gtk.MenuButton font_button;
     [GtkChild] private unowned Gtk.Stack font_button_stack;
     [GtkChild] private unowned Gtk.MenuButton font_size_button;
-    [GtkChild] private unowned Gtk.Image font_color_icon;
+    [GtkChild] private unowned Gtk.Button font_color_button;
     [GtkChild] private unowned Gtk.MenuButton more_options_button;
 
+    private ColorIcon font_color_icon = new ColorIcon();
+
     private Gtk.GestureClick click_gesture;
+    private Gdk.Rectangle click_location = Gdk.Rectangle();
+    private double press_x = 0.0;
+    private double press_y = 0.0;
 
 
     internal signal void insert_image(bool from_clipboard);
 
+    /** Emitted when files from the clipboard should be attached. */
+    internal signal void paste_files();
+
 
     internal Editor(Application.Configuration config, GLib.File cache_dir) {
         base_ref();
-        //XXX GTK4
-        // components_reflow_box_get_type();
         this.config = config;
 
         Gtk.Builder builder = new Gtk.Builder.from_resource(
@@ -177,14 +239,19 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
         this.body.notify["has-selection"].connect(on_selection_changed);
         this.body.set_hexpand(true);
         this.body.set_vexpand(true);
-        this.body.show();
         this.body_bin.child = this.body;
 
         this.click_gesture = new Gtk.GestureClick();
         this.click_gesture.propagation_phase = CAPTURE;
         this.click_gesture.pressed.connect(this.on_button_press);
-        this.click_gesture.released.connect(this.on_button_release);
         this.body.add_controller(this.click_gesture);
+
+        // WebKit claims button presses for itself, so the gesture
+        // above never finds out about them being released
+        var release_controller = new Gtk.EventControllerLegacy();
+        release_controller.propagation_phase = CAPTURE;
+        release_controller.event.connect(on_body_event);
+        this.body.add_controller(release_controller);
 
         this.actions.add_action_entries(ACTIONS, this);
         this.actions.change_action_state(
@@ -200,9 +267,10 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
         get_action(Action.Edit.REDO).set_enabled(false);
         update_cursor_actions();
 
-        var spell_check_popover = new SpellCheckPopover(
-            this.select_dictionary_button, config
-        );
+        this.font_color_button.child = this.font_color_icon;
+
+        var spell_check_popover = new SpellCheckPopover(config);
+        this.select_dictionary_button.popover = spell_check_popover;
         spell_check_popover.selection_changed.connect((active_langs) => {
             config.set_spell_check_languages(active_langs);
         });
@@ -247,6 +315,13 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
         this.info_label.set_tooltip_text(text);
     }
 
+    /** Shows the list of attachments if there are any in it. */
+    internal void update_attachments_visible() {
+        this.attachments_scroller.visible = (
+            this.attachments_list.get_first_child() != null
+        );
+    }
+
     /** Starts the progress meter timer. */
     internal void start_background_work_pulse() {
         this.show_background_work_timeout.start();
@@ -283,12 +358,15 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
         LinkPopover popover = new LinkPopover(type);
         popover.set_link_url(url);
         popover.closed.connect(() => {
-                this.body.free_selection(selection_id);
+                // Wait until any link has been inserted or deleted
+                Idle.add(() => {
+                        this.body.free_selection(selection_id);
+                        popover.unparent();
+                        this.body.grab_focus();
+                        return Source.REMOVE;
+                    });
             });
-        popover.hide.connect(() => {
-                Idle.add(() => { popover.destroy(); return Source.REMOVE; });
-            });
-        popover.link_activate.connect((link_uri) => {
+        popover.link_activate.connect(() => {
                 this.body.insert_link(popover.link_uri, selection_id);
             });
         popover.link_delete.connect(() => {
@@ -303,58 +381,51 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
         this.formatting.reveal_child = text_format.get_state().get_string() == "html" && show_formatting.get_state().get_boolean();
     }
 
-    private async void update_color_icon(Gdk.RGBA color) {
-        // XXX GTK4 - need to look into this
-#if 0
-        var theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
-        var icon = theme.lookup_icon("font-color-symbolic", null, 16, 1, Gtk.TextDirection.NONE, 0);
-        Gdk.RGBA fg_color = { 0, 0, 0, 1 };
-        get_style_context().lookup_color("theme_fg_color", out fg_color);
-
-        try {
-            var pixbuf = yield icon.load_symbolic_async(
-                fg_color, color, null, null, null
-            );
-            this.font_color_icon.pixbuf = pixbuf;
-        } catch(Error e) {
-            warning("Could not load icon `font-color-symbolic`!");
-            this.font_color_icon.icon_name = "font-color-symbolic";
-        }
-#endif
-    }
-
     private GLib.SimpleAction? get_action(string action_name) {
         return this.actions.lookup_action(action_name) as GLib.SimpleAction;
     }
 
     private void on_button_press(int n_press, double x, double y) {
+        this.click_location.x = (int) x;
+        this.click_location.y = (int) y;
         this.body.grab_focus();
     }
 
-    private void on_button_release(int n_press, double x, double y) {
-        // Show the link popover on mouse release (instead of press)
-        // so the user can still select text with a link in it,
-        // without the popover immediately appearing and raining on
-        // their text selection parade.
+    private bool on_body_event(Gdk.Event event) {
+        if (event is Gdk.ButtonEvent &&
+            ((Gdk.ButtonEvent) event).get_button() == Gdk.BUTTON_PRIMARY) {
+            double x, y;
+            event.get_position(out x, out y);
+            if (event.get_event_type() == BUTTON_PRESS) {
+                this.press_x = x;
+                this.press_y = y;
+            } else if (!Gtk.drag_check_threshold(
+                           this.body,
+                           (int) this.press_x,
+                           (int) this.press_y,
+                           (int) x,
+                           (int) y)) {
+                on_button_release();
+            }
+        }
+        return Gdk.EVENT_PROPAGATE;
+    }
+
+    private void on_button_release() {
+        // Show the link popover on mouse release (instead of press),
+        // and only if the mouse has not moved, so the user can still
+        // select text with a link in it, without the popover
+        // immediately appearing and raining on their text selection
+        // parade.
         if (this.pointer_url != null &&
             this.config.compose_as_html) {
-            Gdk.Rectangle location = Gdk.Rectangle();
-            location.x = (int) x;
-            location.y = (int) y;
+            Gdk.Rectangle location = this.click_location;
 
             this.new_link_popover.begin(
                 LinkPopover.Type.EXISTING_LINK, this.pointer_url,
                 (obj, res) => {
                     LinkPopover popover = this.new_link_popover.end(res);
                     popover.set_parent(this.body);
-                    popover.closed.connect(() => {
-                        GLib.Idle.add(() => {
-                            if (popover.get_parent() != null) {
-                                popover.unparent();
-                            }
-                            return GLib.Source.REMOVE;
-                        });
-                    });
                     popover.set_pointing_to(location);
                     popover.popup();
                 });
@@ -430,14 +501,6 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
                 }
             });
 
-        // 4. Update the clipboard
-        // get_clipboard(Gdk.SELECTION_CLIPBOARD).request_targets(
-        //     (_, targets) => {
-        //         foreach (Gdk.Atom atom in targets) {
-        //             debug("atom name: %s", atom.name());
-        //         }
-        //     });
-
         return Gdk.EVENT_PROPAGATE;
     }
 
@@ -469,8 +532,9 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
         this.actions.change_action_state(
             ACTION_FONT_FAMILY, context.font_family
         );
+        this.font_button_stack.visible_child_name = context.font_family;
 
-        this.update_color_icon.begin(context.font_color);
+        this.font_color_icon.set_color(context.font_color);
 
         if (context.font_size < 11)
             this.actions.change_action_state(ACTION_FONT_SIZE, "small");
@@ -545,8 +609,6 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
         action.set_state(new_state);
 
         update_formatting_toolbar();
-        Gdk.RGBA color = { 0, 0, 0, 0 };
-        this.update_color_icon.begin(color);
     }
 
     private void on_command_state_changed(bool can_undo, bool can_redo) {
@@ -577,7 +639,7 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
     private void on_copy_link(SimpleAction action, Variant? param) {
         Gdk.Clipboard c = get_clipboard();
         // XXX could this also be the cursor URL? We should be getting
-        // the target URLn as from the action param
+        // the target URL as from the action param
         c.set_text(this.pointer_url);
         c.store_async.begin(Priority.DEFAULT, null, (obj, res) => {
             try {
@@ -589,11 +651,26 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
     }
 
     private void on_paste() {
-        if (this.body.is_rich_text) {
-            // Check for pasted image in clipboard
-            Gdk.Clipboard clipboard = get_clipboard();
-            bool has_image = clipboard.formats.contain_gtype(typeof(Gdk.Texture));
-            if (has_image) {
+        // For anything copied in other applications only the MIME
+        // types are known
+        Gdk.ContentFormats formats = get_clipboard().formats;
+        bool has_files = (
+            formats.contain_gtype(typeof(Gdk.FileList)) ||
+            formats.contain_mime_type("text/uri-list")
+        );
+        bool has_text = formats.contain_gtype(typeof(string));
+        bool has_image = formats.contain_gtype(typeof(Gdk.Texture));
+        foreach (unowned string type in formats.get_mime_types()) {
+            has_text |= type.has_prefix("text/plain");
+            has_image |= type.has_prefix("image/");
+        }
+
+        if (has_files) {
+            paste_files();
+        } else if (this.body.is_rich_text) {
+            // Office suites also provide an image of copied text, so
+            // only insert images that don't come with any
+            if (has_image && !has_text) {
                 insert_image(true);
             } else {
                 this.body.paste_rich_text();
@@ -652,12 +729,6 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
                 popover.closed.connect(() => {
                         this.body.notify["has-selection"].connect(on_selection_changed);
                         this.insert_link_button.unset_state_flags(ACTIVE);
-                        GLib.Idle.add(() => {
-                            if (popover.get_parent() != null) {
-                                popover.unparent();
-                            }
-                            return GLib.Source.REMOVE;
-                        });
                     });
 
                 popover.set_parent(this.insert_link_button);
@@ -708,6 +779,8 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
             Gdk.RGBA? rgba = null;
             try {
                 rgba = dialog.choose_rgba.end(res);
+            } catch (Gtk.DialogError.DISMISSED err) {
+                // All good
             } catch (Error err) {
                 debug("Couldn't select color: %s", err.message);
             }
@@ -717,7 +790,7 @@ public class Composer.Editor : Gtk.Grid, Geary.BaseInterface {
             this.body.execute_editing_command_with_argument(
                 "forecolor", rgba.to_string()
             );
-            this.update_color_icon.begin(rgba);
+            this.font_color_icon.set_color(rgba);
         });
     }
 

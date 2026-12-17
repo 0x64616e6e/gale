@@ -11,6 +11,11 @@ private errordomain AttachmentError {
     DUPLICATE
 }
 
+// The binding for this assumes the value is returned using an out
+// parameter, so doesn't work
+[CCode (cname = "gtk_drop_target_get_value", cheader_filename = "gtk/gtk.h")]
+private extern unowned GLib.Value? gtk_drop_target_get_value(Gtk.DropTarget target);
+
 /**
  * A widget for editing an email message.
  *
@@ -177,9 +182,6 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
     private const string DRAFT_ERROR_TEXT = _("Error saving");
     private const string BACKSPACE_TEXT = _("Press Backspace to delete quote");
 
-    private const string URI_LIST_MIME_TYPE = "text/uri-list";
-    private const string FILE_URI_PREFIX = "file://";
-
     private const string MAILTO_URI_PREFIX = "mailto:";
 
     // Keep these in sync with the next const below.
@@ -228,7 +230,7 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
     /**
      * The last focused text input widget.
      *
-     * This may be a Gtk.Entry if an address field or the subject was
+     * This may be a Gtk.Editable if an address field or the subject was
      * most recently focused, or the {@link editor} if the body was
      * most recently focused.
      */
@@ -303,13 +305,19 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         }
     }
 
-    [GtkChild] private unowned Gtk.Box header_container;
+    /**
+     * Determines if recipients differ from those of a plain reply.
+     *
+     * This is only set when editing an existing reply.
+     */
+    internal bool has_modified_recipients {
+        get; private set; default = false;
+    }
+
+    [GtkChild] private unowned Adw.Bin header_container;
     [GtkChild] private unowned Adw.Bin editor_bin;
 
-    [GtkChild] private unowned Gtk.Box email_headers;
-    [GtkChild] private unowned Gtk.ListBox filled_headers;
-    [GtkChild] private unowned Gtk.Revealer extended_headers_revealer;
-    [GtkChild] private unowned Gtk.ListBox extended_headers;
+    [GtkChild] private unowned Gtk.ListBox email_headers;
     [GtkChild] private unowned Gtk.ToggleButton show_extended_headers;
 
     [GtkChild] private unowned Adw.ComboRow from_row;
@@ -321,15 +329,11 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
     [GtkChild] private unowned AddressesRow reply_to_row;
     [GtkChild] private unowned Adw.EntryRow subject_row;
 
-    private Spelling.Checker subject_spell_checker = new Spelling.Checker(null, null);
-    // XXX GTK4 probably needs to become a SourceBuffer
-    // private Gtk.Entry subject_spell_entry;
+    private EntrySpellChecker subject_spell_checker;
+    private Components.EntryUndo subject_undo;
 
-    [GtkChild] private unowned Gtk.Box attachments_box;
-    [GtkChild] private unowned Gtk.Box hidden_on_attachment_drag_over;
-    [GtkChild] private unowned Gtk.Box visible_on_attachment_drag_over;
-    [GtkChild] private unowned Gtk.Widget hidden_on_attachment_drag_over_child;
-    [GtkChild] private unowned Gtk.Widget visible_on_attachment_drag_over_child;
+    [GtkChild] private unowned Gtk.Box drop_overlay;
+    [GtkChild] private unowned Gtk.Label drop_overlay_label;
 
     private GLib.SimpleActionGroup actions = new GLib.SimpleActionGroup();
 
@@ -347,7 +351,7 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         }
     }
 
-    private bool is_attachment_overlay_visible = false;
+    private bool is_updating_from = false;
     private bool top_posting = true;
 
     // The message(s) this email is in reply to/forwarded from
@@ -396,8 +400,6 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                     Application.Configuration config,
                     Application.AccountContext initial_account,
                     Geary.Folder? save_to = null) {
-        //XXX GTK4
-        // components_reflow_box_get_type();
         base_ref();
         this.application = application;
         this.config = config;
@@ -409,27 +411,39 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         // Hide until we know we can save drafts
         this.header.show_save_and_close = false;
 
-        // Setup drag 'n drop
-        this.visible_on_attachment_drag_over.remove(
-            this.visible_on_attachment_drag_over_child
-        );
+        // Files are handled by the composer itself, even when dropped
+        // on the body, so this needs to see them before WebKit does
+        var drop_target = new Gtk.DropTarget(typeof(Gdk.FileList), COPY);
+        drop_target.propagation_phase = CAPTURE;
+        // Load the list of files as soon as they are dragged over the
+        // composer, so that it can be told what will be done with them
+        drop_target.preload = true;
+        drop_target.notify["value"].connect(on_drop_value_changed);
+        drop_target.enter.connect(on_drop_motion);
+        drop_target.motion.connect(on_drop_motion);
+        drop_target.leave.connect(on_drop_leave);
+        drop_target.drop.connect(on_drop);
+        add_controller(drop_target);
 
-        this.from_row.notify["selected"].connect(on_envelope_changed);
+        // Ctrl+Enter must be noticed before the focused widget handles
+        // it
+        var key_controller = new Gtk.EventControllerKey();
+        key_controller.propagation_phase = CAPTURE;
+        key_controller.key_pressed.connect(on_key_pressed);
+        add_controller(key_controller);
+
+        this.from_row.notify["selected"].connect(on_from_changed);
 
         this.to_row.changed.connect(on_envelope_changed);
         this.cc_row.changed.connect(on_envelope_changed);
         this.bcc_row.changed.connect(on_envelope_changed);
         this.reply_to_row.changed.connect(on_envelope_changed);
 
-        //XXX GTK4
-        // this.subject_spell_entry = Gspell.Entry.get_from_gtk_entry(
-        //     this.subject_row.value
-        // );
+        this.subject_undo = new Components.EntryUndo(this.subject_row);
+        this.subject_spell_checker = new EntrySpellChecker(this.subject_row);
         config.settings.changed[
             Application.Configuration.SPELL_CHECK_LANGUAGES
-        ].connect(() => {
-                update_subject_spell_checker();
-            });
+        ].connect(update_subject_spell_checker);
         update_subject_spell_checker();
 
         this.editor = new Editor(config, application.get_web_cache_dir());
@@ -442,12 +456,21 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                 }
             }
         );
+        this.editor.paste_files.connect(paste_files);
         this.editor.body.content_loaded.connect(on_content_loaded);
         this.editor.body.document_modified.connect(() => { draft_changed(); });
         Gtk.EventControllerKey editor_key_controller = new Gtk.EventControllerKey();
+        editor_key_controller.propagation_phase = CAPTURE;
         editor_key_controller.key_pressed.connect(on_editor_key_pressed);
         this.editor.body.add_controller(editor_key_controller);
         this.editor_bin.child = this.editor;
+
+        track_input_focus(this.to_row);
+        track_input_focus(this.cc_row);
+        track_input_focus(this.bcc_row);
+        track_input_focus(this.reply_to_row);
+        track_input_focus(this.subject_row);
+        track_input_focus(this.editor.body);
 
         // Listen to account signals to update from menu.
         this.application.account_available.connect(
@@ -479,10 +502,10 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
             ACTION_SHOW_EXTENDED_HEADERS, false
         );
         // Main actions use the window prefix so they override main
-        // window actions. But for some reason, we can't use the same
-        // prefix for the headerbar.
+        // window actions. The header may be displayed outside of the
+        // composer though, so needs its own prefix for these.
         insert_action_group(Action.Window.GROUP_NAME, this.actions);
-        this.header.headerbar.insert_action_group("cmh", this.actions);
+        this.header.insert_action_group("cmh", this.actions);
         validate_send_button();
 
         load_entry_completions();
@@ -727,20 +750,6 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
         var new_window = new Window(this, application);
 
-        // Workaround a GTK+ crasher, Bug 771812. When the
-        // composer is re-parented, its menu_button's popover
-        // keeps a reference to the conversation window's
-        // viewport, so when that is removed it has a null parent
-        // and we crash. To reproduce: Reply inline, detach the
-        // composer, then choose a different conversation back in
-        // the main window. The workaround here sets a new menu
-        // model and hence the menu_button constructs a new
-        // popover.
-        this.editor.actions.change_action_state(
-            Editor.ACTION_TEXT_FORMAT,
-            this.config.compose_as_html ? "html" : "plain"
-        );
-
         set_mode(DETACHED);
 
         // If the previously focused widget is in the new composer
@@ -897,7 +906,7 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
         // Need to update this separately since it may be detached
         // from the widget itself.
-        this.header.headerbar.set_sensitive(enabled);
+        this.header.set_sensitive(enabled);
 
         if (enabled) {
             var current_account = this.sender_context.account;
@@ -996,38 +1005,30 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                 this.context_type = REPLY_ALL;
             }
 
-            //XXX GTK4
-            // if (!this.to_row.addresses.contains_all(to_addresses)) {
-            //     this.to_row.value.set_modified();
-            // }
-            // if (!this.cc_row.addresses.contains_all(cc_addresses)) {
-            //     this.cc_row.value.set_modified();
-            // }
-            // if (this.bcc != "") {
-            //     this.bcc_row.value.set_modified();
-            // }
+            bool is_extended_modified = (
+                !this.bcc_row.is_empty || !this.reply_to_row.is_empty
+            );
+            this.has_modified_recipients = (
+                !this.to_row.addresses.contains_all(to_addresses) ||
+                !this.cc_row.addresses.contains_all(cc_addresses) ||
+                is_extended_modified
+            );
 
             // We're in compact inline mode, but there are modified email
             // addresses, so set us to use plain inline mode instead so
-            // the modified addresses can be seen. If there are CC
-            //XXX GTK4
-            // if (this.current_mode == INLINE_COMPACT && (
-            //         // this.to_row.value.is_modified ||
-            //         this.cc_row.value.is_modified ||
-            //         this.bcc_row.value.is_modified ||
-            //         this.reply_to_row.value.is_modified)) {
-            //     set_mode(INLINE);
-            // }
+            // the modified addresses can be seen.
+            if (this.current_mode == INLINE_COMPACT &&
+                this.has_modified_recipients) {
+                set_mode(INLINE);
+            }
 
             // If there's a modified header that would normally be hidden,
             // show full fields.
-            //XXX GTK4
-            // if (this.bcc_row.value.is_modified ||
-            //     this.reply_to_row.value.is_modified) {
-            //     this.actions.change_action_state(
-            //         ACTION_SHOW_EXTENDED_HEADERS, true
-            //     );
-            // }
+            if (is_extended_modified) {
+                this.actions.change_action_state(
+                    ACTION_SHOW_EXTENDED_HEADERS, true
+                );
+            }
         }
     }
 
@@ -1081,60 +1082,104 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         }
     }
 
-    private void show_attachment_overlay(bool visible) {
-        if (this.is_attachment_overlay_visible == visible)
-            return;
+    private void track_input_focus(Gtk.Widget widget) {
+        var controller = new Gtk.EventControllerFocus();
+        controller.enter.connect(on_input_focus_enter);
+        widget.add_controller(controller);
+    }
 
-        this.is_attachment_overlay_visible = visible;
+    private void on_input_focus_enter(Gtk.EventControllerFocus controller) {
+        this.focused_input_widget = controller.get_widget();
+    }
 
-        // If we just make the widget invisible, it can still intercept drop signals. So we
-        // completely remove it instead.
-        if (visible) {
-            int height = hidden_on_attachment_drag_over.get_height();
-            this.hidden_on_attachment_drag_over.remove(this.hidden_on_attachment_drag_over_child);
-            this.visible_on_attachment_drag_over.append(this.visible_on_attachment_drag_over_child);
-            this.visible_on_attachment_drag_over.set_size_request(-1, height);
-        } else {
-            this.hidden_on_attachment_drag_over.append(this.hidden_on_attachment_drag_over_child);
-            this.visible_on_attachment_drag_over.remove(this.visible_on_attachment_drag_over_child);
-            this.visible_on_attachment_drag_over.set_size_request(-1, -1);
+    // Returns the files in a drag or clipboard value, or null if some
+    // are not actually files on this computer, such as links
+    private Gee.List<GLib.File>? get_local_files(GLib.Value? value) {
+        if (value == null || !value.holds(typeof(Gdk.FileList))) {
+            return null;
         }
-   }
-
-    [GtkCallback]
-    private Gdk.DragAction on_drop_target_enter(Gtk.DropTarget drop_target,
-                                                double x,
-                                                double y) {
-        show_attachment_overlay(true);
-        return Gdk.DragAction.COPY;
+        var files = new Gee.LinkedList<GLib.File>();
+        foreach (unowned GLib.File file in
+                 ((Gdk.FileList) value.get_boxed()).get_files()) {
+            if (file.get_path() == null) {
+                return null;
+            }
+            files.add(file);
+        }
+        return files.is_empty ? null : files;
     }
 
-    [GtkCallback]
-    private void on_drop_target_leave(Gtk.DropTarget drop_target) {
-        show_attachment_overlay(false);
-    }
-
-    [GtkCallback]
-    private bool on_drop_target_drop(Gtk.DropTarget drop_target, Value val, double x, double y) {
-        //XXX GTK4 - I'm not sure if this is 100% correct, so best to check
-        if (val.holds(typeof(GLib.File))) {
-            var file = val as GLib.File;
-            try {
-                add_attachment_part(file);
-                draft_changed();
-                return true;
-            } catch (Error err) {
-                attachment_failed(err.message);
+    // Images dropped on the body are added to the body itself
+    private bool should_insert_inline(Gee.List<GLib.File> files,
+                                      double x,
+                                      double y) {
+        if (!this.editor.body.is_rich_text) {
+            return false;
+        }
+        Graphene.Point point = { (float) x, (float) y };
+        if (!compute_point(this.editor.body, point, out point) ||
+            !this.editor.body.contains(point.x, point.y)) {
+            return false;
+        }
+        foreach (GLib.File file in files) {
+            string type = GLib.ContentType.guess(
+                file.get_basename(), null, null
+            );
+            if (!GLib.ContentType.is_mime_type(type, "image/*")) {
+                return false;
             }
         }
-
-        return false;
+        return true;
     }
 
-    [GtkCallback]
-    private bool on_drop_target_accept(Gtk.DropTarget drop_target, Gdk.Drop drop) {
-        //XXX GTK4 I'm not sure if this is 100% correct
-        return drop.formats.contain_mime_type(URI_LIST_MIME_TYPE);
+    private void on_drop_value_changed(GLib.Object object,
+                                       GLib.ParamSpec param) {
+        var target = (Gtk.DropTarget) object;
+        unowned GLib.Value? value = gtk_drop_target_get_value(target);
+        if (value != null && get_local_files(value) == null) {
+            // Let the widget under the pointer have it instead
+            target.reject();
+            this.drop_overlay.visible = false;
+        }
+    }
+
+    private Gdk.DragAction on_drop_motion(Gtk.DropTarget target,
+                                          double x,
+                                          double y) {
+        Gee.List<GLib.File>? files = get_local_files(
+            gtk_drop_target_get_value(target)
+        );
+        this.drop_overlay_label.label = (
+            files != null && should_insert_inline(files, x, y)
+            /// Translators: Displayed under "Drop files here" when
+            /// dragging images over the body of a message
+            ? _("To insert them in the message")
+            : _("To add them as attachments")
+        );
+        this.drop_overlay.visible = true;
+        return COPY;
+    }
+
+    private void on_drop_leave(Gtk.DropTarget target) {
+        this.drop_overlay.visible = false;
+    }
+
+    private bool on_drop(Gtk.DropTarget target,
+                         GLib.Value value,
+                         double x,
+                         double y) {
+        this.drop_overlay.visible = false;
+
+        Gee.List<GLib.File>? files = get_local_files(value);
+        if (files == null) {
+            return false;
+        }
+        if (should_insert_inline(files, x, y)) {
+            insert_image_files(files);
+        } else {
+            attach_files(files);
+        }
+        return true;
     }
 
     /** Returns a representation of the current message. */
@@ -1248,13 +1293,27 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         this.referred_ids.add(referred.id);
     }
 
-    [GtkCallback]
-    private bool on_key_pressed(uint keyval, uint keycode, Gdk.ModifierType state) {
-        // XXX GTK4 check if this actually prevents the default handler from running
-        // Override the method since key-press-event is run last, and
-        // we want this behaviour to take precedence over the default
-        // key handling
-        return check_send_on_return(keyval, state);
+    private bool on_key_pressed(uint keyval,
+                                uint keycode,
+                                Gdk.ModifierType state) {
+        bool is_return = (
+            keyval == Gdk.Key.Return ||
+            keyval == Gdk.Key.KP_Enter ||
+            keyval == Gdk.Key.ISO_Enter
+        );
+        if (!is_return || !(Gdk.ModifierType.CONTROL_MASK in state)) {
+            return Gdk.EVENT_PROPAGATE;
+        }
+
+        // Always trap Ctrl+Enter/Ctrl+KeypadEnter to prevent the Enter
+        // leaking through to the controls, but only send if send is
+        // available
+        if (get_action(ACTION_SEND).enabled) {
+            this.actions.activate_action(ACTION_SEND, null);
+        } else {
+            error_bell();
+        }
+        return Gdk.EVENT_STOP;
     }
 
     /** Updates the composer's top level window and headerbar title. */
@@ -1264,8 +1323,12 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
             subject = DEFAULT_TITLE;
         }
 
-        if (this.container != null) {
-            this.container.top_window.title = subject;
+        this.header.set_title(subject);
+
+        // Don't change the title of the main window
+        var window = this.container as Window;
+        if (window != null) {
+            window.title = subject;
         }
     }
 
@@ -1305,18 +1368,28 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         update_from_field();
     }
 
+    /** Displays the header bar in the composer itself. */
     internal void embed_header() {
-        if (this.header.headerbar.parent == null) {
-            this.header_container.append(this.header.headerbar);
-            this.header.headerbar.hexpand = true;
+        if (this.header.parent == null) {
+            this.header_container.child = this.header;
         }
+    }
+
+    /** Removes the header bar if it is displayed in the composer. */
+    internal void free_header() {
+        this.header_container.child = null;
     }
 
     private async void finish_loading(string body,
                                       string quote,
                                       bool is_body_complete) {
-        update_attachments_view();
         update_pending_attachments(this.pending_include, true);
+
+        this.to_row.reset_undo();
+        this.cc_row.reset_undo();
+        this.bcc_row.reset_undo();
+        this.reply_to_row.reset_undo();
+        this.subject_undo.reset();
 
         this.editor.body.load_html(
             body,
@@ -1638,13 +1711,6 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         }
     }
 
-    private void update_attachments_view() {
-        if (this.attached_files.size > 0 )
-            attachments_box.show();
-        else
-            attachments_box.hide();
-    }
-
     // Both adds pending attachments and updates the UI if there are
     // any that were left out, that could have been added manually.
     private bool update_pending_attachments(AttachPending include, bool do_add) {
@@ -1721,28 +1787,35 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                 );
         }
 
-        Gtk.Box wrapper_box = new Gtk.Box(VERTICAL, 0);
-        this.attachments_box.append(wrapper_box);
-        wrapper_box.append(new Gtk.Separator(HORIZONTAL));
+        var row = new Adw.ActionRow();
+        row.use_markup = false;
+        row.title = target.get_basename();
+        row.title_lines = 1;
+        row.subtitle = Files.get_filesize_as_string(target_info.get_size());
+        row.tooltip_text = row.title;
 
-        Gtk.Box box = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 6);
-        wrapper_box.append(box);
+        string? content_type = target_info.get_content_type();
+        row.add_prefix(
+            new Gtk.Image.from_gicon(
+                content_type != null
+                ? GLib.ContentType.get_symbolic_icon(content_type)
+                : new GLib.ThemedIcon("mail-attachment-symbolic")
+            )
+        );
 
-        /// In the composer, the filename followed by its filesize, i.e. "notes.txt (1.12KB)"
-        string label_text = _("%s (%s)").printf(target.get_basename(),
-                                                Files.get_filesize_as_string(target_info.get_size()));
-        Gtk.Label label = new Gtk.Label(label_text);
-        box.append(label);
-        label.halign = Gtk.Align.START;
-        label.ellipsize = Pango.EllipsizeMode.MIDDLE;
-        label.has_tooltip = true;
-        label.query_tooltip.connect(Util.Gtk.query_tooltip_label);
+        var remove_button = new Gtk.Button.from_icon_name(
+            "window-close-symbolic"
+        );
+        /// Translators: Tooltip for the button that removes an
+        /// attachment from a message being composed
+        remove_button.tooltip_text = _("Remove attachment");
+        remove_button.valign = CENTER;
+        remove_button.add_css_class("flat");
+        remove_button.clicked.connect(() => remove_attachment(target, row));
+        row.add_suffix(remove_button);
 
-        Gtk.Button remove_button = new Gtk.Button.from_icon_name("user-trash-symbolic");
-        box.append(remove_button);
-        remove_button.clicked.connect(() => remove_attachment(target, wrapper_box));
-
-        update_attachments_view();
+        this.editor.attachments_list.append(row);
+        this.editor.update_attachments_visible();
     }
 
     private void add_inline_part(Geary.Memory.Buffer target, string content_id, out string unique_contentid)
@@ -1786,7 +1859,7 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         throws AttachmentError {
         FileInfo target_info;
         try {
-            target_info = target.query_info("standard::size,standard::type",
+            target_info = target.query_info("standard::size,standard::type,standard::content-type",
                 FileQueryInfoFlags.NONE);
         } catch (Error e) {
             throw new AttachmentError.FILE(
@@ -1824,26 +1897,84 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
     private void attachment_failed(string msg) {
         var dialog = new Adw.AlertDialog(_("Cannot add attachment"), msg);
-        dialog.add_css_class("error");
-        dialog.present(this.container.top_window);
+        dialog.add_response("close", _("_Close"));
+        dialog.present(this);
     }
 
-    private void remove_attachment(File file, Gtk.Box box) {
+    private void remove_attachment(File file, Gtk.Widget row) {
         if (!this.attached_files.remove(file))
             return;
 
-        unowned Gtk.Widget? child = this.attachments_box.get_first_child();
-        while (child != null) {
-            if (child == box) {
-                this.attachments_box.remove(box);
-                break;
-            }
-            child = child.get_next_sibling();
-        }
-
-        update_attachments_view();
+        // The button in the row would otherwise leave nothing focused
+        this.editor.body.grab_focus();
+        this.editor.attachments_list.remove(row);
+        this.editor.update_attachments_visible();
         update_pending_attachments(this.pending_include, false);
         draft_changed();
+    }
+
+    private void attach_files(Gee.Collection<GLib.File> files) {
+        foreach (GLib.File file in files) {
+            try {
+                add_attachment_part(file);
+                draft_changed();
+            } catch (AttachmentError err) {
+                attachment_failed(err.message);
+            }
+        }
+    }
+
+    private void insert_image_files(Gee.Collection<GLib.File> files) {
+        foreach (GLib.File file in files) {
+            try {
+                check_attachment_file(file);
+                string unique_filename;
+                add_inline_part(
+                    new Geary.Memory.FileBuffer(file, true),
+                    file.get_path(),
+                    out unique_filename
+                );
+                this.editor.body.insert_image(
+                    Components.WebView.INTERNAL_URL_PREFIX + unique_filename
+                );
+            } catch (GLib.Error err) {
+                attachment_failed(err.message);
+            }
+        }
+    }
+
+    private Gee.Collection<GLib.File> to_collection(GLib.ListModel files) {
+        var collection = new Gee.LinkedList<GLib.File>();
+        for (uint i = 0; i < files.get_n_items(); i++) {
+            collection.add((GLib.File) files.get_item(i));
+        }
+        return collection;
+    }
+
+    /**
+     * Handle files copied in a file manager, adding them as attachments
+     */
+    private void paste_files() {
+        var clipboard = get_clipboard();
+        clipboard.read_value_async.begin(
+            typeof(Gdk.FileList), GLib.Priority.DEFAULT, null,
+            (obj, res) => {
+                Gee.List<GLib.File>? files = null;
+                try {
+                    files = get_local_files(
+                        clipboard.read_value_async.end(res)
+                    );
+                } catch (GLib.Error err) {
+                    debug("Could not get files from clipboard: %s", err.message);
+                }
+                if (files != null) {
+                    attach_files(files);
+                } else {
+                    // Could have been a link
+                    this.editor.body.paste_plain_text();
+                }
+            }
+        );
     }
 
     /**
@@ -1861,6 +1992,7 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                 if (texture == null) {
                     warning("Failed to get image from clipboard");
                     this.editor.stop_background_work_pulse();
+                    return;
                 }
 
                 var png_bytes = texture.save_to_png_bytes();
@@ -1878,7 +2010,7 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
                 this.editor.stop_background_work_pulse();
             } catch (Error err) {
-                warning("Failed to get image from clipboard");
+                warning("Failed to get image from clipboard: %s", err.message);
                 this.editor.stop_background_work_pulse();
             }
         });
@@ -1901,19 +2033,8 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         dialog.open_multiple.begin(this.container.top_window, null, (obj, res) => {
             try {
                 ListModel? files = dialog.open_multiple.end(res);
-                if (files == null)
-                    return;
-
-                for (uint i = 0; i < files.get_n_items(); i++) {
-                    File file = (File) files.get_item(i);
-                    check_attachment_file(file);
-                    Geary.Memory.FileBuffer file_buffer = new Geary.Memory.FileBuffer(file, true);
-                    string path = file.get_path();
-                    string unique_filename;
-                    add_inline_part(file_buffer, path, out unique_filename);
-                    this.editor.body.insert_image(
-                        Components.WebView.INTERNAL_URL_PREFIX + unique_filename
-                    );
+                if (files != null) {
+                    insert_image_files(to_collection(files));
                 }
             } catch (Gtk.DialogError.DISMISSED err) {
                 debug("Composer: image insert canceled by user");
@@ -1921,23 +2042,6 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                 attachment_failed(err.message);
             }
         });
-    }
-
-    private bool check_send_on_return(uint keyval, Gdk.ModifierType state) {
-        bool ret = Gdk.EVENT_PROPAGATE;
-        switch (Gdk.keyval_name(keyval)) {
-            case "Return":
-            case "KP_Enter":
-                // always trap Ctrl+Enter/Ctrl+KeypadEnter to prevent
-                // the Enter leaking through to the controls, but only
-                // send if send is available
-                if (Gdk.ModifierType.CONTROL_MASK in state) {
-                    this.actions.activate_action(ACTION_SEND, null);
-                    ret = Gdk.EVENT_STOP;
-                }
-            break;
-        }
-        return ret;
     }
 
     private void validate_send_button() {
@@ -1991,37 +2095,28 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         action.change_state(!action.state.get_boolean());
     }
 
-    private void reparent_box_child(Gtk.Widget child, Gtk.ListBox new_parent) {
-        // Explicitly take a ref here so it doesn't get accidentally destroyed
-        Gtk.Widget child_copy = child;
-        ((Gtk.ListBox) child.parent).remove(child);
-        new_parent.append(child);
+    // Shows recipient rows that have something in them, or all of them
+    // if they have been asked for. This shouldn't be called while
+    // typing since a row being edited would disappear when cleared.
+    private void update_extended_headers() {
+        bool show_all = get_action(
+            ACTION_SHOW_EXTENDED_HEADERS
+        ).state.get_boolean();
+
+        this.cc_row.visible = show_all || !this.cc_row.is_empty;
+        this.bcc_row.visible = show_all || !this.bcc_row.is_empty;
+        this.reply_to_row.visible = show_all || !this.reply_to_row.is_empty;
+
+        update_extended_headers_button();
     }
 
-    private void update_extended_headers(bool reorder=true) {
-        bool cc = !this.cc_row.is_empty;
-        bool bcc = !this.bcc_row.is_empty;
-        bool reply_to = !this.reply_to_row.is_empty;
-
-        if (reorder) {
-            if (cc) {
-                reparent_box_child(this.cc_row, this.filled_headers);
-            } else {
-                reparent_box_child(this.cc_row, this.extended_headers);
-            }
-            if (bcc) {
-                reparent_box_child(this.bcc_row, this.filled_headers);
-            } else {
-                reparent_box_child(this.bcc_row, this.extended_headers);
-            }
-            if (reply_to) {
-                reparent_box_child(this.reply_to_row, this.filled_headers);
-            } else {
-                reparent_box_child(this.reply_to_row, this.extended_headers);
-            }
-        }
-
-        this.show_extended_headers.visible = !(cc && bcc && reply_to);
+    private void update_extended_headers_button() {
+        // Nothing left to show or hide if there is something in all
+        this.show_extended_headers.visible = (
+            this.cc_row.is_empty ||
+            this.bcc_row.is_empty ||
+            this.reply_to_row.is_empty
+        );
     }
 
     private void on_show_extended_headers_toggled(GLib.SimpleAction? action,
@@ -2030,8 +2125,6 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         action.set_state(show_extended);
 
         update_extended_headers();
-
-        this.extended_headers_revealer.reveal_child = show_extended;
 
         if (show_extended && this.current_mode == INLINE_COMPACT) {
             set_mode(INLINE);
@@ -2043,15 +2136,6 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                                        uint keycode,
                                        Gdk.ModifierType state) {
         bool is_modifier = ((Gdk.KeyEvent) controller.get_current_event()).is_modifier();
-        // Widget's keypress override doesn't receive non-modifier
-        // keys when the editor processes them, regardless if true or
-        // false is called; this deals with that issue (specifically
-        // so Ctrl+Enter will send the message)
-        if (!is_modifier) {
-            if (check_send_on_return(keyval, state) == Gdk.EVENT_STOP)
-                return Gdk.EVENT_STOP;
-        }
-
         if (this.can_delete_quote) {
             this.can_delete_quote = false;
             if (!is_modifier && keyval == Gdk.Key.BackSpace) {
@@ -2071,7 +2155,6 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         Application.AccountContext other_account,
         bool set_active = false
     ) {
-        bool is_primary = true;
         Geary.AccountInformation info = other_account.account.information;
         foreach (Geary.RFC822.MailboxAddress mailbox in info.sender_mailboxes) {
             var addresses = new Geary.RFC822.MailboxAddresses.single(mailbox);
@@ -2092,6 +2175,8 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                                        GLib.Object object) {
         unowned var item = (Gtk.ListItem) object;
         var label = new Gtk.Label(null);
+        label.ellipsize = END;
+        label.xalign = 0;
         item.child = label;
     }
 
@@ -2154,6 +2239,10 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
         this.from_row.visible = true;
 
+        // Not a change made by the user, so ignore it
+        this.is_updating_from = true;
+        this.from_model.remove_all();
+
         // Always add at least the current account. The var set_active
         // is set to true if the current message's from address has
         // been set in the ComboBox.
@@ -2173,7 +2262,7 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
             this.from_row.selected = 0;
         }
 
-        this.from_row.notify["selected"].connect((obj, pspec) => { on_from_changed(); });
+        this.is_updating_from = false;
         return !set_active;
     }
 
@@ -2227,49 +2316,32 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
     }
 
     private void update_subject_spell_checker() {
-        Spelling.Language? lang = null;
         string[] langs = this.config.get_spell_check_languages();
-        //XXX GTK4
-#if 0
-        if (langs.length == 1) {
-            lang = Gspell.Language.lookup(langs[0]);
-        } else {
-            // Since GSpell doesn't support multiple languages (see
-            // <https://gitlab.gnome.org/GNOME/gspell/issues/5>) and
-            // we don't support spell checker language priority, use
-            // the first matching most preferred language, if any.
-            foreach (string pref in Util.I18n.get_user_preferred_languages()) {
-                if (pref in langs) {
-                    lang = Gspell.Language.lookup(pref);
-                    if (lang != null) {
-                        break;
-                    }
-                }
-            }
+        Spelling.Provider provider = Spelling.Provider.get_default();
+        string? lang = null;
 
-            if (lang == null) {
-                // No preferred lang found, so just use first
-                // supported matching language
-                foreach (string pref in langs) {
-                    lang = Gspell.Language.lookup(pref);
-                    if (lang != null) {
-                        break;
-                    }
+        // Only one language is supported by the checker, and there is
+        // no language priority, so use the first matching most
+        // preferred language, if any.
+        foreach (string pref in Util.I18n.get_user_preferred_languages()) {
+            if (pref in langs && provider.supports_language(pref)) {
+                lang = pref;
+                break;
+            }
+        }
+
+        if (lang == null) {
+            // No preferred lang found, so just use first supported
+            // language
+            foreach (string pref in langs) {
+                if (provider.supports_language(pref)) {
+                    lang = pref;
+                    break;
                 }
             }
         }
 
-        var buffer = Gspell.EntryBuffer.get_from_gtk_entry_buffer(
-            this.subject_row.value.buffer
-        );
-        Spelling.Checker checker = null;
-        if (lang != null) {
-            checker = this.subject_spell_checker;
-            checker.language = lang;
-        }
-        this.subject_spell_entry.inline_spell_checking = (checker != null);
-        buffer.spell_checker = checker;
-#endif
+        this.subject_spell_checker.language = lang;
     }
 
     private void on_draft_id_changed() {
@@ -2292,11 +2364,18 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
     private void on_envelope_changed() {
         draft_changed();
-        update_extended_headers(false);
+        update_extended_headers_button();
         validate_send_button();
+        if (this.current_mode == INLINE_COMPACT) {
+            set_compact_header_recipients();
+        }
     }
 
     private void on_from_changed() {
+        if (this.is_updating_from) {
+            return;
+        }
+        draft_changed();
         try {
             update_from();
         } catch (Error err) {
@@ -2306,6 +2385,7 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
     private void on_expand_compact_headers() {
         set_mode(INLINE);
+        this.to_row.grab_focus();
     }
 
     private void on_detach() {
@@ -2317,13 +2397,8 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
         dialog.open_multiple.begin(this.container.top_window, null, (obj, res) => {
             try {
                 ListModel? files = dialog.open_multiple.end(res);
-                if (files == null)
-                    return;
-
-                for (uint i = 0; i < files.get_n_items(); i++) {
-                    File file = (File) files.get_item(i);
-                    add_attachment_part(file);
-                    draft_changed();
+                if (files != null) {
+                    attach_files(to_collection(files));
                 }
             } catch (Gtk.DialogError.DISMISSED err) {
                 debug("Composer: opening attachment canceled by user");
@@ -2355,11 +2430,22 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
 
     private void on_show_help_overlay() {
         var overlay = this.container.top_window.get_help_overlay();
-        overlay.section_name = "composer";
-        overlay.show();
+        if (overlay != null) {
+            overlay.section_name = "composer";
+            overlay.present();
+        }
     }
 
     private void on_discard() {
+        // Escape is used to discard the composer, but should only
+        // dismiss any address suggestions if displayed
+        if (this.to_row.hide_suggestions() ||
+            this.cc_row.hide_suggestions() ||
+            this.bcc_row.hide_suggestions() ||
+            this.reply_to_row.hide_suggestions()) {
+            return;
+        }
+
         if (this.container is Window) {
             conditional_close.begin(true);
         } else {

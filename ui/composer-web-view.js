@@ -39,7 +39,7 @@ ComposerPageState.prototype = {
         this._dragDropReceived = MessageSender("drag_drop_received");
 
         document.addEventListener("click", function(e) {
-            if (e.target.tagName == "A") {
+            if (e.target.closest("a")) {
                 e.preventDefault();
             }
         }, true);
@@ -70,12 +70,8 @@ ComposerPageState.prototype = {
         }
         this.quotePart = document.getElementById("geary-quote");
 
-        // Should be using 'e.key' in listeners below instead of
-        // keyIdentifier, but that was only fixed in WK in Oct 2016
-        // (WK Bug 36267). Migrate to that when we can rely on it
-        // being in WebKitGTK.
         document.body.addEventListener("keydown", function(e) {
-            if (e.keyIdentifier == "U+0009" &&// Tab
+            if (e.key == "Tab" &&
                 !e.ctrlKey && !e.altKey && !e.metaKey) {
                 if (!e.shiftKey) {
                     state.tabOut();
@@ -89,7 +85,7 @@ ComposerPageState.prototype = {
         // that will also cause the line that the cursor is currently
         // positioned on when Enter is pressed to also be outdented.
         document.body.addEventListener("keyup", function(e) {
-            if (e.keyIdentifier == "Enter" && !e.shiftKey) {
+            if (e.key == "Enter" && !e.shiftKey) {
                 // XXX WebKit seems to support both InsertNewline and
                 // InsertNewlineInQuotedContent arguments for
                 // execCommand, both of which sound like they would be
@@ -105,10 +101,6 @@ ComposerPageState.prototype = {
         document.body.addEventListener("drop", function(e) {
             state.handleFileDrop(e);
         }, true);
-        document.body.addEventListener("allowDrop", function(e) {
-            ev.preventDefault();
-        }, true);
-
         // Search for and remove a particular styling when we quote
         // text. If that style exists in the quoted text, we alter it
         // slightly so we don't mess with it later.
@@ -262,6 +254,23 @@ ComposerPageState.prototype = {
             content, completeKeys, suffixKeys
         );
     },
+    scrollToCursor: function() {
+        let selection = window.getSelection();
+        if (selection.rangeCount == 0) {
+            return;
+        }
+        let range = selection.getRangeAt(0).cloneRange();
+        range.collapse(false);
+        let rects = range.getClientRects();
+        let rect = (rects.length > 0)
+            ? rects[rects.length - 1]
+            : SelectionUtil.getCursorElement().getBoundingClientRect();
+        if (rect.top < 0) {
+            window.scrollBy(0, rect.top);
+        } else if (rect.bottom > window.innerHeight) {
+            window.scrollBy(0, rect.bottom - window.innerHeight);
+        }
+    },
     tabOut: function() {
         document.execCommand(
             "inserthtml", false, "<span style='white-space: break-spaces'>\t</span>"
@@ -365,6 +374,10 @@ ComposerPageState.prototype = {
         return inPart;
     },
     handleFileDrop: function(dropEvent) {
+        if (dropEvent.dataTransfer.files.length == 0) {
+            // Let WebKit insert dropped text and so on
+            return;
+        }
         dropEvent.preventDefault();
 
         for (var i = 0; i < dropEvent.dataTransfer.files.length; i++) {

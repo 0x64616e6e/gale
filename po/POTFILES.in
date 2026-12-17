@@ -46,7 +46,6 @@ src/client/components/components-inspector.vala
 src/client/components/components-placeholder-pane.vala
 src/client/components/components-preferences-window.vala
 src/client/components/components-problem-report-info-bar.vala
-src/client/components/components-reflow-box.c
 src/client/components/components-search-bar.vala
 src/client/components/components-validator.vala
 src/client/components/components-web-view.vala
@@ -59,14 +58,13 @@ src/client/components/stock.vala
 src/client/composer/composer-box.vala
 src/client/composer/composer-container.vala
 src/client/composer/composer-editor.vala
-src/client/composer/composer-email-entry.vala
 src/client/composer/composer-embed.vala
-src/client/composer/composer-headerbar.vala
+src/client/composer/composer-entry-spell-checker.vala
+src/client/composer/composer-header.vala
 src/client/composer/composer-link-popover.vala
 src/client/composer/composer-web-view.vala
 src/client/composer/composer-widget.vala
 src/client/composer/composer-window.vala
-src/client/composer/contact-entry-completion.vala
 src/client/composer/spell-check-popover.vala
 src/client/conversation-list/conversation-list-model.vala
 src/client/conversation-list/conversation-list-row.vala
@@ -445,7 +443,7 @@ ui/application-main-window.ui
 ui/certificate_warning_dialog.glade
 ui/composer-editor.ui
 ui/composer-editor-menus.ui
-ui/composer-headerbar.ui
+ui/composer-header.ui
 ui/composer-link-popover.ui
 ui/composer-widget.ui
 ui/components-attachment-pane.ui

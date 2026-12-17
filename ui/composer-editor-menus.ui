@@ -55,7 +55,7 @@
     <section id="context_menu_inspector">
       <item>
         <attribute name="label" translatable="yes">_Inspect…</attribute>
-        <attribute name="action">win.open_inspector</attribute>
+        <attribute name="action">edt.open_inspector</attribute>
       </item>
     </section>
   </menu>

@@ -62,24 +62,22 @@ public class Composer.LinkPopover : Gtk.Popover {
 
 
     public LinkPopover(Type type) {
-        set_default_widget(this.url);
-        set_focus_child(this.url);
         switch (type) {
         case Type.NEW_LINK:
-            this.update.hide();
-            this.remove.hide();
+            this.update.visible = false;
+            this.remove.visible = false;
             break;
         case Type.EXISTING_LINK:
-            this.insert.hide();
+            this.insert.visible = false;
             break;
         }
         this.validation_timeout = new Geary.TimeoutManager.milliseconds(
-            150, () => { validate(); }
+            150, validate
         );
     }
 
-    public override void show() {
-        base.show();
+    public override void map() {
+        base.map();
         this.url.grab_focus();
     }
 
@@ -148,7 +146,7 @@ public class Composer.LinkPopover : Gtk.Popover {
             this.url.remove_css_class("error");
             this.url.remove_css_class("warning");
             this.url.set_icon_from_icon_name(pos, null);
-            this.url.set_tooltip_text("");
+            this.url.set_tooltip_text(null);
         }
 
         link_changed(url, is_valid && is_nominal);
