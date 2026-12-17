@@ -171,6 +171,15 @@ public class Components.AttachmentPane : Gtk.Box {
         gesture.pressed.connect(on_attachment_pressed);
         this.attachments_view.add_controller(gesture);
         this.attachments_view.add_controller(create_shortcuts());
+
+        // Allow dragging attachments to other applications. This needs
+        // to notice drags before the flow box does, since it would
+        // select attachments using a rubber band instead.
+        var drag = new Gtk.DragSource();
+        drag.propagation_phase = CAPTURE;
+        drag.actions = COPY;
+        drag.prepare.connect(on_drag_prepare);
+        this.attachments_view.add_controller(drag);
         this.attachments_view.activate_on_single_click = false;
         this.attachments_view.max_children_per_line = 3;
         this.attachments_view.column_spacing = 6;
@@ -186,14 +195,6 @@ public class Components.AttachmentPane : Gtk.Box {
     public void add_attachment(Geary.Attachment attachment,
                                GLib.Cancellable? cancellable) {
         View view = new View(attachment);
-
-        // Allow dragging attachments to other applications
-        var drag = new Gtk.DragSource();
-        drag.propagation_phase = CAPTURE;
-        drag.actions = COPY;
-        drag.prepare.connect(on_drag_prepare);
-        drag.drag_begin.connect(on_drag_begin);
-        view.add_controller(drag);
 
         this.attachments_view.append(view);
         this.attachments.add(attachment);
@@ -427,10 +428,15 @@ public class Components.AttachmentPane : Gtk.Box {
     private Gdk.ContentProvider? on_drag_prepare(Gtk.DragSource source,
                                                  double x,
                                                  double y) {
-        var view = source.get_widget() as View;
-        if (view == null) {
+        Gtk.FlowBoxChild? child = this.attachments_view.get_child_at_pos(
+            (int) x, (int) y
+        );
+        if (child == null) {
             return null;
         }
+        var view = (View) child.get_child();
+        source.set_icon(new Gtk.WidgetPaintable(view), 0, 0);
+
         // Drag the whole selection if what is being dragged is a part
         // of it, otherwise just that
         var selected = get_selected_attachments();
@@ -444,13 +450,6 @@ public class Components.AttachmentPane : Gtk.Box {
         var value = GLib.Value(typeof(Gdk.FileList));
         value.set_boxed(new Gdk.FileList.from_list(files));
         return new Gdk.ContentProvider.for_value(value);
-    }
-
-    private void on_drag_begin(Gtk.DragSource source, Gdk.Drag drag) {
-        var view = source.get_widget() as View;
-        if (view != null) {
-            source.set_icon(new Gtk.WidgetPaintable(view), 0, 0);
-        }
     }
 
     private void on_open(GLib.SimpleAction action, GLib.Variant? param) {
