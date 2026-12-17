@@ -1313,8 +1313,35 @@ public class Application.MainWindow :
         this.conversation_list_view.search_changed();
         this.select_merged_view.begin(SEARCH);
         foreach (var context in this.accounts) {
-            if (queries.has_key(context)) {
+            if (queries.has_key(context) && context.account.is_open()) {
                 context.search.update_query(queries.get(context));
+            }
+        }
+    }
+
+    /**
+     * Searches again if accounts or folders have been added meanwhile.
+     *
+     * This does nothing for accounts where that doesn't change anything.
+     */
+    private void update_search_queries() {
+        if (this.merged_view != SEARCH) {
+            return;
+        }
+        foreach (var context in this.accounts) {
+            if (!context.account.is_open()) {
+                // Done once it has its folders
+                continue;
+            }
+            try {
+                var query = new_search_query(
+                    context, this.search_bar.entry.text
+                );
+                if (query != null) {
+                    context.search.update_query(query);
+                }
+            } catch (GLib.Error error) {
+                handle_error(context.account.information, error);
             }
         }
     }
@@ -1424,9 +1451,7 @@ public class Application.MainWindow :
             this.accounts.add(to_add);
             update_search_accounts();
             update_merged_monitors();
-            if (this.merged_view == SEARCH) {
-                start_merged_search(this.search_bar.entry.text);
-            }
+            update_search_queries();
         }
     }
 
@@ -2954,6 +2979,8 @@ public class Application.MainWindow :
 
     private void on_folders_available(Gee.Collection<FolderContext> available) {
         add_folders(available);
+        // The query may be for one of these
+        update_search_queries();
     }
 
     private void on_folders_unavailable(Gee.Collection<FolderContext> unavailable) {
