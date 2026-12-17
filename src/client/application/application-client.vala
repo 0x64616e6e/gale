@@ -224,6 +224,7 @@ public class Application.Client : Adw.Application {
     private string binary;
     private GLib.Cancellable controller_cancellable = new GLib.Cancellable();
     private Components.Inspector? inspector = null;
+    private Accounts.Editor? accounts_editor = null;
     private Geary.Nonblocking.Mutex controller_mutex = new Geary.Nonblocking.Mutex();
     private GLib.Notification? error_notification = null;
     private bool is_quitting = false;
@@ -544,12 +545,30 @@ public class Application.Client : Adw.Application {
     public async void show_accounts() {
         yield this.present();
 
-        Accounts.Editor editor = new Accounts.Editor(this);
+        // Only ever show one, since closing it deletes accounts that
+        // could still be restored using the other. It is gone without
+        // having been closed if its window was destroyed, though.
+        Accounts.Editor? editor = this.accounts_editor;
+        bool is_new = (editor == null || editor.root == null);
+        if (is_new) {
+            editor = new Accounts.Editor(this);
+            this.accounts_editor = editor;
+            editor.present(get_active_main_window());
+        } else {
+            ((Gtk.Window) editor.root).present();
+        }
+
         // Callers need to know if any accounts were added, so wait for
         // the editor to be closed
         editor.closed.connect(() => { show_accounts.callback(); });
-        editor.present(get_active_main_window());
         yield;
+
+        if (!is_new) {
+            return;
+        }
+        if (this.accounts_editor == editor) {
+            this.accounts_editor = null;
+        }
 
         // The app may have been quit in the meantime
         if (this.controller != null) {
