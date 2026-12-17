@@ -297,7 +297,7 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
             this.contacts,
             this.config
         );
-        this.primary_message.summary.append(this.actions);
+        this.primary_message.summary.attach(this.actions, 2, 0);
         connect_message_view_signals(this.primary_message);
 
         // Wire up the rest of the UI

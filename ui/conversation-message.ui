@@ -3,260 +3,280 @@
   <template class="ConversationMessage" parent="GtkBox">
     <property name="orientation">vertical</property>
     <child>
-      <object class="GtkBox" id="summary">
-        <property name="orientation">horizontal</property>
+      <object class="GtkGrid" id="summary">
         <property name="hexpand">True</property>
-        <property name="spacing">12</property>
+        <property name="column-spacing">12</property>
         <child>
           <object class="AdwAvatar" id="avatar">
             <property name="valign">start</property>
             <property name="show-initials">True</property>
             <property name="size">40</property>
+            <layout>
+              <property name="column">0</property>
+              <property name="row">0</property>
+              <property name="row-span">2</property>
+            </layout>
           </object>
         </child>
         <child>
-          <object class="GtkBox">
+          <object class="GtkBox" id="compact_header">
+            <layout>
+              <property name="column">1</property>
+              <property name="row">0</property>
+            </layout>
             <property name="hexpand">True</property>
             <property name="orientation">vertical</property>
+
             <child>
-              <object class="GtkBox" id="compact_header">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
                 <property name="hexpand">True</property>
-                <property name="orientation">vertical</property>
-
+                <property name="spacing">6</property>
                 <child>
-                  <object class="GtkBox">
-                    <property name="orientation">horizontal</property>
-                    <property name="hexpand">True</property>
-                    <property name="spacing">6</property>
-                    <child>
-                      <object class="GtkLabel" id="compact_from">
-                        <property name="visible">True</property>
-                        <property name="hexpand">True</property>
-                        <property name="ellipsize">end</property>
-                        <property name="xalign">0</property>
-                        <style>
-                          <class name="geary-header"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkLabel" id="compact_date">
-                        <style>
-                          <class name="geary-header-value"/>
-                          <class name="dimmed"/>
-                          <class name="numeric"/>
-                        </style>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-
-                <child>
-                  <object class="GtkLabel" id="compact_body">
-                    <property name="halign">start</property>
+                  <object class="GtkLabel" id="compact_from">
+                    <property name="visible">True</property>
                     <property name="hexpand">True</property>
                     <property name="ellipsize">end</property>
                     <property name="xalign">0</property>
                     <style>
-                      <class name="geary-header-value"/>
-                      <class name="dimmed"/>
+                      <class name="geary-header"/>
                     </style>
                   </object>
                 </child>
+                <child>
+                  <object class="GtkLabel" id="compact_date">
+                    <style>
+                      <class name="geary-header-value"/>
+                      <class name="dimmed"/>
+                      <class name="numeric"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+
+            <child>
+              <object class="GtkLabel" id="compact_body">
+                <property name="halign">start</property>
+                <property name="hexpand">True</property>
+                <property name="ellipsize">end</property>
+                <property name="xalign">0</property>
                 <style>
-                  <class name="geary-headers"/>
+                  <class name="geary-header-value"/>
+                  <class name="dimmed"/>
                 </style>
               </object>
             </child>
+            <style>
+              <class name="geary-headers"/>
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox" id="expanded_header">
+            <layout>
+              <property name="column">1</property>
+              <property name="row">0</property>
+            </layout>
+            <property name="visible">False</property>
+            <property name="hexpand">True</property>
+            <property name="orientation">vertical</property>
             <child>
-              <object class="GtkBox" id="expanded_header">
-                <property name="visible">False</property>
-                <property name="hexpand">True</property>
-                <property name="orientation">vertical</property>
+              <object class="AdwWrapBox">
+                <property name="child-spacing">6</property>
                 <child>
-                  <object class="AdwWrapBox">
-                    <property name="child-spacing">6</property>
-                    <property name="justify">spread</property>
-                    <property name="justify-last-line">True</property>
-                    <child>
-                      <object class="GtkFlowBox" id="from">
-                        <property name="column_spacing">6</property>
-                        <property name="max_children_per_line">4</property>
-                        <property name="selection_mode">none</property>
-                        <signal name="child-activated" handler="on_address_box_child_activated"/>
-                        <style>
-                          <class name="geary-header-value"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkLabel" id="date">
-                        <property name="valign">start</property>
-                        <property name="ellipsize">end</property>
-                        <style>
-                          <class name="geary-header-value"/>
-                          <class name="dimmed"/>
-                          <class name="numeric"/>
-                        </style>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkBox" id="sender_header">
-                    <property name="visible">False</property>
-                    <property name="orientation">horizontal</property>
-                    <child>
-                      <object class="GtkLabel" id="sender_label">
-                        <property name="label" translatable="yes">Sent by:</property>
-                        <property name="yalign">0</property>
-                        <style>
-                          <class name="dimmed"/>
-                          <class name="geary-header"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkFlowBox" id="sender_address">
-                        <property name="valign">start</property>
-                        <property name="hexpand">True</property>
-                        <property name="column_spacing">6</property>
-                        <property name="max_children_per_line">4</property>
-                        <property name="selection_mode">none</property>
-                        <signal name="child-activated" handler="on_address_box_child_activated"/>
-                        <style>
-                          <class name="geary-header-value"/>
-                        </style>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkBox" id="reply_to_header">
-                    <property name="visible">False</property>
-                    <property name="orientation">horizontal</property>
-                    <child>
-                      <object class="GtkLabel" id="reply_to_label">
-                        <property name="label" translatable="yes">Reply to:</property>
-                        <property name="yalign">0</property>
-                        <style>
-                          <class name="dimmed"/>
-                          <class name="geary-header"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkFlowBox" id="reply_to_addresses">
-                        <property name="valign">start</property>
-                        <property name="hexpand">True</property>
-                        <property name="column_spacing">6</property>
-                        <property name="max_children_per_line">4</property>
-                        <property name="selection_mode">none</property>
-                        <signal name="child-activated" handler="on_address_box_child_activated"/>
-                        <style>
-                          <class name="geary-header-value"/>
-                        </style>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkLabel" id="subject">
-                    <property name="visible">False</property>
-                    <property name="halign">start</property>
+                  <object class="GtkFlowBox" id="from">
                     <property name="hexpand">True</property>
-                    <property name="wrap">True</property>
-                    <property name="wrap_mode">word-char</property>
-                    <property name="selectable">True</property>
-                    <property name="xalign">0</property>
+                    <property name="column_spacing">6</property>
+                    <property name="max_children_per_line">4</property>
+                    <property name="selection_mode">none</property>
+                    <signal name="child-activated" handler="on_address_box_child_activated"/>
                     <style>
                       <class name="geary-header-value"/>
                     </style>
                   </object>
                 </child>
                 <child>
-                  <object class="GtkBox" id="to_header">
-                    <property name="visible">False</property>
-                    <property name="orientation">horizontal</property>
-                    <child>
-                      <object class="GtkLabel" id="to_label">
-                        <property name="label" translatable="yes">To:</property>
-                        <property name="yalign">0</property>
-                        <style>
-                          <class name="dimmed"/>
-                          <class name="geary-header"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="ConversationMessageContactList" id="to_list">
-                        <property name="valign">start</property>
-                        <property name="hexpand">True</property>
-                        <signal name="child-activated" handler="on_address_box_child_activated"/>
-                        <style>
-                          <class name="geary-header-value"/>
-                        </style>
-                      </object>
-                    </child>
+                  <object class="GtkLabel" id="date">
+                    <property name="valign">start</property>
+                    <property name="ellipsize">end</property>
+                    <style>
+                      <class name="geary-header-value"/>
+                      <class name="dimmed"/>
+                      <class name="numeric"/>
+                    </style>
                   </object>
                 </child>
-                <child>
-                  <object class="GtkBox" id="cc_header">
-                    <property name="orientation">horizontal</property>
-                    <property name="visible">False</property>
-                    <child>
-                      <object class="GtkLabel" id="cc_label">
-                        <property name="label" translatable="yes">Cc:</property>
-                        <property name="yalign">0</property>
-                        <style>
-                          <class name="dimmed"/>
-                          <class name="geary-header"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="ConversationMessageContactList" id="cc_list">
-                        <property name="valign">start</property>
-                        <property name="hexpand">True</property>
-                        <signal name="child-activated" handler="on_address_box_child_activated"/>
-                        <style>
-                          <class name="geary-header-value"/>
-                        </style>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkBox" id="bcc_header">
-                    <property name="orientation">horizontal</property>
-                    <property name="visible">False</property>
-                    <child>
-                      <object class="GtkLabel" id="bcc_label">
-                        <property name="label" translatable="yes">Bcc:</property>
-                        <property name="yalign">0</property>
-                        <style>
-                          <class name="dimmed"/>
-                          <class name="geary-header"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="ConversationMessageContactList" id="bcc_list">
-                        <property name="valign">start</property>
-                        <property name="hexpand">True</property>
-                        <signal name="child-activated" handler="on_address_box_child_activated"/>
-                        <style>
-                          <class name="geary-header-value"/>
-                        </style>
-                      </object>
-                    </child>
-                  </object>
-                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="subject">
+                <property name="visible">False</property>
+                <property name="halign">start</property>
+                <property name="hexpand">True</property>
+                <property name="wrap">True</property>
+                <property name="wrap_mode">word-char</property>
+                <property name="selectable">True</property>
+                <property name="xalign">0</property>
                 <style>
-                  <class name="geary-headers"/>
+                  <class name="geary-header-value"/>
                 </style>
               </object>
             </child>
+            <style>
+              <class name="geary-headers"/>
+            </style>
+          </object>
+        </child>
+        <!-- Below the buttons, to have more space in narrow windows -->
+        <child>
+          <object class="GtkBox">
+            <property name="visible" bind-source="expanded_header" bind-property="visible" bind-flags="sync-create"/>
+            <property name="orientation">vertical</property>
+            <layout>
+              <property name="column">1</property>
+              <property name="row">1</property>
+              <property name="column-span">2</property>
+            </layout>
+            <child>
+              <object class="GtkBox" id="sender_header">
+                <property name="visible">False</property>
+                <property name="orientation">horizontal</property>
+                <child>
+                  <object class="GtkLabel" id="sender_label">
+                    <property name="label" translatable="yes">Sent by:</property>
+                    <property name="yalign">0</property>
+                    <style>
+                      <class name="dimmed"/>
+                      <class name="geary-header"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkFlowBox" id="sender_address">
+                    <property name="valign">start</property>
+                    <property name="hexpand">True</property>
+                    <property name="column_spacing">6</property>
+                    <property name="max_children_per_line">4</property>
+                    <property name="selection_mode">none</property>
+                    <signal name="child-activated" handler="on_address_box_child_activated"/>
+                    <style>
+                      <class name="geary-header-value"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="reply_to_header">
+                <property name="visible">False</property>
+                <property name="orientation">horizontal</property>
+                <child>
+                  <object class="GtkLabel" id="reply_to_label">
+                    <property name="label" translatable="yes">Reply to:</property>
+                    <property name="yalign">0</property>
+                    <style>
+                      <class name="dimmed"/>
+                      <class name="geary-header"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkFlowBox" id="reply_to_addresses">
+                    <property name="valign">start</property>
+                    <property name="hexpand">True</property>
+                    <property name="column_spacing">6</property>
+                    <property name="max_children_per_line">4</property>
+                    <property name="selection_mode">none</property>
+                    <signal name="child-activated" handler="on_address_box_child_activated"/>
+                    <style>
+                      <class name="geary-header-value"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="to_header">
+                <property name="visible">False</property>
+                <property name="orientation">horizontal</property>
+                <child>
+                  <object class="GtkLabel" id="to_label">
+                    <property name="label" translatable="yes">To:</property>
+                    <property name="yalign">0</property>
+                    <style>
+                      <class name="dimmed"/>
+                      <class name="geary-header"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="ConversationMessageContactList" id="to_list">
+                    <property name="valign">start</property>
+                    <property name="hexpand">True</property>
+                    <signal name="child-activated" handler="on_address_box_child_activated"/>
+                    <style>
+                      <class name="geary-header-value"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="cc_header">
+                <property name="orientation">horizontal</property>
+                <property name="visible">False</property>
+                <child>
+                  <object class="GtkLabel" id="cc_label">
+                    <property name="label" translatable="yes">Cc:</property>
+                    <property name="yalign">0</property>
+                    <style>
+                      <class name="dimmed"/>
+                      <class name="geary-header"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="ConversationMessageContactList" id="cc_list">
+                    <property name="valign">start</property>
+                    <property name="hexpand">True</property>
+                    <signal name="child-activated" handler="on_address_box_child_activated"/>
+                    <style>
+                      <class name="geary-header-value"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="bcc_header">
+                <property name="orientation">horizontal</property>
+                <property name="visible">False</property>
+                <child>
+                  <object class="GtkLabel" id="bcc_label">
+                    <property name="label" translatable="yes">Bcc:</property>
+                    <property name="yalign">0</property>
+                    <style>
+                      <class name="dimmed"/>
+                      <class name="geary-header"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="ConversationMessageContactList" id="bcc_list">
+                    <property name="valign">start</property>
+                    <property name="hexpand">True</property>
+                    <signal name="child-activated" handler="on_address_box_child_activated"/>
+                    <style>
+                      <class name="geary-header-value"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <style>
+              <class name="geary-headers"/>
+            </style>
           </object>
         </child>
         <style>

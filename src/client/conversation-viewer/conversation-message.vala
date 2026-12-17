@@ -278,7 +278,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
     }
 
     /** Container for preview and full header widgets.  */
-    [GtkChild] internal unowned Gtk.Box summary { get; }
+    [GtkChild] internal unowned Gtk.Grid summary { get; }
 
     /** Container for message body components.  */
     [GtkChild] internal unowned Gtk.Box body_container { get; }
