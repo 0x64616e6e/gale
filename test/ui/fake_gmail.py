@@ -20,9 +20,15 @@ Besides the Gmail API it serves:
                          e.g. SENT, as JSON
   GET  /_test/image/NAME a PNG image, for remote images in messages
   GET  /_test/images     the names of all images requested so far, as JSON
+  GET  /_test/unsubscribe  the port of the unsubscribe server, and every
+                         request it got so far, as JSON
+
+The unsubscribe server uses HTTPS with a self-signed certificate. Its paths
+starting with /redirect answer with a 307 to the URL in the query, /see-other
+with a 303, /fail with a 500 and /slow after 60 seconds.
 """
 import base64, email.message, email.policy, email.utils, itertools, json, re
-import struct, sys, threading, time, urllib.parse, zlib
+import ssl, struct, subprocess, sys, tempfile, threading, time, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOCK = threading.RLock()
@@ -30,6 +36,8 @@ REQUESTS = []
 IMAGES = []
 ACCOUNTS = {}
 CODES = {}
+UNSUBSCRIBES = []
+UNSUBSCRIBE_PORT = {"port": None}
 FAIL = {"status": None}
 
 SYSTEM = ["INBOX", "SENT", "DRAFT", "SPAM", "TRASH", "STARRED", "IMPORTANT",
@@ -277,6 +285,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/_test/images":
             return self.reply(IMAGES)
+        if path == "/_test/unsubscribe":
+            return self.reply(dict(UNSUBSCRIBE_PORT, requests=UNSUBSCRIBES))
         if path.startswith("/_test/raw/"):
             label = path.rpartition("/")[2]
             return self.reply([m["_raw"].decode(errors="replace")
@@ -423,7 +433,10 @@ class Handler(BaseHTTPRequestHandler):
                 a.delete(a.drafts.pop(id))
                 self.reply()
             case ("GET", ["settings", "sendAs"]):
-                self.reply({"sendAs": a.send_as})
+                url = "http://127.0.0.1:%d/" % self.server.server_address[1]
+                self.reply({"sendAs": [
+                    dict(s, signature=s["signature"].replace("{url}", url))
+                    for s in a.send_as]})
             case ("GET", ["settings", "vacation"]):
                 self.reply(a.vacation)
             case ("PUT", ["settings", "vacation"]):
@@ -441,6 +454,61 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(501, "Not faked: %s %s" % (method, "/".join(parts)))
 
 
+class UnsubscribeHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def handle_any(self):
+        data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        UNSUBSCRIBES.append({"method": self.command, "path": self.path,
+                             "headers": self.headers.items(),
+                             "body": data.decode(errors="replace")})
+        path, _, query = self.path.partition("?")
+        status = 200
+        if path.startswith("/redirect"):
+            status = 307
+        elif path.startswith("/see-other"):
+            status = 303
+        elif path.startswith("/fail"):
+            status = 500
+        elif path.startswith("/slow"):
+            time.sleep(60)
+        self.send_response(status)
+        if status in (303, 307):
+            self.send_header("Location", urllib.parse.unquote(query))
+        self.send_header("Set-Cookie", "tracking=1; Secure")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    do_GET = do_POST = do_HEAD = handle_any
+
+
+def serve_unsubscribe():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), UnsubscribeHandler)
+    server.daemon_threads = True
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                        "-subj", "/CN=shop.example", "-days", "2",
+                        "-keyout", d + "/key.pem", "-out", d + "/cert.pem"],
+                       check=True, stderr=subprocess.DEVNULL)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(d + "/cert.pem", d + "/key.pem")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    UNSUBSCRIBE_PORT["port"] = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
+def signed(domain, **headers):
+    """Returns headers as if mail from a domain had a valid DKIM signature."""
+    return {"Authentication-Results": "mx.google.com; dkim=pass header.i=@%s header.s=s1 "
+                                      "header.b=AbCdEfGh; spf=pass smtp.mailfrom=x@%s" % (domain, domain),
+            "DKIM-Signature": "v=1; a=rsa-sha256; d=%s; s=s1; h=from:to:subject:list-unsubscribe:"
+                              "list-unsubscribe-post; bh=Zm9v; b=AbCdEfGhIjKl" % domain,
+            **{k.replace("_", "-"): v for k, v in headers.items()}}
+
+
 def populate():
     now = time.time()
     hour, day = 3600, 86400
@@ -456,7 +524,12 @@ def populate():
     work.send_as.append({
         "sendAsEmail": "hello@example.com", "displayName": "Example Support",
         "isPrimary": False, "isDefault": False, "verificationStatus": "accepted",
-        "signature": "<div>The support team</div>"})
+        # Includes what must not end up in the composer
+        "signature": "<script>document.body.append('script ran')</script>"
+                     "<table><tr><td><img src='{url}_test/image/signature' alt='Logo' "
+                     "onerror='document.body.append(1)'></td>"
+                     "<td><b style='color:#b03060'>The support team</b><br>"
+                     "<a href='https://support.example/'>support.example</a></td></tr></table>"})
 
     def put(a, ago, sender, subject, body, labels, to=None, **kw):
         when = now - ago
@@ -499,9 +572,10 @@ def populate():
             "<p><a href='https://shop.example/sale'>Shop now</a></p></td></tr></table></body></html>")
     put(work, 3 * hour, "Kettle & Co <news@shop.example>", "30% off all kettles this week",
         "30% off all kettles until Sunday.", ["INBOX", "UNREAD", M], html=html,
-        headers={"List-Unsubscribe": "<https://127.0.0.1:1/unsubscribe?u=1>, <mailto:leave@shop.example?subject=unsubscribe>",
-                 "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-                 "List-Id": "Kettle news <news.shop.example>"})
+        headers=signed("shop.example",
+                       List_Unsubscribe="<https://news.shop.example/unsubscribe?u=1>, <mailto:leave@shop.example?subject=unsubscribe>",
+                       List_Unsubscribe_Post="List-Unsubscribe=One-Click",
+                       List_Id="Kettle news <news.shop.example>"))
     put(work, 26 * hour, "Cinema Club <hello@cinema.example>", "This month's programme",
         "Twelve films, two previews and a quiz.", ["INBOX", M],
         headers={"List-Unsubscribe": "<mailto:leave@cinema.example?subject=unsubscribe>"})
@@ -513,6 +587,9 @@ def populate():
         "Has anybody tried this with a narrow window?", ["INBOX", "UNREAD", F],
         headers={"List-Id": "Desktop <desktop.lists.example>",
                  "List-Unsubscribe": "<mailto:desktop-leave@lists.example>"})
+    put(work, 8 * hour, "Wen Zhao <wen@example.net>", "Cannot find my invoice",
+        "Hello,\n\nWhere can I download it?\n\nWen", ["INBOX", P],
+        to="Example Support <hello@example.com>")
     people = ["Noor Haddad", "Lucia Ferri", "Tom\u00e1\u0161 Dvo\u0159\u00e1k", "Yuki Sato", "Ines Costa",
               "Samuel Okafor", "Greta Lind", "Pavel Novak"]
     subjects = ["Lunch next week?", "Draft budget for review", "Notes from today's call",
@@ -537,11 +614,13 @@ def populate():
     put(home, 2 * hour, "Mum <mum@example.org>", "Sunday lunch", "Are you coming on Sunday?",
         ["INBOX", "UNREAD", P, family])
     put(home, 30 * hour, "City Library <loans@library.example>", "Two books are due soon",
-        "Please return them by Friday.", ["INBOX", U])
+        "Please return them by Friday.", ["INBOX", U],
+        headers={"List-Unsubscribe": "<https://library.example/mail?id=7>"})
 
 
 if __name__ == "__main__":
     populate()
+    serve_unsubscribe()
     server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 0), Handler)
     print(server.server_address[1], flush=True)
     server.serve_forever()

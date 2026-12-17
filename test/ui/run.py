@@ -192,6 +192,8 @@ def run(a, out, home, procs):
         LIBGL_ALWAYS_SOFTWARE="1", WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="1",
         WEBKIT_DISABLE_DMABUF_RENDERER="1",
         GEARY_GMAIL_API_BASE_URL=url, GEARY_FAKE_URL=url,
+        GEARY_UNSUBSCRIBE_TEST_PORT=str(json.load(
+            urllib.request.urlopen(url + "_test/unsubscribe"))["port"]),
         GEARY_AUTOCONFIG_BASE_URI="http://127.0.0.1:%d/" % autoconfig,
         GEARY_OAUTH_BROWSER="true" if a.no_sign_in else "curl -sSL -o /dev/null",
         ADW_DEBUG_COLOR_SCHEME="prefer-dark" if a.dark else "prefer-light",
