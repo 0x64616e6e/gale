@@ -2080,6 +2080,17 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         foreach (var entry in old_labels.entries) {
             var inverse = new LabelChange();
             var key = new GLib.StringBuilder();
+            if (change.trash) {
+                inverse.untrash = true;
+                // Gmail may have removed these as well, and doesn't add
+                // them again
+                foreach (string label in new string[] { Label.INBOX, Label.SPAM }) {
+                    if (label in entry.value) {
+                        inverse.to_add.add(label);
+                        key.append_printf("+%s ", label);
+                    }
+                }
+            }
             foreach (string label in change.to_remove) {
                 if (label in entry.value) {
                     inverse.to_add.add(label);

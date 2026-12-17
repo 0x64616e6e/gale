@@ -466,6 +466,12 @@ internal class Geary.GmailApi.Folder : Geary.Folder,
                                                      GLib.Cancellable? cancellable)
         throws GLib.Error {
         var checked = check_ids(ids);
+        if (change.trash) {
+            // Undoing that needs to know where the messages were
+            return yield this._account.synchronizer.change_labels(
+                checked, change, cancellable
+            );
+        }
         yield this._account.synchronizer.apply_change(checked, change, cancellable);
         return new LabelRevokable(this._account.synchronizer, checked, change);
     }
