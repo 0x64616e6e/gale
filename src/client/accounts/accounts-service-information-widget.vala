@@ -294,16 +294,30 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
 
         Geary.Credentials? old = this.original.credentials;
         Geary.Credentials? current = this.service.credentials;
-        this.password_row.visible = (
-            has_login && this.is_editable && (
-                this.show_password ||
-                current == null ||
-                Geary.String.is_empty(current.token) ||
-                old == null ||
-                old.user != current.user ||
-                old.token != current.token
-            )
+        bool is_needed = (
+            this.show_password ||
+            current == null ||
+            Geary.String.is_empty(current.token) ||
+            old == null ||
+            old.user != current.user ||
+            old.token != current.token
         );
+        // Already show it while still editing the login, so that it is
+        // next when pressing Tab
+        bool is_new_login = (
+            this.login_name_row.text.strip() != this.login_text
+        );
+        bool was_visible = this.password_row.visible;
+        this.password_row.visible = (
+            has_login && this.is_editable && (is_needed || is_new_login)
+        );
+
+        if (!is_needed && !is_new_login) {
+            set_text(this.password_row, this.password_text);
+        } else if (!is_needed && !was_visible) {
+            // The password is for the old login
+            set_text(this.password_row, "");
+        }
     }
 
     private string get_host_text() {
@@ -377,7 +391,9 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
         // login
         string? token = null;
         Geary.Credentials? credentials = this.service.credentials;
-        if (credentials != null && this.password_row.visible) {
+        if (credentials != null &&
+            this.password_row.visible &&
+            this.password_row.text != "") {
             token = credentials.token;
         }
         var changed = new Geary.ServiceInformation.copy(this.service);
@@ -443,6 +459,7 @@ internal class Accounts.ServiceInformationWidget : Adw.PreferencesGroup {
     [GtkCallback]
     private void on_validators_changed(Components.ValidatorGroup validators,
                                        Components.Validator validator) {
+        update_visibility();
         changed();
     }
 

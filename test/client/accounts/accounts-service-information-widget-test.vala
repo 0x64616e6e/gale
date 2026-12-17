@@ -57,6 +57,17 @@ class Accounts.ServiceInformationWidgetTest : TestCase {
         login.text = "other@example.com";
         assert_true(this.widget.has_changed);
         assert_false(this.commands.can_undo);
+
+        // Must be possible to enter the password next
+        assert_true(password.visible);
+        assert_equal(password.text, "");
+        assert_false(this.widget.is_valid);
+        login.text = "test@example.com";
+        assert_false(password.visible);
+        wait_until_valid();
+        assert_false(this.widget.has_changed);
+
+        login.text = "other@example.com";
         this.widget.commit();
         finish_commands();
         assert_true(this.commands.can_undo);
