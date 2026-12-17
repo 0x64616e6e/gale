@@ -97,6 +97,19 @@
                   </object>
                 </child>
                 <child>
+                  <object class="GtkButton" id="unsubscribe_button">
+                    <property name="visible">False</property>
+                    <property name="valign">start</property>
+                    <property name="can-shrink">True</property>
+                    <!-- Translators: Button for unsubscribing from the mailing list an email was sent by -->
+                    <property name="label" translatable="yes">Unsubscribe</property>
+                    <property name="tooltip-text" translatable="yes">Stop receiving this mailing list</property>
+                    <style>
+                      <class name="geary-unsubscribe"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
                   <object class="GtkLabel" id="date">
                     <property name="valign">start</property>
                     <property name="ellipsize">end</property>

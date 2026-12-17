@@ -58,6 +58,7 @@ int main(string[] args) {
     client.add_suite(new Composer.LinkPopoverTest().steal_suite());
     client.add_suite(new Composer.WebViewTest().steal_suite());
     client.add_suite(new Composer.WidgetTest().steal_suite());
+    client.add_suite(new ConversationUnsubscribeRequestTest().steal_suite());
     client.add_suite(new Util.Cache.Test().steal_suite());
     client.add_suite(new Util.Email.Test().steal_suite());
     client.add_suite(new Util.JS.Test().steal_suite());

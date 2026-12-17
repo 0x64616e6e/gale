@@ -97,6 +97,7 @@ test_client_sources = [
   'client/composer/composer-link-popover-test.vala',
   'client/composer/composer-web-view-test.vala',
   'client/composer/composer-widget-test.vala',
+  'client/conversation-viewer/conversation-unsubscriber-test.vala',
   'client/util/util-cache-test.vala',
   'client/util/util-email-test.vala',
   'client/util/util-js-test.vala',

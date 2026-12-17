@@ -121,6 +121,14 @@ row.conversation-list check {
   transition: border 4s;
 }
 
+/* As high as the names next to it, so the header doesn't grow */
+.geary-unsubscribe {
+  min-height: 0;
+  padding: 1px 10px;
+  border-radius: 99px;
+  font-size: smaller;
+}
+
 .geary-unread .geary-message-summary {
   border-color: var(--accent-bg-color);
   transition: border 0.25s;

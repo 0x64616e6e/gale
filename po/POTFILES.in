@@ -79,6 +79,7 @@ src/client/conversation-viewer/conversation-email.vala
 src/client/conversation-viewer/conversation-invitation-card.vala
 src/client/conversation-viewer/conversation-list-box.vala
 src/client/conversation-viewer/conversation-message.vala
+src/client/conversation-viewer/conversation-unsubscriber.vala
 src/client/conversation-viewer/conversation-viewer.vala
 src/client/conversation-viewer/conversation-web-view.vala
 src/client/dialogs/certificate-warning-dialog.vala

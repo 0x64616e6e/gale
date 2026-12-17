@@ -339,6 +339,8 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
     [GtkChild] private unowned Gtk.FlowBox from;
     [GtkChild] private unowned Gtk.Label subject;
     private string subject_searchable = "";
+    [GtkChild] internal unowned Gtk.Button unsubscribe_button { get; }
+
     [GtkChild] private unowned Gtk.Label date;
 
     [GtkChild] private unowned Gtk.Box sender_header;

@@ -97,6 +97,7 @@ client_vala_sources = files(
   'conversation-viewer/conversation-email.vala',
   'conversation-viewer/conversation-list-box.vala',
   'conversation-viewer/conversation-message.vala',
+  'conversation-viewer/conversation-unsubscriber.vala',
   'conversation-viewer/conversation-viewer.vala',
   'conversation-viewer/conversation-web-view.vala',
 
