@@ -113,11 +113,6 @@
                             <!-- Only for email that doesn't fit, which must not make the
                                  whole window wider -->
                             <property name="hscrollbar_policy">automatic</property>
-                            <child>
-                              <object class="GtkEventControllerScroll">
-                                <signal name="scroll" handler="on_conversation_scroll"/>
-                              </object>
-                            </child>
                             <style>
                               <class name="geary-conversation-scroller"/>
                             </style>
