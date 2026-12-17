@@ -530,6 +530,14 @@ def populate():
                      "onerror='document.body.append(1)'></td>"
                      "<td><b style='color:#b03060'>The support team</b><br>"
                      "<a href='https://support.example/'>support.example</a></td></tr></table>"})
+    work.send_as.append({
+        "sendAsEmail": "billing@example.com", "displayName": "Billing",
+        "isPrimary": False, "isDefault": False, "verificationStatus": "accepted",
+        "signature": "Bills &amp; Receipts"})
+    work.send_as.append({
+        "sendAsEmail": "pending@example.com", "displayName": "Not verified",
+        "isPrimary": False, "isDefault": False, "verificationStatus": "pending",
+        "signature": ""})
 
     def put(a, ago, sender, subject, body, labels, to=None, **kw):
         when = now - ago

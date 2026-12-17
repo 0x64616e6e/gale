@@ -252,7 +252,7 @@ namespace Util.Email {
     }
 
     /**
-     * Returns the subject for an email stripped of prefixes. suitable for display.
+     * Returns a shortened recipient list suitable for display.
      *
      * This is useful in case there are a lot of recipients, or there
      * is little room for the display.

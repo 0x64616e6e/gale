@@ -2346,6 +2346,10 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
                     break;
                 }
             }
+            // This is always HTML, so must not be escaped again even if
+            // there are no tags in it
+            this.editor.body.update_signature(sig.strip());
+            return;
         }
 
         // Still want to update the signature even if it is empty,
@@ -2516,7 +2520,9 @@ public class Composer.Widget : Adw.Bin, Geary.BaseInterface {
     private void on_account_available(Application.AccountContext context,
                                       bool is_startup) {
         connect_senders(context);
-        update_from_field();
+        if (update_from_field()) {
+            on_from_changed();
+        }
     }
 
     private void on_account_unavailable(Application.AccountContext context,
