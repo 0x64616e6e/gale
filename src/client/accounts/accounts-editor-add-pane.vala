@@ -58,6 +58,7 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
     // Kept so that going back to this pane and then forward again does
     // not lose what was entered
     private EditorAddServersPane? servers_pane = null;
+    private bool servers_found = false;
 
     // Must not be a construct property, the value from the template would
     // be overwritten by the default value then
@@ -246,10 +247,13 @@ internal class Accounts.EditorAddPane : Accounts.EditorPane {
             : this.editor.accounts.get_account_name() ?? "";
         var mailbox = new Geary.RFC822.MailboxAddress(name, address);
         if (this.servers_pane == null ||
-            this.servers_pane.mailbox.address != address) {
+            this.servers_pane.mailbox.address != address ||
+            this.servers_pane.provider != provider ||
+            (config != null && !this.servers_found)) {
             this.servers_pane = new EditorAddServersPane(
                 this.editor, provider, mailbox, config
             );
+            this.servers_found = (config != null);
         } else {
             this.servers_pane.mailbox = mailbox;
         }

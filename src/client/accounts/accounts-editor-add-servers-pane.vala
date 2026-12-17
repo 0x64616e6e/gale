@@ -31,7 +31,7 @@ internal class Accounts.EditorAddServersPane : EditorPane {
     /** The primary sender of the new account. */
     internal Geary.RFC822.MailboxAddress mailbox { get; internal set; }
 
-    private Geary.ServiceProvider provider;
+    internal Geary.ServiceProvider provider { get; private set; }
 
     [GtkChild] private unowned Gtk.Button cancel_button;
     [GtkChild] private unowned Gtk.Button create_button;

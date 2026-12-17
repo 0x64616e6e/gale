@@ -200,15 +200,15 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
                 return;
             }
             if (is_valid) {
+                // Not cancellable, otherwise only some of the changes
+                // might be applied
                 has_changed |= yield update_service(
                     this.account.incoming,
-                    this.receiving_service_widget.service,
-                    cancellable
+                    this.receiving_service_widget.service
                 );
                 has_changed |= yield update_service(
                     this.account.outgoing,
-                    this.sending_service_widget.service,
-                    cancellable
+                    this.sending_service_widget.service
                 );
             }
             if (this.is_operation_running) {
@@ -333,13 +333,12 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     }
 
     private async bool update_service(Geary.ServiceInformation existing,
-                                      Geary.ServiceInformation copy,
-                                      GLib.Cancellable cancellable) {
+                                      Geary.ServiceInformation copy) {
         bool has_changed = !existing.equal_to(copy);
         if (has_changed) {
             try {
                 yield this.editor.accounts.update_local_credentials(
-                    this.account, existing, copy, cancellable
+                    this.account, existing, copy, null
                 );
             } catch (GLib.Error err) {
                 warning(
@@ -352,7 +351,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
 
             try {
                 yield this.engine.update_account_service(
-                    this.account, copy, cancellable
+                    this.account, copy, null
                 );
             } catch (GLib.Error err) {
                 warning(

@@ -136,7 +136,7 @@ internal class Accounts.AutoConfig {
             }
             var stdout_stream = new MemoryOutputStream.resizable();
             yield stdout_stream.splice_async(
-                stream, 0, Priority.DEFAULT, null
+                stream, 0, Priority.DEFAULT, this.cancellable
             );
             // "\0".data is empty, so write the terminating NUL explicitly
             uint8[] nul = { 0 };
