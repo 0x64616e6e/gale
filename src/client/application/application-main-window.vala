@@ -459,6 +459,12 @@ public class Application.MainWindow :
         );
         this.status_banner.button_label = button;
         this.status_banner.revealed = true;
+
+        if (this.selected_folder == null) {
+            // Nothing could be loaded yet, so in a narrow window only
+            // the folder list is visible, and that doesn't say why
+            this.inner_view.show_content = true;
+        }
     }
 
     private void hide_banner() {
