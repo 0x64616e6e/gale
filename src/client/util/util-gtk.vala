@@ -8,12 +8,72 @@
 
 namespace Util.Gtk {
 
+    /** Returns a texture with the contents of the given pixbuf. */
+    public Gdk.Texture to_texture(Gdk.Pixbuf pixbuf) {
+        return new Gdk.MemoryTexture(
+            pixbuf.width,
+            pixbuf.height,
+            pixbuf.has_alpha
+            ? Gdk.MemoryFormat.R8G8B8A8
+            : Gdk.MemoryFormat.R8G8B8,
+            pixbuf.read_pixel_bytes(),
+            pixbuf.rowstride
+        );
+    }
+
     /** Delay before showing progress bar for background operations. */
     public const int SHOW_PROGRESS_TIMEOUT_MSEC = 1000;
     /** Minimum time for display of progress bar for background operations. */
     public const int HIDE_PROGRESS_TIMEOUT_MSEC = 1000;
     /** Frequency for pulse of progress bar for background operations. */
     public const int PROGRESS_PULSE_TIMEOUT_MSEC = 250;
+
+    /**
+     * Makes application accelerators work for the focused widget.
+     *
+     * GTK itself only looks for an accelerator's action on the window,
+     * but some widgets in a window such as the composer have their own
+     * actions, including some that override those of the window.
+     */
+    public void add_focus_accelerators(global::Gtk.Window window,
+                                       global::Gtk.Application application) {
+        var controller = new global::Gtk.ShortcutController();
+        controller.propagation_phase = CAPTURE;
+        foreach (string action in application.list_action_descriptions()) {
+            foreach (string accel in application.get_accels_for_action(action)) {
+                controller.add_shortcut(
+                    new global::Gtk.Shortcut(
+                        global::Gtk.ShortcutTrigger.parse_string(accel),
+                        new_focus_action(action)
+                    )
+                );
+            }
+        }
+        ((global::Gtk.Widget) window).add_controller(controller);
+    }
+
+    private global::Gtk.ShortcutAction new_focus_action(string detailed_name) {
+        return new global::Gtk.CallbackAction((widget, args) => {
+                unowned var window = (global::Gtk.Window) widget;
+                unowned var focus = window.get_focus();
+                // Popovers need to handle keys such as Escape
+                // themselves
+                if (focus == null || focus.get_native() != window) {
+                    return false;
+                }
+                try {
+                    string name;
+                    GLib.Variant? target;
+                    GLib.Action.parse_detailed_name(
+                        detailed_name, out name, out target
+                    );
+                    return focus.activate_action_variant(name, target);
+                } catch (GLib.Error err) {
+                    warning("Invalid action: %s", err.message);
+                    return false;
+                }
+            });
+    }
 
     /**
      * Returns whether the close button is at the end of the headerbar.
