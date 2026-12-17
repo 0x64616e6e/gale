@@ -116,7 +116,7 @@ internal class Application.NotificationPluginContext :
             this.folder_information.has_key(folder) && (
                 window == null ||
                 !window.is_active ||
-                window.selected_folder != folder ||
+                !window.shows_folder(folder) ||
                 window.conversation_list_view.scrolled_window.vadjustment.value > 0.0
             )
         );
@@ -289,10 +289,10 @@ internal class Application.NotificationPluginContext :
         if (info != null) {
             Gee.List<Gale.Email>? list = null;
             try {
-                list = yield folder.list_email_by_sparse_id_async(
+                // Not from the folder, since it isn't always open
+                list = yield folder.account.list_local_email_async(
                     email_ids,
                     REQUIRED_FIELDS,
-                    NONE,
                     info.cancellable
                 );
             } catch (GLib.Error err) {

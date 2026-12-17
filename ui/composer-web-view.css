@@ -10,6 +10,28 @@ body {
   font-size: medium !important;
 }
 
+/*
+ * Invert what is displayed rather than changing any colours, so they
+ * don't end up in the email. The background is only used here.
+ */
+@media (prefers-color-scheme: dark) {
+  html[data-gale-theme=dark] {
+    background-color: #2a2d30;
+  }
+
+  html[data-gale-theme=dark] body {
+    --bg-color: transparent;
+    filter: invert(0.92) hue-rotate(180deg);
+  }
+
+  /* Pictures need to look the way they are */
+  html[data-gale-theme=dark] body img {
+    /* For the text shown if there is no picture */
+    color: #eaeaea;
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
 body.plain, body.plain * {
   font-family: monospace !important;
   font-weight: normal;

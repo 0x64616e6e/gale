@@ -2400,7 +2400,7 @@ private class Gale.ImapDB.Folder : BaseObject, Gale.ReferenceSemantics {
 
         if (new_fields.is_any_set(Gale.Email.Field.SUBJECT)) {
             if (email.subject != null)
-                email.subject.to_searchable_string();
+                subject = email.subject.to_searchable_string();
         }
 
         if (new_fields.is_any_set(Gale.Email.Field.ORIGINATORS)) {

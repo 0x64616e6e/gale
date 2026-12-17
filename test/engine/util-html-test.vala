@@ -18,6 +18,59 @@ class Gale.HTML.UtilTest : TestCase {
         add_test("smart_escape_text", smart_escape_text);
         add_test("smart_escape_text_url", smart_escape_text_url);
         add_test("remove_html_tags", remove_html_tags);
+        add_test("sanitize", sanitize_test);
+        add_test("sanitize_hostile", sanitize_hostile);
+    }
+
+    public void sanitize_test() throws GLib.Error {
+        assert_equal(sanitize(""), "");
+        assert_equal(
+            sanitize("<div>The <b>support</b> team &amp; <br>co</div>"),
+            "<div>The <b>support</b> team &amp; <br>co</div>"
+        );
+        assert_equal(
+            sanitize("<a href=\"https://example.com/?a=1&amp;b=2\">Link</a>"),
+            "<a href=\"https://example.com/?a=1&amp;b=2\">Link</a>"
+        );
+        assert_string(sanitize("<p style=\"color: #123456\">Text</p>"))
+            .contains("#123456");
+        assert_string(sanitize("<img src=\"https://example.com/a.png\" alt=\"Logo\">"))
+            .contains("https://example.com/a.png").contains("Logo");
+        assert_string(sanitize("über — 😀"))
+            .contains("über — 😀");
+    }
+
+    public void sanitize_hostile() throws GLib.Error {
+        string[] values = {
+            "<script>EVIL</script>",
+            "<SCRIPT SRC=https://EVIL></SCRIPT>",
+            "<style>EVIL</style>",
+            "<iframe src=EVIL>EVIL</iframe>",
+            "<object data=EVIL></object>",
+            "<form action=EVIL><input value=EVIL></form>",
+            "<svg><script>EVIL</script></svg>",
+            "<meta http-equiv=refresh content='0;url=EVIL'>",
+            "<base href=EVIL>",
+            "<link rel=stylesheet href=EVIL>",
+            "<!-- EVIL -->",
+            "<b onclick=EVIL id=EVIL class=EVIL contenteditable=EVIL>",
+            "<a href='javascript:EVIL'>",
+            "<a href=' java\nscript:EVIL'>",
+            "<a href='&#106;avascript:EVIL'>",
+            "<a href='file:///EVIL'>",
+            "<img src='file:///EVIL'>",
+            "<img src='cid:EVIL'>",
+            "<img src=x onerror=EVIL>",
+            "<p style='background: url(https://EVIL)'>",
+            "<p style='background: u\\72l(https://EVIL)'>",
+            "<p style='position: fixed; content: EVIL'>",
+            "<p style='width: expression(EVIL)'>"
+        };
+        foreach (string value in values) {
+            string clean = sanitize("<div>ok " + value + "</div>");
+            assert_false("EVIL" in clean.up(), value + " -> " + clean);
+            assert_true("ok" in clean, value + " -> " + clean);
+        }
     }
 
     public void preserve_whitespace() throws GLib.Error {

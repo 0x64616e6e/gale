@@ -73,8 +73,14 @@
         <!-- Moving and labelling -->
         <child>
           <object class="GtkShortcut">
-            <property name="trigger">&lt;Control&gt;b|&lt;Control&gt;m</property>
+            <property name="trigger">&lt;Control&gt;b</property>
             <property name="action">action(win.show-copy-menu)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">&lt;Control&gt;m</property>
+            <property name="action">action(win.show-move-menu)</property>
           </object>
         </child>
         <child>
@@ -114,6 +120,18 @@
           <object class="GtkShortcut">
             <property name="trigger">&lt;Control&gt;f</property>
             <property name="action">action(win.find-in-conversation)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">&lt;Control&gt;g</property>
+            <property name="action">action(win.find-next)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">&lt;Control&gt;&lt;Shift&gt;g</property>
+            <property name="action">action(win.find-previous)</property>
           </object>
         </child>
         <child>
@@ -192,8 +210,14 @@
         </child>
         <child>
           <object class="GtkShortcut">
-            <property name="trigger">l|v</property>
+            <property name="trigger">l</property>
             <property name="action">action(win.show-copy-menu)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">v</property>
+            <property name="action">action(win.show-move-menu)</property>
           </object>
         </child>
         <child>
@@ -230,6 +254,18 @@
           <object class="GtkShortcut">
             <property name="trigger">j</property>
             <property name="action">action(win.down-conversation)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">grave</property>
+            <property name="action">action(win.next-inbox-category)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">asciitilde</property>
+            <property name="action">action(win.previous-inbox-category)</property>
           </object>
         </child>
       </object>
@@ -413,7 +449,7 @@
                                           <object class="GtkStackPage">
                                             <property name="name">empty-folder</property>
                                             <property name="child">
-                                              <object class="AdwStatusPage">
+                                              <object class="AdwStatusPage" id="empty_folder_page">
                                                 <!-- Translators: Title label for placeholder when no conversations exist in a folder -->
                                                 <property name="title" translatable="yes">No Conversations Found</property>
                                                 <!-- Translators: Sub-title label for placeholder when no conversations exist in a folder -->
@@ -430,12 +466,19 @@
                                           <object class="GtkStackPage">
                                             <property name="name">empty-search</property>
                                             <property name="child">
-                                              <object class="AdwStatusPage">
-                                                <!-- Translators: Title label for placeholder when no conversations were found in a search -->
-                                                <property name="title" translatable="yes">No Results Found</property>
-                                                <!-- Translators: Sub-title label for placeholder when no conversations were found in a search -->
-                                                <property name="description" translatable="yes">Your search returned no results, try refining your search terms.</property>
+                                              <object class="AdwStatusPage" id="empty_search_page">
                                                 <property name="icon-name">edit-find-symbolic</property>
+                                                <property name="child">
+                                                  <object class="GtkButton" id="clear_filters_button">
+                                                    <!-- Translators: Button label for removing all filters from a search with no results -->
+                                                    <property name="label" translatable="yes">Clear Filters</property>
+                                                    <property name="halign">center</property>
+                                                    <signal name="clicked" handler="on_clear_filters_clicked"/>
+                                                    <style>
+                                                      <class name="pill"/>
+                                                    </style>
+                                                  </object>
+                                                </property>
                                                 <style>
                                                   <class name="compact"/>
                                                 </style>

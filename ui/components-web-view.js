@@ -223,6 +223,29 @@ PageState.prototype = {
     }
 };
 
+/**
+ * Removes what Dark Reader adds to an element and its children.
+ */
+PageState.removeDarkColors = function(element) {
+    for (const target of [element, ...element.querySelectorAll("*")]) {
+        for (const name of target.getAttributeNames()) {
+            if (name.startsWith("data-darkreader-")) {
+                target.removeAttribute(name);
+            }
+        }
+        if (target.style !== undefined) {
+            for (const name of Array.from(target.style)) {
+                if (name.startsWith("--darkreader-")) {
+                    target.style.removeProperty(name);
+                }
+            }
+            if (target.getAttribute("style") === "") {
+                target.removeAttribute("style");
+            }
+        }
+    }
+};
+
 let MessageSender = function(name) {
     return function() {
         // Since typeof(arguments) == 'object', convert to an array so

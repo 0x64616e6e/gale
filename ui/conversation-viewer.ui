@@ -105,6 +105,22 @@
                             </child>
                           </object>
                         </child>
+                        <!-- Not scrolled, like the subject in the header bar -->
+                        <child>
+                          <object class="AdwWrapBox" id="label_box">
+                            <property name="visible">False</property>
+                            <property name="child-spacing">6</property>
+                            <property name="line-spacing">6</property>
+                            <property name="margin-start">12</property>
+                            <property name="margin-end">12</property>
+                            <property name="margin-top">6</property>
+                            <property name="accessible-role">group</property>
+                            <accessibility>
+                              <!-- Translators: Accessible name for the labels of a conversation -->
+                              <property name="label" translatable="yes">Labels</property>
+                            </accessibility>
+                          </object>
+                        </child>
                         <child>
                           <object class="GtkScrolledWindow" id="conversation_scroller">
                             <property name="can_focus">True</property>

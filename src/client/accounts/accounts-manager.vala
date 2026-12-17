@@ -1030,6 +1030,7 @@ public class Accounts.AccountConfigV1 : AccountConfig, GLib.Object {
     private const string ACCOUNT_SENDERS = "sender_mailboxes";
     private const string ACCOUNT_SIG = "signature";
     private const string ACCOUNT_USE_SIG = "use_signature";
+    private const string ACCOUNT_USE_SERVICE_SIG = "use_service_signature";
 
     private const string FOLDER_ARCHIVE = "archive_folder";
     private const string FOLDER_DRAFTS = "drafts_folder";
@@ -1116,6 +1117,9 @@ public class Accounts.AccountConfigV1 : AccountConfig, GLib.Object {
         account.signature = account_config.get_string(
             ACCOUNT_SIG, account.signature
         );
+        account.use_service_signature = account_config.get_bool(
+            ACCOUNT_USE_SERVICE_SIG, account.use_service_signature
+        );
         foreach (Gale.RFC822.MailboxAddress sender in senders) {
             account.append_sender(sender);
         }
@@ -1162,6 +1166,9 @@ public class Accounts.AccountConfigV1 : AccountConfig, GLib.Object {
         account_config.set_bool(ACCOUNT_USE_GMAIL_API, account.use_gmail_api);
         account_config.set_bool(ACCOUNT_USE_SIG, account.use_signature);
         account_config.set_string(ACCOUNT_SIG, account.signature);
+        account_config.set_bool(
+            ACCOUNT_USE_SERVICE_SIG, account.use_service_signature
+        );
         account_config.set_string_list(
             ACCOUNT_SENDERS,
             Gale.traverse(account.sender_mailboxes)

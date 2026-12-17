@@ -451,6 +451,14 @@ internal class Gale.GmailApi.Folder : Gale.Folder,
         notify_email_flags_changed(changed);
     }
 
+    /** Lets any fetching of older mail that failed be tried again. */
+    internal void retry_older() {
+        if (this.older.has_failed) {
+            this.older.has_failed = false;
+            notify_property("may-have-older-email");
+        }
+    }
+
     internal void notify_online_changed() {
         if (this.open_count > 0 && this._account.is_online) {
             notify_opened(Gale.Folder.OpenState.REMOTE, this._properties.email_total);
@@ -465,9 +473,9 @@ internal class Gale.GmailApi.Folder : Gale.Folder,
                                                      LabelChange change,
                                                      GLib.Cancellable? cancellable)
         throws GLib.Error {
-        var checked = check_ids(ids);
-        yield this._account.synchronizer.apply_change(checked, change, cancellable);
-        return new LabelRevokable(this._account.synchronizer, checked, change);
+        return yield this._account.synchronizer.change_labels(
+            check_ids(ids), change, cancellable
+        );
     }
 
     protected Folder get_api_folder(Gale.FolderPath path) throws GLib.Error {
@@ -610,34 +618,44 @@ internal class Gale.GmailApi.SpamTrashFolder : Folder, FolderSupport.Empty {
 
 
 /**
- * Undoes a label change.
+ * Undoes a change to labels made by {@link Synchronizer.change_labels}.
+ *
+ * This restores the labels that each message had. Applying the opposite
+ * of the change to all would e.g. also remove a label from messages that
+ * already had it when they were moved there.
  */
-internal class Gale.GmailApi.LabelRevokable : Gale.Revokable {
+internal class Gale.GmailApi.RestoreLabelsRevokable : Gale.Revokable {
 
     /** Time after which the change is committed if not done already. */
     internal const int COMMIT_TIMEOUT_SEC = 60;
 
-    private weak Synchronizer synchronizer;
-    private Gee.Collection<EmailIdentifier> ids;
+    // May outlive the account, e.g. in a notification
+    private GLib.WeakRef synchronizer;
+    private Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels;
     private LabelChange change;
     private bool is_committed;
 
 
-    public LabelRevokable(Synchronizer synchronizer,
-                          Gee.Collection<EmailIdentifier> ids,
-                          LabelChange change,
-                          bool is_committed = false) {
+    public RestoreLabelsRevokable(Synchronizer synchronizer,
+                                  Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels,
+                                  LabelChange change,
+                                  bool is_committed = false) {
         base(is_committed ? 0 : COMMIT_TIMEOUT_SEC);
         this.is_committed = is_committed;
-        this.synchronizer = synchronizer;
-        this.ids = ids;
+        this.synchronizer.set(synchronizer);
+        this.old_labels = old_labels;
         this.change = change;
     }
 
     protected override async void internal_revoke_async(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        yield this.synchronizer.apply_change(
-            this.ids, this.change.inverse(), cancellable
+        var synchronizer = this.synchronizer.get() as Synchronizer;
+        if (synchronizer == null) {
+            set_invalid();
+            throw new EngineError.ALREADY_CLOSED("Account has been closed");
+        }
+        yield synchronizer.restore_labels(
+            this.old_labels, this.change, cancellable
         );
         set_invalid();
         notify_revoked();
@@ -648,57 +666,14 @@ internal class Gale.GmailApi.LabelRevokable : Gale.Revokable {
         // Already applied. The client commits as soon as a command was
         // executed, so offer another one or it could never be undone.
         set_invalid();
-        Synchronizer? synchronizer = this.synchronizer;
+        var synchronizer = this.synchronizer.get() as Synchronizer;
         notify_committed(
             synchronizer != null && !this.is_committed
-            ? new LabelRevokable(synchronizer, this.ids, this.change, true)
+            ? new RestoreLabelsRevokable(
+                synchronizer, this.old_labels, this.change, true
+            )
             : null
         );
-    }
-
-}
-
-
-/**
- * Undoes a change to labels made by {@link Synchronizer.change_labels}.
- *
- * Unlike {@link LabelRevokable}, this restores the labels that each
- * message had, rather than applying the opposite of the change to all.
- */
-internal class Gale.GmailApi.RestoreLabelsRevokable : Gale.Revokable {
-
-    private weak Synchronizer? synchronizer;
-    private Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels;
-    private LabelChange change;
-
-
-    public RestoreLabelsRevokable(Synchronizer synchronizer,
-                                  Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels,
-                                  LabelChange change) {
-        base(LabelRevokable.COMMIT_TIMEOUT_SEC);
-        this.synchronizer = synchronizer;
-        this.old_labels = old_labels;
-        this.change = change;
-    }
-
-    protected override async void internal_revoke_async(GLib.Cancellable? cancellable)
-        throws GLib.Error {
-        if (this.synchronizer == null) {
-            set_invalid();
-            throw new EngineError.ALREADY_CLOSED("Account has been closed");
-        }
-        yield this.synchronizer.restore_labels(
-            this.old_labels, this.change, cancellable
-        );
-        set_invalid();
-        notify_revoked();
-    }
-
-    protected override async void internal_commit_async(GLib.Cancellable? cancellable)
-        throws GLib.Error {
-        // Already applied
-        set_invalid();
-        notify_committed(null);
     }
 
 }

@@ -84,6 +84,7 @@ int main(string[] args) {
     engine.add_suite(new Gale.Inet.Test().steal_suite());
     engine.add_suite(new Gale.Mime.ContentTypeTest().steal_suite());
     engine.add_suite(new Gale.Outbox.EmailIdentifierTest().steal_suite());
+    engine.add_suite(new Gale.RFC822.ListUnsubscribeTest().steal_suite());
     engine.add_suite(new Gale.RFC822.MailboxAddressTest().steal_suite());
     engine.add_suite(new Gale.RFC822.MailboxAddressesTest().steal_suite());
     engine.add_suite(new Gale.RFC822.MessageDataTest().steal_suite());

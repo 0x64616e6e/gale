@@ -8,6 +8,41 @@
 public class Util.Email.Test : TestCase {
 
 
+    /** An account with folders like those of real accounts. */
+    private class FolderSource : Mock.Account {
+
+
+        private Gee.List<Gale.Folder> folders =
+            new Gee.ArrayList<Gale.Folder>();
+
+
+        public FolderSource(Gale.AccountInformation config) {
+            base(config);
+            var root = new Gale.FolderRoot("#test", false);
+            add_folder(root.get_child("INBOX"), INBOX);
+            add_folder(root.get_child("Bulk"), JUNK);
+            add_folder(root.get_child("Receipts"));
+            add_folder(root.get_child("Big Project"));
+            add_folder(root.get_child("Clients"));
+            add_folder(root.get_child("Work"));
+            add_folder(root.get_child("Work").get_child("Clients"));
+            add_folder(root.get_child("Work").get_child("New Clients"));
+            add_folder(root.get_child("2025").get_child("Travel"));
+            add_folder(root.get_child("2026").get_child("Travel"));
+        }
+
+        public override Gee.Collection<Gale.Folder> list_folders() {
+            return this.folders;
+        }
+
+        private void add_folder(Gale.FolderPath path,
+                                Gale.Folder.SpecialUse use = NONE) {
+            this.folders.add(new Mock.Folder(this, null, path, use, null));
+        }
+
+    }
+
+
     private Application.Configuration? config = null;
     private Gale.AccountInformation? account = null;
 
@@ -31,6 +66,24 @@ public class Util.Email.Test : TestCase {
         add_test("text_op_multiple_me_terms", text_op_multiple_me_terms);
         add_test("boolean_op_terms", boolean_op_terms);
         add_test("invalid_op_terms", invalid_op_terms);
+        add_test("merge_senders", merge_senders_test);
+        add_test("default_sender", default_sender);
+        add_test("sender_for_reply", sender_for_reply);
+        add_test("search_tokens", search_tokens);
+        add_test("search_token_groups", search_token_groups);
+        add_test("replace_search_token", replace_search_token);
+        add_test("quote_search_value", quote_search_value);
+        add_test("has_attachment_terms", has_attachment_terms);
+        add_test("flag_synonym_terms", flag_synonym_terms);
+        add_test("date_terms", date_terms);
+        add_test("age_terms", age_terms);
+        add_test("size_terms", size_terms);
+        add_test("folder_terms", folder_terms);
+        add_test("folder_terms_without_source", folder_terms_without_source);
+        add_test("negated_terms", negated_terms);
+        add_test("alternative_terms", alternative_terms);
+        add_test("group_terms", group_terms);
+        add_test("supported_tokens", supported_tokens);
     }
 
     public override void set_up() {
@@ -46,6 +99,156 @@ public class Util.Email.Test : TestCase {
     public override void tear_down() {
         this.config = null;
         this.account = null;
+    }
+
+    public void merge_senders_test() throws GLib.Error {
+        this.account.append_sender(
+            new Gale.RFC822.MailboxAddress(null, "Alias@example.com")
+        );
+        var merged = merge_senders(
+            this.account.sender_mailboxes, new_service_senders()
+        );
+        assert_equal<int?>(merged.size, 3);
+        // Own name wins, missing ones are taken from the service
+        assert_equal(merged[0].to_rfc822_string(), "test <test@example.com>");
+        assert_equal(
+            merged[1].to_rfc822_string(), "Service Alias <Alias@example.com>"
+        );
+        assert_equal(
+            merged[2].to_rfc822_string(), "Support <support@example.net>"
+        );
+
+        // Not supported by the service
+        merged = merge_senders(
+            this.account.sender_mailboxes,
+            Gee.List.empty<Gale.SendAsAddress>()
+        );
+        assert_equal<int?>(merged.size, 2);
+        assert_null(merged[1].name);
+    }
+
+    public void default_sender() throws GLib.Error {
+        var service = new_service_senders();
+        assert_equal(
+            choose_default_sender(
+                merge_senders(this.account.sender_mailboxes, service), service
+            ).address,
+            "support@example.net"
+        );
+
+        // The user's order is more important
+        this.account.insert_sender(
+            0, new Gale.RFC822.MailboxAddress(null, "alias@example.com")
+        );
+        assert_equal(
+            choose_default_sender(
+                merge_senders(this.account.sender_mailboxes, service), service
+            ).address,
+            "alias@example.com"
+        );
+
+        assert_equal(
+            choose_default_sender(
+                this.account.sender_mailboxes,
+                Gee.List.empty<Gale.SendAsAddress>()
+            ).address,
+            "alias@example.com"
+        );
+    }
+
+    public void sender_for_reply() throws GLib.Error {
+        var senders = merge_senders(
+            this.account.sender_mailboxes, new_service_senders()
+        );
+        senders.add(new Gale.RFC822.MailboxAddress(null, "a.person@gmail.com"));
+
+        assert_equal(
+            find_for_reply(senders, "x@example.org, ALIAS@example.com", null),
+            "alias@example.com"
+        );
+        assert_equal(
+            find_for_reply(senders, "x@example.org", "support@example.net"),
+            "support@example.net"
+        );
+        // Any exact match is better than others
+        assert_equal(
+            find_for_reply(
+                senders, "test+shop@example.com", "support@example.net"
+            ),
+            "support@example.net"
+        );
+        assert_equal(
+            find_for_reply(senders, "support+shop@example.net", null),
+            "support@example.net"
+        );
+        assert_equal(
+            find_for_reply(senders, "aperson+x@googlemail.com", null),
+            "a.person@gmail.com"
+        );
+        assert_equal(
+            find_for_reply(
+                senders, "list@example.org", null, "alias@example.com"
+            ),
+            "alias@example.com"
+        );
+        // Dots matter elsewhere
+        assert_null(find_for_reply(senders, "al.ias@example.com", null));
+        assert_null(find_for_reply(senders, "list@example.org", null));
+        assert_null(find_for_reply(senders, null, null));
+    }
+
+    private string? find_for_reply(
+        Gee.List<Gale.RFC822.MailboxAddress> senders,
+        string? to,
+        string? cc,
+        string? delivered_to = null
+    ) throws GLib.Error {
+        var email = new_email(
+            new Gale.RFC822.MailboxAddress(null, "from@example.org"),
+            null,
+            null
+        );
+        email.set_receivers(
+            (to != null)
+            ? new Gale.RFC822.MailboxAddresses.from_rfc822_string(to) : null,
+            (cc != null)
+            ? new Gale.RFC822.MailboxAddresses.from_rfc822_string(cc) : null,
+            null
+        );
+        if (delivered_to != null) {
+            email.set_message_header(
+                new Gale.RFC822.Header(
+                    new Gale.Memory.StringBuffer(
+                        "Delivered-To: %s\r\n\r\n".printf(delivered_to)
+                    )
+                )
+            );
+        }
+        Gale.RFC822.MailboxAddress? sender = find_sender_for_reply(
+            senders, email
+        );
+        return sender != null ? sender.address : null;
+    }
+
+    private Gee.List<Gale.SendAsAddress> new_service_senders() {
+        return new Gee.ArrayList<Gale.SendAsAddress>.wrap({
+            new Gale.SendAsAddress(
+                new Gale.RFC822.MailboxAddress("Service", "TEST@example.com"),
+                null, true, false
+            ),
+            new Gale.SendAsAddress(
+                new Gale.RFC822.MailboxAddress(
+                    "Service Alias", "alias@example.com"
+                ),
+                null, false, false
+            ),
+            new Gale.SendAsAddress(
+                new Gale.RFC822.MailboxAddress(
+                    "Support", "support@example.net"
+                ),
+                null, false, true
+            )
+        });
     }
 
     public void null_originator() throws GLib.Error {
@@ -432,13 +635,9 @@ public class Util.Email.Test : TestCase {
             this.config.get_search_strategy(), this.account
         );
 
-        var simple1 = test_article.parse_query("body:");
-        assert_collection(simple1).size(1);
-        assert_true(simple1[0] is Gale.SearchQuery.EmailTextTerm);
-        var text1 = simple1[0] as Gale.SearchQuery.EmailTextTerm;
-        assert_true(text1.target == ALL);
-        assert_true(text1.matching_strategy == CONSERVATIVE);
-        assert_collection(text1.terms).size(1).contains("body:");
+        // Nothing to look for yet
+        assert_collection(test_article.parse_query("body:")).is_empty();
+        assert_collection(test_article.parse_query("from:\"\"")).is_empty();
 
         var simple2 = test_article.parse_query("blarg:");
         assert_collection(simple2).size(1);
@@ -455,6 +654,447 @@ public class Util.Email.Test : TestCase {
         assert_true(text3.target == ALL);
         assert_true(text3.matching_strategy == CONSERVATIVE);
         assert_collection(text3.terms).size(1).contains("blarg:hello");
+    }
+
+    public void search_tokens() throws GLib.Error {
+        var test_article = new_factory();
+
+        assert_collection(test_article.tokenise("")).is_empty();
+        assert_collection(test_article.tokenise("  ")).is_empty();
+
+        string query = " From:jane -\"two words\" filename:\"a b.pdf\" é ";
+        var tokens = test_article.tokenise(query);
+        assert_collection(tokens).size(4);
+
+        assert_true(tokens[0].kind == OPERATOR);
+        assert_equal(tokens[0].name, "from");
+        assert_equal(tokens[0].value, "jane");
+        assert_false(tokens[0].is_quoted);
+        assert_false(tokens[0].is_negated);
+        assert_equal(
+            query.slice(tokens[0].start, tokens[0].end), "From:jane"
+        );
+
+        assert_true(tokens[1].kind == TEXT);
+        assert_equal(tokens[1].value, "two words");
+        assert_true(tokens[1].is_quoted);
+        assert_true(tokens[1].is_negated);
+        assert_equal(
+            query.slice(tokens[1].start, tokens[1].end), "-\"two words\""
+        );
+
+        assert_equal(tokens[2].name, "attachment");
+        assert_equal(tokens[2].value, "a b.pdf");
+        assert_true(tokens[2].is_quoted);
+        assert_equal(
+            query.slice(tokens[2].start, tokens[2].end),
+            "filename:\"a b.pdf\""
+        );
+
+        assert_equal(tokens[3].value, "é");
+
+        // Still being typed
+        var partial = test_article.tokenise("label:\"Big pro");
+        assert_collection(partial).size(1);
+        assert_equal(partial[0].value, "Big pro");
+
+        var escaped = test_article.tokenise("subject:\"a \\\"b\\\" \\\\\"");
+        assert_collection(escaped).size(1);
+        assert_equal(escaped[0].value, "a \"b\" \\");
+
+        // Not an operator
+        var url = test_article.tokenise("https://example.com/");
+        assert_collection(url).size(1);
+        assert_true(url[0].kind == TEXT);
+
+        // A hyphen on its own or in a word isn't a minus
+        var hyphen = test_article.tokenise("a - b-c");
+        assert_collection(hyphen).size(3);
+        assert_false(hyphen[1].is_negated);
+        assert_false(hyphen[2].is_negated);
+        assert_equal(hyphen[2].value, "b-c");
+    }
+
+    public void search_token_groups() throws GLib.Error {
+        var test_article = new_factory();
+
+        var tokens = test_article.tokenise("(a OR b) {c d}");
+        Util.Email.SearchToken.Kind[] kinds = {
+            GROUP_START, TEXT, OR, TEXT, GROUP_END,
+            ANY_GROUP_START, TEXT, TEXT, GROUP_END
+        };
+        assert_collection(tokens).size(kinds.length);
+        for (int i = 0; i < kinds.length; i++) {
+            assert_true(tokens[i].kind == kinds[i], "Token %d".printf(i));
+        }
+
+        var value = test_article.tokenise("from:(jane OR \"a) b\") x");
+        assert_collection(value).size(2);
+        assert_true(value[0].is_group);
+        assert_equal(value[0].value, "(jane OR \"a) b\")");
+    }
+
+    public void replace_search_token() throws GLib.Error {
+        var test_article = new_factory();
+
+        assert_equal(
+            test_article.replace_token("", null, "is:unread"), "is:unread"
+        );
+        assert_equal(
+            test_article.replace_token("é ", null, "is:unread"), "é is:unread"
+        );
+
+        string query = "é from:jane is:unread b";
+        var tokens = test_article.tokenise(query);
+        assert_equal(
+            test_article.replace_token(query, tokens[1], "from:\"B C\""),
+            "é from:\"B C\" is:unread b"
+        );
+        assert_equal(
+            test_article.replace_token(query, tokens[1], null),
+            "é is:unread b"
+        );
+        assert_equal(
+            test_article.replace_token(query, tokens[0], null),
+            "from:jane is:unread b"
+        );
+        assert_equal(
+            test_article.replace_token(query, tokens[3], null),
+            "é from:jane is:unread"
+        );
+
+        query = "from:a OR from:b c";
+        tokens = test_article.tokenise(query);
+        assert_equal(
+            test_article.replace_token(query, tokens[0], null), "from:b c"
+        );
+        assert_equal(
+            test_article.replace_token(query, tokens[2], null), "from:a c"
+        );
+    }
+
+    public void quote_search_value() throws GLib.Error {
+        assert_equal(
+            SearchExpressionFactory.quote_value("jane@example.com"),
+            "jane@example.com"
+        );
+        assert_equal(
+            SearchExpressionFactory.quote_value("Work/Clients"),
+            "Work/Clients"
+        );
+        assert_equal(SearchExpressionFactory.quote_value("é"), "é");
+
+        var test_article = new_factory();
+        foreach (string value in new string[] {
+                "a b", "a\"b", "a\\b", "a\\", "(a)", "a:b", "{", "a,"
+            }) {
+            var tokens = test_article.tokenise(
+                "subject:" + SearchExpressionFactory.quote_value(value) + " x"
+            );
+            assert_collection(tokens, value).size(2);
+            assert_equal(tokens[0].value, value);
+        }
+    }
+
+    public void has_attachment_terms() throws GLib.Error {
+        var test_article = new_factory();
+        foreach (string query in new string[] {
+                "has:attachment", "HAS:Attachment"
+            }) {
+            var terms = test_article.parse_query(query);
+            assert_collection(terms, query).size(1);
+            assert_true(
+                terms[0] is Gale.SearchQuery.EmailAttachmentTerm, query
+            );
+        }
+
+        // Not the same thing
+        var name = test_article.parse_query("filename:pdf");
+        assert_collection(name).size(1);
+        var text = name[0] as Gale.SearchQuery.EmailTextTerm;
+        assert_non_null(text);
+        assert_true(text.target == ATTACHMENT_NAME);
+        assert_collection(text.terms).size(1).contains("pdf");
+    }
+
+    public void flag_synonym_terms() throws GLib.Error {
+        var test_article = new_factory(true);
+        foreach (string query in new string[] {
+                "is:unread", "in:unread", "label:unread", "IS:Unread"
+            }) {
+            var terms = test_article.parse_query(query);
+            assert_collection(terms, query).size(1);
+            var flag = terms[0] as Gale.SearchQuery.EmailFlagTerm;
+            assert_non_null(flag, query);
+            assert_true(flag.value.equal_to(Gale.EmailFlags.UNREAD), query);
+            assert_false(flag.is_negated, query);
+        }
+    }
+
+    public void date_terms() throws GLib.Error {
+        var test_article = new_factory();
+        foreach (string query in new string[] {
+                "after:2026-03-04", "after:2026/3/4", "newer:2026/03/04",
+                "after:3/4/2026", "after:\"2026-03-04\""
+            }) {
+            var terms = test_article.parse_query(query);
+            assert_collection(terms, query).size(1);
+            var date = terms[0] as Gale.SearchQuery.EmailDateTerm;
+            assert_non_null(date, query);
+            assert_true(date.comparison == SINCE, query);
+            assert_equal(
+                date.date.format("%Y-%m-%d %H:%M:%S"),
+                "2026-03-04 00:00:00", query
+            );
+        }
+        foreach (string query in new string[] {
+                "before:2026-03-04", "older:2026/3/4"
+            }) {
+            var terms = test_article.parse_query(query);
+            var date = terms[0] as Gale.SearchQuery.EmailDateTerm;
+            assert_non_null(date, query);
+            assert_true(date.comparison == BEFORE, query);
+        }
+
+        // Searched for as text, rather than finding everything
+        foreach (string query in new string[] {
+                "after:2026-13-01", "after:2026-02-30", "after:yesterday",
+                "after:2026", "before:1/2/3"
+            }) {
+            var terms = test_article.parse_query(query);
+            assert_collection(terms, query).size(1);
+            assert_true(terms[0] is Gale.SearchQuery.EmailTextTerm, query);
+        }
+    }
+
+    public void age_terms() throws GLib.Error {
+        var now = new GLib.DateTime.now_local();
+        GLib.DateTime[] expected = {
+            now.add_days(-3), now.add_weeks(-2), now.add_months(-1),
+            now.add_years(-1)
+        };
+        string[] values = { "3d", "2W", "1m", "1y" };
+        for (int i = 0; i < values.length; i++) {
+            var date = SearchExpressionFactory.parse_age(values[i]);
+            assert_non_null(date, values[i]);
+            assert_true(
+                expected[i].difference(date).abs() <= 2 * GLib.TimeSpan.MINUTE,
+                values[i]
+            );
+        }
+        foreach (string value in new string[] {
+                "", "d", "3", "-3d", "0d", "3x", "3.5d", "99999d"
+            }) {
+            assert_null(SearchExpressionFactory.parse_age(value), value);
+        }
+
+        var test_article = new_factory();
+        var older = test_article.parse_query("older_than:1y");
+        assert_collection(older).size(1);
+        assert_true(
+            ((Gale.SearchQuery.EmailDateTerm) older[0]).comparison == BEFORE
+        );
+        var newer = test_article.parse_query("newer_than:7d");
+        assert_collection(newer).size(1);
+        assert_true(
+            ((Gale.SearchQuery.EmailDateTerm) newer[0]).comparison == SINCE
+        );
+    }
+
+    public void size_terms() throws GLib.Error {
+        assert_equal<int64?>(SearchExpressionFactory.parse_size("100"), 100);
+        assert_equal<int64?>(SearchExpressionFactory.parse_size("2k"), 2048);
+        assert_equal<int64?>(
+            SearchExpressionFactory.parse_size("10M"), 10485760
+        );
+        assert_equal<int64?>(
+            SearchExpressionFactory.parse_size("1.5MB"), 1572864
+        );
+        foreach (string value in new string[] { "", "M", "-1", "1X", "a" }) {
+            assert_equal<int64?>(
+                SearchExpressionFactory.parse_size(value), -1, value
+            );
+        }
+
+        var test_article = new_factory();
+        var larger = test_article.parse_query("larger:5M");
+        assert_collection(larger).size(1);
+        assert_true(((Gale.SearchQuery.EmailSizeTerm) larger[0]).is_larger);
+        var smaller = test_article.parse_query("smaller:5M");
+        assert_collection(smaller).size(1);
+        assert_false(((Gale.SearchQuery.EmailSizeTerm) smaller[0]).is_larger);
+    }
+
+    public void folder_terms() throws GLib.Error {
+        var test_article = new_factory(true);
+
+        assert_folders(test_article, "in:inbox", { "INBOX" });
+        assert_folders(test_article, "in:spam", { "Bulk" });
+        assert_folders(test_article, "in:junk", { "Bulk" });
+        assert_folders(test_article, "label:receipts", { "Receipts" });
+        assert_folders(
+            test_article, "label:\"Big Project\"", { "Big Project" }
+        );
+        // As Gmail writes them
+        assert_folders(
+            test_article, "label:big-project", { "Big Project" }
+        );
+        assert_folders(
+            test_article, "label:work-new-clients", { "Work/New Clients" }
+        );
+        assert_folders(
+            test_article, "label:\"Work/New Clients\"", { "Work/New Clients" }
+        );
+        assert_folders(
+            test_article, "label:\"new clients\"", { "Work/New Clients" }
+        );
+        // The whole name wins over the last part of a nested one
+        assert_folders(test_article, "label:Clients", { "Clients" });
+        assert_folders(
+            test_article, "label:Travel", { "2025/Travel", "2026/Travel" }
+        );
+        // Must not find everything instead
+        assert_folders(test_article, "label:missing", {});
+
+        var anywhere = test_article.parse_query("in:anywhere");
+        assert_collection(anywhere).size(1);
+        assert_true(
+            ((Gale.SearchQuery.EmailFolderTerm) anywhere[0]).is_anywhere
+        );
+    }
+
+    public void folder_terms_without_source() throws GLib.Error {
+        var terms = new_factory().parse_query("label:work");
+        assert_collection(terms).size(1);
+        assert_true(terms[0] is Gale.SearchQuery.EmailTextTerm);
+    }
+
+    public void negated_terms() throws GLib.Error {
+        var test_article = new_factory(true);
+
+        var terms = test_article.parse_query(
+            "hello -there -from:jane -is:unread -is:read"
+        );
+        assert_collection(terms).size(5);
+        bool[] expected = { false, true, true, true, false };
+        for (int i = 0; i < expected.length; i++) {
+            assert_true(
+                terms[i].is_negated == expected[i], "Term %d".printf(i)
+            );
+        }
+        assert_collection(
+            ((Gale.SearchQuery.EmailTextTerm) terms[1]).terms
+        ).size(1).contains("there");
+    }
+
+    public void alternative_terms() throws GLib.Error {
+        var test_article = new_factory();
+
+        // Binds more tightly than what is next to it
+        var terms = test_article.parse_query(
+            "lunch from:jane OR from:\"B C\" OR is:starred"
+        );
+        assert_collection(terms).size(2);
+        assert_true(terms[0] is Gale.SearchQuery.EmailTextTerm);
+        var group = terms[1] as Gale.SearchQuery.GroupTerm;
+        assert_non_null(group);
+        assert_true(group.is_disjunction);
+        assert_collection(group.terms).size(3);
+
+        // Only an operator when in capitals, and between two others
+        assert_collection(test_article.parse_query("this or that")).size(3);
+        assert_collection(test_article.parse_query("OR this")).size(1);
+        assert_collection(test_article.parse_query("this OR")).size(1);
+        assert_collection(test_article.parse_query("this OR OR that")).size(1);
+        // The default
+        assert_collection(test_article.parse_query("this AND that")).size(2);
+    }
+
+    public void group_terms() throws GLib.Error {
+        var test_article = new_factory();
+
+        var any = test_article.parse_query("{from:a from:b}");
+        assert_collection(any).size(1);
+        assert_true(((Gale.SearchQuery.GroupTerm) any[0]).is_disjunction);
+
+        var value = test_article.parse_query("from:(a OR b)");
+        assert_collection(value).size(1);
+        var senders = value[0] as Gale.SearchQuery.GroupTerm;
+        assert_true(senders.is_disjunction);
+        foreach (var term in senders.terms) {
+            assert_true(
+                ((Gale.SearchQuery.EmailTextTerm) term).target == FROM
+            );
+        }
+
+        var negated = test_article.parse_query("-(a b)");
+        assert_collection(negated).size(1);
+        assert_true(negated[0].is_negated);
+        assert_false(((Gale.SearchQuery.GroupTerm) negated[0]).is_disjunction);
+
+        var nested = test_article.parse_query("(a OR (b c)) d");
+        assert_collection(nested).size(2);
+        var outer = nested[0] as Gale.SearchQuery.GroupTerm;
+        assert_collection(outer.terms).size(2);
+
+        // Being typed, or just wrong
+        assert_collection(test_article.parse_query("(a")).size(1);
+        assert_collection(test_article.parse_query("a) b")).size(2);
+        assert_collection(test_article.parse_query("()")).is_empty();
+        assert_collection(test_article.parse_query("from:(")).is_empty();
+        assert_collection(test_article.parse_query("{")).is_empty();
+    }
+
+    public void supported_tokens() throws GLib.Error {
+        var test_article = new_factory(true);
+        foreach (string query in new string[] {
+                "from:a", "is:unread", "has:attachment", "label:missing",
+                "after:2026-01-01", "newer_than:1d", "larger:1M",
+                "from:(a b)"
+            }) {
+            assert_true(
+                test_article.is_supported(test_article.tokenise(query)[0]),
+                query
+            );
+        }
+        foreach (string query in new string[] {
+                "from:", "is:something", "has:userlabels", "after:x", "hello"
+            }) {
+            assert_false(
+                test_article.is_supported(test_article.tokenise(query)[0]),
+                query
+            );
+        }
+    }
+
+    private SearchExpressionFactory new_factory(bool with_folders = false) {
+        Gale.Account? source = null;
+        if (with_folders) {
+            source = new FolderSource(this.account);
+        }
+        return new SearchExpressionFactory(
+            this.config.get_search_strategy(), this.account, source
+        );
+    }
+
+    private void assert_folders(SearchExpressionFactory factory,
+                                string query,
+                                string[] expected)
+        throws GLib.Error {
+        var terms = factory.parse_query(query);
+        assert_collection(terms, query).size(1);
+        var term = terms[0] as Gale.SearchQuery.EmailFolderTerm;
+        assert_non_null(term, query);
+        assert_false(term.is_anywhere, query);
+        var names = new Gee.TreeSet<string>();
+        foreach (var path in term.folders) {
+            names.add(string.joinv("/", path.as_array()));
+        }
+        assert_equal(
+            string.joinv(", ", names.to_array()),
+            string.joinv(", ", expected),
+            query
+        );
     }
 
     private Gale.Email new_email(Gale.RFC822.MailboxAddress? from,

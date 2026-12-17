@@ -71,6 +71,7 @@ private class Gale.GmailApi.FakeGmail : GLib.Object {
     public bool hold_modify = false;
     /** The held batchModify request. */
     public Soup.ServerMessage? held = null;
+    private string held_body = "";
     /** Message for which minimal requests are refused. */
     public string? refuse_minimal = null;
     /** If true, a null colour is ignored rather than clearing it. */
@@ -79,6 +80,8 @@ private class Gale.GmailApi.FakeGmail : GLib.Object {
     public string send_as_signature = "";
     /** Verification status of the second send-as address, if not null. */
     public string? alias_status = null;
+    /** Answers requests to list messages with a server error. */
+    public bool fail_lists = false;
     /** Queries of all requests to list messages. */
     public Gee.List<string> list_queries = new Gee.ArrayList<string>();
 
@@ -118,6 +121,24 @@ private class Gale.GmailApi.FakeGmail : GLib.Object {
 
     public void stop() {
         this.server.disconnect();
+    }
+
+    /** Carries out the held request. */
+    public void release_held() {
+        var msg = this.held;
+        this.held = null;
+        batch_modify(this.held_body);
+        msg.set_status(204, null);
+        msg.unpause();
+    }
+
+    private void batch_modify(string body) {
+        var root = Json.from_string(body).get_object();
+        var add_labels = string_array(root, "addLabelIds");
+        var remove_labels = string_array(root, "removeLabelIds");
+        foreach (string id in string_array(root, "ids")) {
+            modify(id, add_labels, remove_labels);
+        }
     }
 
     /** Rejects the held request. */
@@ -388,6 +409,10 @@ private class Gale.GmailApi.FakeGmail : GLib.Object {
                 label, total, unread
             );
         }
+        if (method == "GET" && rest == "messages" && this.fail_lists) {
+            respond(msg, 400, """{"error": {"message": "failed"}}""");
+            return null;
+        }
         if (method == "GET" && rest == "messages") {
             return list_messages(msg.get_uri().get_query() ?? "");
         }
@@ -451,6 +476,7 @@ private class Gale.GmailApi.FakeGmail : GLib.Object {
             if (this.hold_modify) {
                 this.hold_modify = false;
                 this.held = msg;
+                this.held_body = body;
                 msg.pause();
                 return null;
             }
@@ -458,12 +484,7 @@ private class Gale.GmailApi.FakeGmail : GLib.Object {
                 respond(msg, 400, """{"error": {"message": "rejected"}}""");
                 return null;
             }
-            var root = Json.from_string(body).get_object();
-            var add_labels = string_array(root, "addLabelIds");
-            var remove_labels = string_array(root, "removeLabelIds");
-            foreach (string id in string_array(root, "ids")) {
-                modify(id, add_labels, remove_labels);
-            }
+            batch_modify(body);
             msg.set_status(204, null);
             return null;
         }
@@ -485,7 +506,7 @@ private class Gale.GmailApi.FakeGmail : GLib.Object {
                 return null;
             }
             if (method == "POST" && parts.length == 2 && parts[1] == "trash") {
-                modify(message.id, { "TRASH" }, {});
+                modify(message.id, { "TRASH" }, { "INBOX" });
                 return message_json(message, "minimal");
             }
             if (method == "POST" && parts.length == 2 && parts[1] == "untrash") {
@@ -700,6 +721,7 @@ class Gale.GmailApi.AccountTest : TestCase {
         add_test("paging_and_nested_labels", paging_and_nested_labels);
         add_test("mark_and_archive", mark_and_archive);
         add_test("archive_revoke", archive_revoke);
+        add_test("move_revoke", move_revoke);
         add_test("trash_revoke_committed", trash_revoke_committed);
         add_test("trash_and_delete", trash_and_delete);
         add_test("incremental_sync", incremental_sync);
@@ -720,6 +742,7 @@ class Gale.GmailApi.AccountTest : TestCase {
         add_test("send", send);
         add_test("restart_offline_folders", restart_offline_folders);
         add_test("labels", labels);
+        add_test("label_folders", label_folders);
         add_test("labels_refreshed", labels_refreshed);
         add_test("labels_restart", labels_restart);
         add_test("labels_upgrade", labels_upgrade);
@@ -727,6 +750,7 @@ class Gale.GmailApi.AccountTest : TestCase {
         add_test("label_created_remotely", label_created_remotely);
         add_test("email_labels", email_labels);
         add_test("change_email_labels", change_email_labels);
+        add_test("change_email_labels_committed", change_email_labels_committed);
         add_test("change_email_labels_rejected", change_email_labels_rejected);
         add_test("change_email_labels_invalid", change_email_labels_invalid);
         add_test("create_label", create_label);
@@ -748,6 +772,14 @@ class Gale.GmailApi.AccountTest : TestCase {
         add_test("full_sync_trashed_labels", full_sync_trashed_labels);
         add_test("older_mail_bounded", older_mail_bounded);
         add_test("send_as", send_as);
+        add_test("older_mail_retried", older_mail_retried);
+        add_test("change_email_labels_revoke_committed", change_email_labels_revoke_committed);
+        add_test("archive_revoke_restores", archive_revoke_restores);
+        add_test("sync_while_changing", sync_while_changing);
+        add_test("search_server", search_server);
+        add_test("search_replaced", search_replaced);
+        add_test("search_folders", search_folders);
+        add_test("search_unlabelled", search_unlabelled);
     }
 
     public override void set_up() throws GLib.Error {
@@ -932,6 +964,36 @@ class Gale.GmailApi.AccountTest : TestCase {
         close_folder(inbox);
     }
 
+    public void move_revoke() throws GLib.Error {
+        sync();
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        var ids = new Gee.ArrayList<EmailIdentifier>();
+        foreach (var email in list(inbox)) {
+            ids.add(email.id);
+        }
+
+        ((FolderSupport.Move) inbox).move_email_async.begin(
+            ids,
+            get_folder("Work", "Clients").path,
+            null,
+            this.async_completion
+        );
+        var revokable = ((FolderSupport.Move) inbox).move_email_async.end(
+            async_result()
+        );
+        assert_equal<int?>(inbox.properties.email_total, 0);
+
+        revokable.revoke_async.begin(null, this.async_completion);
+        revokable.revoke_async.end(async_result());
+        assert_equal<int?>(inbox.properties.email_total, 2);
+        assert_false("Label_1" in this.server.messages.get("m1").labels);
+        // Already had it before being moved
+        assert_true("Label_1" in this.server.messages.get("m2").labels);
+
+        close_folder(inbox);
+    }
+
     // The client commits right after executing a command, and undoes
     // it using the revokable it gets from that
     public void trash_revoke_committed() throws GLib.Error {
@@ -967,6 +1029,56 @@ class Gale.GmailApi.AccountTest : TestCase {
         assert_false(committed.valid);
 
         close_folder(inbox);
+    }
+
+    public void label_folders() throws GLib.Error {
+        sync();
+        var labels = (AccountSupport.Labels) this.account;
+        var folder = get_folder("Work", "Clients");
+        var label = labels.get_label("Label_1");
+
+        assert_true(labels.get_label_folder(label) == folder);
+        assert_true(labels.get_folder_label(folder) == label);
+        assert_equal(
+            labels.get_folder_label(get_folder("INBOX")).id, "INBOX"
+        );
+        // Only made to contain the nested label, and not a label at all
+        assert_null(labels.get_folder_label(get_folder("Work")));
+        assert_null(labels.get_folder_label(get_folder("All Mail")));
+    }
+
+    public void change_email_labels_committed() throws GLib.Error {
+        sync();
+        var labels = (AccountSupport.Labels) this.account;
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        var ids = new Gee.ArrayList<EmailIdentifier>();
+        foreach (var email in list(inbox)) {
+            ids.add(email.id);
+        }
+        close_folder(inbox);
+
+        labels.change_email_labels.begin(
+            ids, Collection.single(labels.get_label("Label_1")), null, null,
+            this.async_completion
+        );
+        var revokable = labels.change_email_labels.end(async_result());
+        assert_true("Label_1" in this.server.messages.get("m1").labels);
+
+        Gale.Revokable? committed = null;
+        revokable.committed.connect((updated) => { committed = updated; });
+        revokable.commit_async.begin(null, this.async_completion);
+        revokable.commit_async.end(async_result());
+        assert_false(revokable.valid);
+        assert_non_null(committed);
+        assert_true(committed.valid);
+
+        committed.revoke_async.begin(null, this.async_completion);
+        committed.revoke_async.end(async_result());
+        assert_false("Label_1" in this.server.messages.get("m1").labels);
+        // Already had it
+        assert_true("Label_1" in this.server.messages.get("m2").labels);
+        assert_false(committed.valid);
     }
 
     public void trash_and_delete() throws GLib.Error {
@@ -1833,6 +1945,13 @@ class Gale.GmailApi.AccountTest : TestCase {
         var social = get_category(SOCIAL);
         assert_true(primary.category == InboxCategory.PRIMARY);
         assert_true(primary.inbox == get_folder("INBOX"));
+        assert_true(
+            InboxCategoryFolder.get_actual_folder(primary) == primary.inbox
+        );
+        assert_true(
+            InboxCategoryFolder.get_actual_folder(primary.inbox) == primary.inbox
+        );
+        assert_null(InboxCategoryFolder.get_actual_folder(null));
         assert_equal<int?>(primary.used_as, Gale.Folder.SpecialUse.INBOX);
         assert_false(primary.path.equal_to(primary.inbox.path));
         assert_true(this.account.get_folder(primary.path) == primary);
@@ -2344,6 +2463,314 @@ class Gale.GmailApi.AccountTest : TestCase {
         assert_equal(addresses[0].mailbox.name, "Test Person");
         assert_equal(addresses[0].signature, "<b>Regards</b>");
         assert_true(addresses[0].is_primary);
+    }
+
+    public void older_mail_retried() throws GLib.Error {
+        use_window(30);
+        int64 now = GLib.get_real_time() / GLib.TimeSpan.SECOND;
+        this.server.add("n1", now - 10, { "INBOX" }, false);
+        this.server.add("n2", now - 50 * 86400, { "INBOX" }, false);
+        this.server.add("n3", now - 60 * 86400, { "INBOX" }, false);
+        sync();
+        var inbox = get_folder("INBOX");
+
+        this.server.fail_lists = true;
+        var monitor = start_monitor(inbox, 100);
+        wait_for(() => !monitor.can_load_more);
+        assert_equal<int?>(monitor.size, 1);
+
+        // Without selecting the folder again
+        this.server.fail_lists = false;
+        sync();
+        wait_for(() => monitor.size == 5);
+        assert_equal<int?>(monitor.size, 5);
+        stop_monitor(monitor);
+    }
+
+    public void change_email_labels_revoke_committed() throws GLib.Error {
+        sync();
+        var m1 = get_email("m1").id;
+        var m2 = get_email("m2").id;
+        var ids = new Gee.ArrayList<EmailIdentifier>();
+        ids.add(m1);
+        ids.add(m2);
+        this.account.change_email_labels.begin(
+            ids, Collection.single(this.account.get_label("Label_1")), null,
+            null, this.async_completion
+        );
+        var revokable = this.account.change_email_labels.end(async_result());
+
+        Gale.Revokable? committed = null;
+        revokable.committed.connect((updated) => { committed = updated; });
+        revokable.commit_async.begin(null, this.async_completion);
+        revokable.commit_async.end(async_result());
+        assert_false(revokable.valid);
+        assert_non_null(committed);
+
+        committed.revoke_async.begin(null, this.async_completion);
+        committed.revoke_async.end(async_result());
+        assert_false(committed.valid);
+        assert_false("Label_1" in this.server.messages.get("m1").labels);
+        // It had that already
+        assert_true("Label_1" in this.server.messages.get("m2").labels);
+
+        // Committing that one is final
+        Gale.Revokable? last = committed;
+        this.account.change_email_labels.begin(
+            ids, Collection.single(this.account.get_label("Label_1")), null,
+            null, this.async_completion
+        );
+        revokable = this.account.change_email_labels.end(async_result());
+        revokable.committed.connect((updated) => { committed = updated; });
+        revokable.commit_async.begin(null, this.async_completion);
+        revokable.commit_async.end(async_result());
+        committed.committed.connect((updated) => { last = updated; });
+        committed.commit_async.begin(null, this.async_completion);
+        committed.commit_async.end(async_result());
+        assert_null(last);
+    }
+
+    public void sync_while_changing() throws GLib.Error {
+        sync();
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        var m1 = get_email("m1").id;
+
+        // Make the server list it as changed, then sync while a local
+        // change is applied here, but not there yet
+        this.server.modify("m1", { "STARRED" }, {});
+        this.server.hold_modify = true;
+        ((FolderSupport.Archive) inbox).archive_email_async.begin(
+            Collection.single(m1), null, this.async_completion
+        );
+        wait_for(() => this.server.held != null);
+        assert_true("INBOX" in this.server.messages.get("m1").labels);
+        assert_equal<int?>(list(inbox).size, 1, "applied locally");
+        sync();
+        assert_equal<int?>(list(inbox).size, 1, "put back by a sync");
+
+        this.server.release_held();
+        var revokable = ((FolderSupport.Archive) inbox).archive_email_async.end(
+            async_result()
+        );
+        assert_non_null(revokable);
+
+        // Nothing is missed because of that
+        sync();
+        assert_equal<int?>(list(inbox).size, 1, "put back after the change");
+        assert_true(get_email("m1").email_flags.is_flagged());
+
+        revokable.revoke_async.begin(null, this.async_completion);
+        revokable.revoke_async.end(async_result());
+        assert_true("INBOX" in this.server.messages.get("m1").labels);
+        assert_equal<int?>(list(inbox).size, 2);
+        close_folder(inbox);
+    }
+
+    public void archive_revoke_restores() throws GLib.Error {
+        // Both are in the conversation being moved to the label, but only
+        // one isn't there yet
+        sync();
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        var ids = new Gee.ArrayList<EmailIdentifier>();
+        foreach (var email in list(inbox)) {
+            ids.add(email.id);
+        }
+        assert_equal<int?>(ids.size, 2);
+        ((FolderSupport.Move) inbox).move_email_async.begin(
+            ids, get_folder("Work", "Clients").path, null, this.async_completion
+        );
+        var revokable = ((FolderSupport.Move) inbox).move_email_async.end(
+            async_result()
+        );
+        assert_true("Label_1" in this.server.messages.get("m1").labels);
+        assert_false("INBOX" in this.server.messages.get("m2").labels);
+        revokable.revoke_async.begin(null, this.async_completion);
+        revokable.revoke_async.end(async_result());
+        assert_false("Label_1" in this.server.messages.get("m1").labels);
+        assert_true("Label_1" in this.server.messages.get("m2").labels);
+        assert_true("INBOX" in this.server.messages.get("m1").labels);
+        assert_true("INBOX" in this.server.messages.get("m2").labels);
+        close_folder(inbox);
+    }
+
+    public void search_server() throws GLib.Error {
+        use_window(30);
+        int64 now = GLib.get_real_time() / GLib.TimeSpan.SECOND;
+        this.server.add("n1", now - 10, { "INBOX" }, false);
+        for (int i = 0; i < 5; i++) {
+            this.server.add(
+                "o%d".printf(i), now - (50 + i) * 86400, { "INBOX" }, false
+            );
+        }
+        sync();
+        var folder = new_search_folder();
+        // Finds all that aren't in the trash
+        var query = new_query(new SearchQuery.EmailTextTerm(FROM, EXACT, "alice"));
+        folder.update_query(query);
+        wait_for(() => folder.properties.email_total > 0);
+        // Local results don't wait for the server
+        assert_equal<int?>(folder.properties.email_total, 1);
+        assert_true(folder.is_searching_remote);
+        wait_for(() => !folder.is_searching_remote);
+        // A page of the fake server's
+        assert_equal<int?>(folder.properties.email_total, 3);
+        assert_true(folder.may_have_older_email);
+        assert_true(
+            "from%3A%22alice%22%20before%3A" in
+            this.server.list_queries.last()
+        );
+        assert_true(
+            "includeSpamTrash=false" in this.server.list_queries.last()
+        );
+
+        // The rest is fetched if the list wants more
+        var monitor = start_monitor(folder, 100);
+        wait_for(() => monitor.size == 9 && !folder.may_have_older_email);
+        assert_equal<int?>(monitor.size, 9);
+        assert_false(folder.may_have_older_email);
+        stop_monitor(monitor);
+
+        // Nothing is asked if offline
+        int requests = this.server.list_queries.size;
+        this.account.synchronizer.stop();
+        this.account.incoming.stop.begin(null, this.async_completion);
+        this.account.incoming.stop.end(async_result());
+        folder.update_query(
+            new_query(new SearchQuery.EmailTextTerm(SUBJECT, EXACT, "o1"))
+        );
+        wait_for(() => folder.properties.email_total == 1);
+        assert_equal<int?>(folder.properties.email_total, 1);
+        assert_false(folder.is_searching_remote);
+        assert_equal<int?>(this.server.list_queries.size, requests);
+        folder.clear_query();
+    }
+
+    public void search_replaced() throws GLib.Error {
+        sync();
+        var folder = new_search_folder();
+        folder.update_query(
+            new_query(new SearchQuery.EmailTextTerm(FROM, EXACT, "alice"))
+        );
+        wait_for(() => folder.properties.email_total == 3);
+        assert_equal<int?>(folder.properties.email_total, 3);
+        // There is no limit to what is stored, so no need to ask
+        assert_false(folder.is_searching_remote);
+
+        folder.update_query(
+            new_query(new SearchQuery.EmailTextTerm(FROM, EXACT, "nobody"))
+        );
+        assert_true(folder.is_searching_local);
+        wait_for(() => !folder.is_searching_local);
+        assert_false(folder.is_searching_local);
+        assert_equal<int?>(folder.properties.email_total, 0);
+
+        // Also told when finished if there were no results before
+        bool is_notified = false;
+        folder.notify["is-searching-local"].connect(() => {
+            is_notified = !folder.is_searching_local;
+        });
+        folder.update_query(
+            new_query(new SearchQuery.EmailTextTerm(FROM, EXACT, "somebody"))
+        );
+        wait_for(() => is_notified);
+        assert_true(is_notified);
+        folder.clear_query();
+        assert_false(folder.is_searching_local);
+    }
+
+    public void search_folders() throws GLib.Error {
+        sync();
+        var folder = new_search_folder();
+
+        folder.update_query(
+            new_query(
+                new SearchQuery.EmailFolderTerm(
+                    Collection.single(get_folder("Work", "Clients").path)
+                )
+            )
+        );
+        wait_for(() => folder.properties.email_total == 1);
+        assert_equal<int?>(folder.properties.email_total, 1);
+
+        // Not searched otherwise
+        folder.update_query(
+            new_query(new SearchQuery.EmailTextTerm(SUBJECT, EXACT, "m4"))
+        );
+        wait_for(() => folder.properties.email_total == 0);
+        settle();
+        assert_equal<int?>(folder.properties.email_total, 0);
+        folder.update_query(
+            new_query(
+                new SearchQuery.EmailFolderTerm(
+                    Collection.single(get_folder("Trash").path)
+                )
+            )
+        );
+        wait_for(() => folder.properties.email_total == 1);
+        assert_equal<int?>(folder.properties.email_total, 1);
+        folder.update_query(
+            new_query(new SearchQuery.EmailFolderTerm.anywhere())
+        );
+        wait_for(() => folder.properties.email_total == 4);
+        assert_equal<int?>(folder.properties.email_total, 4);
+        folder.clear_query();
+    }
+
+    public void search_unlabelled() throws GLib.Error {
+        sync();
+        var folder = new_search_folder();
+        folder.update_query(
+            new_query(new SearchQuery.EmailTextTerm(SUBJECT, EXACT, "m2"))
+        );
+        wait_for(() => folder.properties.email_total == 1);
+        assert_equal<int?>(folder.properties.email_total, 1);
+
+        // Still there if it is only removed from one folder
+        var labels = (AccountSupport.Labels) this.account;
+        var m2 = Collection.single(get_email("m2").id);
+        labels.change_email_labels.begin(
+            m2, null, Collection.single(labels.get_label("Label_1")),
+            null, this.async_completion
+        );
+        var revokable = labels.change_email_labels.end(async_result());
+        settle();
+        assert_equal<int?>(folder.properties.email_total, 1);
+        revokable.revoke_async.begin(null, this.async_completion);
+        revokable.revoke_async.end(async_result());
+        settle();
+        assert_equal<int?>(folder.properties.email_total, 1);
+
+        // But not when moved to somewhere that isn't searched, even if
+        // it is still in others
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        ((FolderSupport.Move) inbox).move_email_async.begin(
+            m2, get_folder("Trash").path, null, this.async_completion
+        );
+        ((FolderSupport.Move) inbox).move_email_async.end(async_result());
+        wait_for(() => folder.properties.email_total == 0);
+        assert_equal<int?>(folder.properties.email_total, 0);
+        close_folder(inbox);
+        folder.clear_query();
+    }
+
+    private App.SearchFolder new_search_folder() {
+        var folder = new App.SearchFolder(
+            this.account, this.account.local_folder_root
+        );
+        // It doesn't know about those from before it was created
+        this.account.folders_available_unavailable(
+            Gale.Account.sort_by_path(this.account.list_folders()), null
+        );
+        return folder;
+    }
+
+    private SearchQuery new_query(SearchQuery.Term term) throws GLib.Error {
+        var terms = new Gee.ArrayList<SearchQuery.Term>();
+        terms.add(term);
+        return this.account.new_search_query(terms, "");
     }
 
     /** Re-creates the account with a limited download window. */

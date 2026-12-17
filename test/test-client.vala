@@ -48,18 +48,25 @@ int main(string[] args) {
     client.add_suite(new Accounts.ServiceInformationWidgetTest().steal_suite());
     client.add_suite(new Application.CertificateManagerTest().steal_suite());
     client.add_suite(new Application.ClientTest().steal_suite());
+    client.add_suite(new Application.CommandTest().steal_suite());
     client.add_suite(new Application.ConfigurationTest().steal_suite());
 #if WITH_CALENDAR
     client.add_suite(new Calendar.InvitationTest().steal_suite());
 #endif
     client.add_suite(new Components.EntryUndoTest().steal_suite());
+    client.add_suite(new Components.ReleaseTest().steal_suite());
     client.add_suite(new Components.WebViewTest().steal_suite());
     client.add_suite(new Components.ValidatorTest().steal_suite());
+    client.add_suite(new Composer.LinkPopoverTest().steal_suite());
     client.add_suite(new Composer.WebViewTest().steal_suite());
     client.add_suite(new Composer.WidgetTest().steal_suite());
+    client.add_suite(new ConversationList.MergedModelTest().steal_suite());
+    client.add_suite(new ConversationList.RowActionTest().steal_suite());
+    client.add_suite(new ConversationUnsubscribeRequestTest().steal_suite());
     client.add_suite(new Util.Cache.Test().steal_suite());
     client.add_suite(new Util.Email.Test().steal_suite());
     client.add_suite(new Util.JS.Test().steal_suite());
+    client.add_suite(new Util.Label.Test().steal_suite());
     client.add_suite(new Util.Migrate.Test().steal_suite());
 
     /*

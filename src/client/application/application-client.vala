@@ -588,7 +588,9 @@ public class Application.Client : Adw.Application {
 
             // Nothing is selected if there were no accounts before
             MainWindow? main = this.last_active_main_window;
-            if (main != null && main.selected_folder == null) {
+            if (main != null &&
+                main.selected_folder == null &&
+                main.merged_view == NONE) {
                 select_first_inbox(main);
             }
         }
@@ -735,9 +737,7 @@ public class Application.Client : Adw.Application {
             );
         }
         if (account == null) {
-            account = Gale.Collection.first(
-                this.controller.get_account_contexts()
-            );
+            account = this.controller.get_default_account_context();
         }
         if (account != null) {
             Composer.Widget composer = yield this.controller.compose_blank(
@@ -770,10 +770,12 @@ public class Application.Client : Adw.Application {
             if (select_conversations == null || select_conversations.is_empty) {
                 main.select_folder.begin(select_folder, true);
             } else {
+                // Not what was asked for, so it must not be marked as
+                // read just because it is shown here as well
                 main.show_conversations.begin(
                     select_folder,
                     select_conversations,
-                    true
+                    false
                 );
             }
         }
@@ -814,13 +816,14 @@ public class Application.Client : Adw.Application {
      * under its installation prefix. That is only on the icon theme's
      * search path if the prefix's data directory is in
      * `XDG_DATA_DIRS`, which is not the case for a prefix such as
-     * `~/.local` or `/opt`; without it, these icons are missing.
-     * Returns null when running from the build directory.
+     * `~/.local` or `/opt`; without it, these icons are missing. The
+     * same applies when running from the build directory, so the icons
+     * in the source tree are used then.
      */
-    public GLib.File? get_icon_theme_directory() {
+    public GLib.File get_icon_theme_directory() {
         return (is_installed)
             ? this.install_prefix.get_child("share").get_child("icons")
-            : null;
+            : GLib.File.new_for_path(Config.SOURCE_ROOT_DIR).get_child("icons");
     }
 
     /** Returns the location of the application's desktop files. */

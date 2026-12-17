@@ -44,6 +44,9 @@ public class ConversationEmail : Gtk.Box, Gale.BaseInterface {
     // Time to wait loading the body before showing the progress meter
     private const int BODY_LOAD_TIMEOUT_MSEC = 250;
 
+    // What Gmail uses in its Authentication-Results headers
+    private const string GMAIL_AUTH_SERVER_ID = "mx.google.com";
+
 
     /** Specifies the loading state for a message part. */
     public enum LoadState {
@@ -212,8 +215,13 @@ public class ConversationEmail : Gtk.Box, Gale.BaseInterface {
     // Store from which to load message content, if needed
     private Gale.App.EmailStore email_store;
 
+    private bool is_sent;
+
     // Store from which to lookup contacts
     private Application.ContactStore contacts;
+
+    // Set if the email is from a mailing list that allows unsubscribing
+    private ConversationUnsubscriber? unsubscriber = null;
 
     // Cancellable to use when loading message content
     private GLib.Cancellable load_cancellable;
@@ -285,6 +293,7 @@ public class ConversationEmail : Gtk.Box, Gale.BaseInterface {
         this.message_bodies_loaded_lock =
             new Gale.Nonblocking.Spinlock(load_cancellable);
 
+        this.is_sent = is_sent;
         if (is_sent) {
             add_css_class(SENT_CLASS);
         }
@@ -690,6 +699,7 @@ public class ConversationEmail : Gtk.Box, Gale.BaseInterface {
 #if WITH_CALENDAR
         this.load_invitation.begin();
 #endif
+        this.load_unsubscribe.begin();
 
         // Load all messages
 
@@ -863,6 +873,84 @@ public class ConversationEmail : Gtk.Box, Gale.BaseInterface {
         }
     }
 #endif
+
+    /** Offers unsubscribing if the sender supports this. */
+    private async void load_unsubscribe() {
+        if (this.is_draft || this.is_sent || this.email.header == null) {
+            return;
+        }
+
+        Gale.Account account = this.email_store.account;
+        var target = Gale.RFC822.ListUnsubscribe.from_header(
+            this.email.header,
+            // Other servers have no well-known name
+            account.information.service_provider == GMAIL
+            ? GMAIL_AUTH_SERVER_ID : null
+        );
+        if (target == null) {
+            return;
+        }
+
+        // Spammers would only learn that somebody is reading their email
+        try {
+            if (yield is_junk()) {
+                return;
+            }
+        } catch (GLib.Error err) {
+            debug("Could not determine if email is junk: %s", err.message);
+            return;
+        }
+
+        this.unsubscriber = new ConversationUnsubscriber(
+            target, account, this.email
+        );
+        this.unsubscriber.notify["is-busy"].connect(update_unsubscribe_button);
+        this.primary_message.unsubscribe_button.clicked.connect(
+            on_unsubscribe_clicked
+        );
+        this.primary_message.unsubscribe_button.visible = true;
+    }
+
+    private async bool is_junk() throws GLib.Error {
+        if (this.conversation.base_folder.used_as == JUNK) {
+            return true;
+        }
+        Gale.Account account = this.email_store.account;
+        Gale.Folder? junk = account.get_special_folder(JUNK);
+        if (junk == null) {
+            return false;
+        }
+        var folders = yield account.get_containing_folders_async(
+            Gale.Collection.single(this.email.id), this.load_cancellable
+        );
+        return folders != null && folders[this.email.id].contains(junk.path);
+    }
+
+    private void on_unsubscribe_clicked() {
+        var main = get_root() as Application.MainWindow;
+        if (main != null) {
+            this.unsubscriber.unsubscribe.begin(main);
+        }
+    }
+
+    private void update_unsubscribe_button() {
+        Gtk.Button button = this.primary_message.unsubscribe_button;
+        if (this.unsubscriber.is_busy) {
+            // Translators: Label replacing the Unsubscribe button of an
+            // email while waiting for the mailing list's server
+            button.label = _("Unsubscribing…");
+        } else if (this.unsubscriber.is_unsubscribed) {
+            // Translators: Label replacing the Unsubscribe button of an
+            // email after using it
+            button.label = _("Unsubscribed");
+            button.tooltip_text = null;
+        } else {
+            button.label = _("Unsubscribe");
+        }
+        button.sensitive = (
+            !this.unsubscriber.is_busy && !this.unsubscriber.is_unsubscribed
+        );
+    }
 
     private void update_displayed_attachments() {
         bool has_attachments = !this.displayed_attachments.is_empty;

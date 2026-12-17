@@ -54,6 +54,24 @@
               </object>
             </child>
             <child>
+              <object class="AdwSwitchRow" id="quick_actions_row">
+                <!-- Translators: Preferences label -->
+                <property name="title" translatable="yes">Show _Quick Actions</property>
+                <!-- Translators: Preferences label, explains "Show Quick Actions" -->
+                <property name="subtitle" translatable="yes">Buttons appear when pointing at a conversation in the list</property>
+                <property name="use-underline">True</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwSwitchRow" id="swipe_actions_row">
+                <!-- Translators: Preferences label -->
+                <property name="title" translatable="yes">S_wipe Conversations</property>
+                <!-- Translators: Preferences label, explains "Swipe Conversations" -->
+                <property name="subtitle" translatable="yes">Swipe to archive, or the other way to mark as read or unread</property>
+                <property name="use-underline">True</property>
+              </object>
+            </child>
+            <child>
               <object class="AdwSwitchRow" id="single_key_shortcuts_row">
                 <!-- Translators: Preferences label -->
                 <property name="title" translatable="yes">Use _Single Key Email Shortcuts</property>

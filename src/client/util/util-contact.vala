@@ -10,13 +10,14 @@ namespace Util.Contact {
     /**
      * Returns true if loading images for contact is allowed
      */
-    public bool should_load_images(Application.Contact contact, Application.Configuration config) {
-        var email_addresses = contact.email_addresses;
-        var domains = config.get_images_trusted_domains();
+    public bool should_load_images(Application.Contact? contact, Application.Configuration config) {
         if (contact == null) {
             return false;
+        }
+        var email_addresses = contact.email_addresses;
+        var domains = config.get_images_trusted_domains();
         // Contact trusted
-        } else if (contact.load_remote_resources) {
+        if (contact.load_remote_resources) {
             return true;
         // All emails are trusted
         } else if (domains.length > 0 && domains[0] == "*") {

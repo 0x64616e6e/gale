@@ -320,7 +320,7 @@ internal class Application.FolderStoreFactory : Gale.BaseObject {
     private void on_folder_selected(GLib.Object object, GLib.ParamSpec param) {
         var main = object as MainWindow;
         if (main != null) {
-            Gale.Folder? selected = main.selected_folder;
+            Gale.Folder? selected = main.selected_actual_folder;
             if (selected != null) {
                 var plugin = to_plugin_folder(selected);
                 if (plugin != null) {

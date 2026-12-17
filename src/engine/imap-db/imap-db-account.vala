@@ -605,12 +605,23 @@ private class Gale.ImapDB.Account : BaseObject {
 
             var id_map = new Gee.HashMap<int64?, ImapDB.EmailIdentifier>(
                 Collection.int64_hash_func, Collection.int64_equal_func);
+            var folder_ids = new Gee.HashMap<Gale.FolderPath,int64?>();
+            foreach (var term in query.get_folder_terms(true)) {
+                foreach (var path in term.folders) {
+                    int64 id;
+                    do_fetch_folder_id(cx, path, false, out id, cancellable);
+                    if (id != Db.INVALID_ROWID) {
+                        folder_ids.set(path, id);
+                    }
+                }
+            }
             Db.Statement stmt = query.get_search_query(
                 cx,
                 search_ids_sql,
                 excluded_folder_ids_sql,
                 exclude_folderless,
-                limit, offset
+                limit, offset,
+                folder_ids
             );
             debug("Search SQL: %s", stmt.get_expanded_sql());
             Db.Result result = stmt.exec(cancellable);
@@ -1160,7 +1171,7 @@ private class Gale.ImapDB.Account : BaseObject {
 
     // Not using a MultiMap because when traversing want to process all values at once per iteration,
     // not per key-value
-    public Gee.Map<ImapDB.EmailIdentifier, Gee.Set<string>> do_get_search_matches(
+    public Gee.Map<ImapDB.EmailIdentifier, Gee.Set<string>>? do_get_search_matches(
         Db.Connection cx,
         FtsSearchQuery query,
         Gee.Map<int64?, ImapDB.EmailIdentifier> id_map,
@@ -1170,9 +1181,11 @@ private class Gale.ImapDB.Account : BaseObject {
         sql_append_ids(search_ids_sql, id_map.keys);
 
         var search_matches = new Gee.HashMap<ImapDB.EmailIdentifier,Gee.Set<string>>();
-        Db.Result result = query.get_match_query(
-            cx, search_ids_sql.str
-        ).exec(cancellable);
+        Db.Statement? stmt = query.get_match_query(cx, search_ids_sql.str);
+        if (stmt == null) {
+            return null;
+        }
+        Db.Result result = stmt.exec(cancellable);
         while (!result.finished) {
             int64 docid = result.rowid_at(0);
             ImapDB.EmailIdentifier id = id_map.get(docid);

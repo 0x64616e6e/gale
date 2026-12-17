@@ -171,7 +171,9 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
         }
 
         public bool is_primary() {
-            return this.account.account.information.primary_mailbox == this.from[0];
+            return this.account.account.information.primary_mailbox.equal_to(
+                this.from[0]
+            );
         }
     }
 
@@ -339,7 +341,7 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
         get {
             return (
                 this.application.get_account_contexts().size > 1 ||
-                this.sender_context.account.information.has_sender_aliases
+                Util.Email.list_senders(this.sender_context.account).size > 1
             );
         }
     }
@@ -525,9 +527,12 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
         );
 
         // TODO: also listen for account updates to allow adding identities while writing an email
+        foreach (var context in application.get_account_contexts()) {
+            connect_senders(context);
+        }
 
         this.from = new Gale.RFC822.MailboxAddresses.single(
-            this.sender_context.account.information.primary_mailbox
+            Util.Email.get_default_sender(this.sender_context.account)
         );
 
         this.draft_timer = new Gale.TimeoutManager.seconds(
@@ -723,12 +728,13 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
         case REPLY_ALL:
             // Set the preferred from address based on the message
             // being replied to
-            if (!update_from_address(full_context.to)) {
-                if (!update_from_address(full_context.cc)) {
-                    if (!update_from_address(full_context.bcc)) {
-                        update_from_address(full_context.from);
-                    }
-                }
+            Gale.RFC822.MailboxAddress? sender =
+                Util.Email.find_sender_for_reply(
+                    Util.Email.list_senders(this.sender_context.account),
+                    full_context
+                );
+            if (sender != null) {
+                this.from = new Gale.RFC822.MailboxAddresses.single(sender);
             }
             this.subject = Gale.RFC822.Utils.create_subject_for_reply(
                 full_context
@@ -930,6 +936,9 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
         this.application.account_unavailable.disconnect(
             on_account_unavailable
         );
+        foreach (var context in this.application.get_account_contexts()) {
+            disconnect_senders(context);
+        }
         base.dispose();
     }
 
@@ -994,7 +1003,7 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
      */
     private async void restore_reply_to_state() {
         Gee.List<Gale.RFC822.MailboxAddress> sender_addresses =
-            this.sender_context.account.information.sender_mailboxes;
+            Util.Email.list_senders(this.sender_context.account);
         var to_addresses = new Gale.RFC822.MailboxAddresses();
         var cc_addresses = new Gale.RFC822.MailboxAddresses();
 
@@ -1098,20 +1107,6 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
                     });
             }
         }
-    }
-
-    private bool update_from_address(Gale.RFC822.MailboxAddresses? referred_addresses) {
-        if (referred_addresses != null) {
-            var senders = this.sender_context.account.information.sender_mailboxes;
-            var referred = referred_addresses.get_all();
-            foreach (Gale.RFC822.MailboxAddress address in senders) {
-                if (referred.contains(address)) {
-                    this.from = new Gale.RFC822.MailboxAddresses.single(address);
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     private void on_content_loaded() {
@@ -1295,7 +1290,7 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
     private void add_recipients_and_ids(ContextType type,
                                         Gale.Email referred) {
         Gee.List<Gale.RFC822.MailboxAddress> sender_addresses =
-            this.sender_context.account.information.sender_mailboxes;
+            Util.Email.list_senders(this.sender_context.account);
 
         // Add the sender to the To address list if needed
         this.to_row.addresses = Gale.RFC822.Utils.merge_addresses(
@@ -1406,7 +1401,10 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
             break;
         }
 
-        update_from_field();
+        if (update_from_field()) {
+            // Don't send from an address other than the one displayed
+            on_from_changed();
+        }
     }
 
     /** Displays the header bar in the composer itself. */
@@ -2183,8 +2181,8 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
         Application.AccountContext other_account,
         bool set_active = false
     ) {
-        Gale.AccountInformation info = other_account.account.information;
-        foreach (Gale.RFC822.MailboxAddress mailbox in info.sender_mailboxes) {
+        foreach (Gale.RFC822.MailboxAddress mailbox in
+                 Util.Email.list_senders(other_account.account)) {
             var addresses = new Gale.RFC822.MailboxAddresses.single(mailbox);
             var addr_map = new FromAddressMap(other_account, addresses);
 
@@ -2217,7 +2215,8 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
         unowned var label = (Gtk.Label) item.child;
 
         string display = addr_map.from.to_full_display();
-        if (!addr_map.is_primary()) {
+        if (!addr_map.is_primary() &&
+            this.application.get_account_contexts().size > 1) {
             // Displayed in the From dropdown to indicate an
             // "alternate email address" for an account.  The first
             // printf argument will be the alternate email address,
@@ -2259,9 +2258,9 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
             this.application.get_account_contexts();
         if (accounts.size < 1 ||
             (accounts.size == 1 &&
-            !Gale.Collection.first(
-                accounts
-            ).account.information.has_sender_aliases)) {
+            Util.Email.list_senders(
+                Gale.Collection.first(accounts).account
+            ).size <= 1)) {
             return false;
         }
 
@@ -2301,15 +2300,17 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
 
             if (selected.account != this.sender_context) {
                 this.sender_context = selected.account;
-                this.update_signature.begin(null);
                 load_entry_completions();
 
                 this.reopen_draft_manager.begin();
             }
+
+            this.update_signature.begin(null);
         }
     }
 
     private async void update_signature(Cancellable? cancellable = null) {
+        var from = this.from;
         string sig = "";
         Gale.AccountInformation account =
             this.sender_context.account.information;
@@ -2328,7 +2329,27 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
                         debug("Error reading signature file %s: %s", signature_file.get_path(), error.message);
                     }
                 }
+                if (this.from != from) {
+                    // Changed while loading, so there is already
+                    // another update for that
+                    return;
+                }
             }
+        } else if (account.use_service_signature) {
+            foreach (var sender in Util.Email.list_service_senders(
+                         this.sender_context.account
+                     )) {
+                if (from.contains_normalized(sender.mailbox.address)) {
+                    // May have been set by someone else who has access
+                    // to the account, or pasted from a web page
+                    sig = Gale.HTML.sanitize(sender.signature ?? "");
+                    break;
+                }
+            }
+            // This is always HTML, so must not be escaped again even if
+            // there are no tags in it
+            this.editor.body.update_signature(sig.strip());
+            return;
         }
 
         // Still want to update the signature even if it is empty,
@@ -2496,13 +2517,41 @@ public class Composer.Widget : Adw.Bin, Gale.BaseInterface {
         }
     }
 
-    private void on_account_available() {
-        update_from_field();
-    }
-
-    private void on_account_unavailable() {
+    private void on_account_available(Application.AccountContext context,
+                                      bool is_startup) {
+        connect_senders(context);
         if (update_from_field()) {
             on_from_changed();
+        }
+    }
+
+    private void on_account_unavailable(Application.AccountContext context,
+                                        bool is_shutdown) {
+        disconnect_senders(context);
+        if (update_from_field()) {
+            on_from_changed();
+        }
+    }
+
+    private void connect_senders(Application.AccountContext context) {
+        var send_as = context.account as Gale.AccountSupport.SendAs;
+        if (send_as != null) {
+            send_as.send_as_addresses_changed.connect(on_senders_changed);
+        }
+    }
+
+    private void disconnect_senders(Application.AccountContext context) {
+        var send_as = context.account as Gale.AccountSupport.SendAs;
+        if (send_as != null) {
+            send_as.send_as_addresses_changed.disconnect(on_senders_changed);
+        }
+    }
+
+    private void on_senders_changed(Gale.Account account) {
+        if (update_from_field()) {
+            on_from_changed();
+        } else if (account == this.sender_context.account) {
+            this.update_signature.begin(null);
         }
     }
 

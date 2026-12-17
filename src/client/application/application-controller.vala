@@ -73,6 +73,11 @@ internal class Application.Controller :
         get; private set;
     }
 
+    /** Commands that apply to conversations of several accounts. */
+    internal ControllerCommandStack shared_commands {
+        get; private set; default = new ControllerCommandStack();
+    }
+
     // Primary collection of the application's open accounts
     private Gee.Map<Gale.AccountInformation,AccountContext> accounts =
         new Gee.HashMap<Gale.AccountInformation,AccountContext>();
@@ -127,9 +132,9 @@ internal class Application.Controller :
         GLib.File config_dir = application.get_home_config_directory();
         GLib.File data_dir = application.get_home_data_directory();
 
-        GLib.File? icon_dir = application.get_icon_theme_directory();
+        GLib.File icon_dir = application.get_icon_theme_directory();
         Gdk.Display? display = Gdk.Display.get_default();
-        if (icon_dir != null && display != null) {
+        if (display != null) {
             // No-op if the prefix is already on XDG_DATA_DIRS: the
             // theme just has one more place to look
             Gtk.IconTheme.get_for_display(display).add_search_path(
@@ -406,7 +411,7 @@ internal class Application.Controller :
             foreach (var existing in this.composer_widgets) {
                 if (existing.current_mode != NONE &&
                     existing.current_mode != CLOSED &&
-                    composer.sender_context == send_context &&
+                    existing.sender_context == send_context &&
                     existing.saved_id != null &&
                     existing.saved_id.equal_to(context.id)) {
                     composer = existing;
@@ -468,8 +473,13 @@ internal class Application.Controller :
      */
     public async void compose_mailto(string mailto) {
         MainWindow? window = this.application.last_active_main_window;
-        if (window != null && window.selected_account != null) {
-            var context = this.accounts.get(window.selected_account.information);
+        if (window != null &&
+            (window.selected_account != null || window.merged_view != NONE)) {
+            var context = (
+                window.selected_account != null
+                ? this.accounts.get(window.selected_account.information)
+                : get_default_account_context()
+            );
             if (context != null) {
                 var composer = new Composer.Widget(
                     this,
@@ -523,8 +533,12 @@ internal class Application.Controller :
      * on all conversations or else will remove it. If false, this
      * will remove the flag if not set on all conversations or else
      * add it.
+     *
+     * If `location` is null, the conversations may be from the folders
+     * of different accounts. This is also the case for other methods
+     * where it can be null.
      */
-    public async void mark_conversations(Gale.Folder location,
+    public async void mark_conversations(Gale.Folder? location,
                                          Gee.Collection<Gale.App.Conversation> conversations,
                                          Gale.NamedFlag flag,
                                          bool prefer_adding)
@@ -545,34 +559,12 @@ internal class Application.Controller :
             );
         }
 
-        Gee.Collection<Gale.EmailIdentifier>? messages = null;
         Gee.Collection<Gale.App.Conversation> selected =
-            selecting.to_linked_list();
+            selecting.to_hash_set();
 
         bool do_add = prefer_adding ^ selected.is_empty;
         if (selected.is_empty) {
             selected = conversations;
-        }
-
-        if (do_add) {
-            // Only apply to the latest in-folder message in
-            // conversations that don't already have the flag, since
-            // we don't want to flag every message in the conversation
-            messages = Gale.traverse(selected).map<Gale.EmailIdentifier>(
-                c => c.get_latest_recv_email(IN_FOLDER_OUT_OF_FOLDER).id
-            ).to_linked_list();
-        } else {
-            // Remove the flag from those that have it
-            messages = new Gee.LinkedList<Gale.EmailIdentifier>();
-            foreach (Gale.App.Conversation convo in selected) {
-                foreach (Gale.Email email in
-                         convo.get_emails(RECV_DATE_DESCENDING)) {
-                    if (email.email_flags != null &&
-                        email.email_flags.contains(flag)) {
-                        messages.add(email.id);
-                    }
-                }
-            }
         }
 
         string executed_label;
@@ -610,14 +602,52 @@ internal class Application.Controller :
             );
         }
 
-        yield mark_messages(
-            location,
-            conversations,
-            messages,
-            do_add ? flags : null,
-            do_add ? null : flags,
-            executed_label
-        );
+        var commands = new Gee.LinkedList<EmailCommand>();
+        foreach (var group in
+                 group_by_location(location, conversations).entries) {
+            var messages = new Gee.LinkedList<Gale.EmailIdentifier>();
+            foreach (Gale.App.Conversation convo in group.value) {
+                if (!(convo in selected)) {
+                    continue;
+                }
+                if (do_add) {
+                    // Only apply to the latest in-folder message in
+                    // conversations that don't already have the flag, since
+                    // we don't want to flag every message in the conversation
+                    messages.add(
+                        convo.get_latest_recv_email(IN_FOLDER_OUT_OF_FOLDER).id
+                    );
+                } else {
+                    // Remove the flag from those that have it
+                    foreach (Gale.Email email in
+                             convo.get_emails(RECV_DATE_DESCENDING)) {
+                        if (email.email_flags != null &&
+                            email.email_flags.contains(flag)) {
+                            messages.add(email.id);
+                        }
+                    }
+                }
+            }
+            AccountContext? context = this.accounts.get(
+                group.key.account.information
+            );
+            if (context != null &&
+                (!messages.is_empty || location != null)) {
+                commands.add(
+                    new_mark_command(
+                        context,
+                        group.key,
+                        group.value,
+                        messages,
+                        do_add ? flags : null,
+                        do_add ? null : flags,
+                        executed_label,
+                        conversations.size
+                    )
+                );
+            }
+        }
+        yield execute_commands(commands);
     }
 
     /**
@@ -653,24 +683,45 @@ internal class Application.Controller :
             );
         } else if (context != null) {
             yield context.commands.execute(
-                new MarkEmailCommand(
+                new_mark_command(
+                    context,
                     location,
                     conversations,
                     messages,
-                    context.emails,
                     to_add,
                     to_remove,
                     executed_label,
-                    /// Translators: Label for in-app notification
-                    ngettext(
-                        "Conversation un-marked",
-                        "Conversations un-marked",
-                        conversations.size
-                    )
+                    conversations.size
                 ),
                 context.cancellable
             );
         }
+    }
+
+    private MarkEmailCommand
+        new_mark_command(AccountContext context,
+                         Gale.Folder location,
+                         Gee.Collection<Gale.App.Conversation> conversations,
+                         Gee.Collection<Gale.EmailIdentifier> messages,
+                         Gale.EmailFlags? to_add,
+                         Gale.EmailFlags? to_remove,
+                         string? executed_label,
+                         int total) {
+        return new MarkEmailCommand(
+            location,
+            conversations,
+            messages,
+            context.emails,
+            to_add,
+            to_remove,
+            executed_label,
+            /// Translators: Label for in-app notification
+            ngettext(
+                "Conversation un-marked",
+                "Conversations un-marked",
+                total
+            )
+        );
     }
 
     public async void move_conversations(Gale.FolderSupport.Move source,
@@ -707,82 +758,96 @@ internal class Application.Controller :
         }
     }
 
-    public async void move_conversations_special(Gale.Folder source,
+    public async void move_conversations_special(Gale.Folder? source,
                                                  Gale.Folder.SpecialUse destination,
                                                  Gee.Collection<Gale.App.Conversation> conversations)
         throws GLib.Error {
-        AccountContext? context = this.accounts.get(source.account.information);
-        if (context != null) {
-            Command? command = null;
-            Gee.Collection<Gale.EmailIdentifier> messages =
-                to_in_folder_email_ids(conversations);
-            /// Translators: Label for in-app notification. String
-            /// substitution is the name of the destination folder.
-            string undone_tooltip = ngettext(
-                "Conversation restored to %s",
-                "Conversations restored to %s",
-                conversations.size
-            ).printf(Util.I18n.to_folder_display_name(source));
-
-            if (destination == ARCHIVE) {
-                Gale.FolderSupport.Archive? archive_source = (
-                    source as Gale.FolderSupport.Archive
-                );
-                if (archive_source == null) {
-                    throw new Gale.EngineError.UNSUPPORTED(
-                        "Folder does not support archiving: %s",
-                        source.to_string()
-                    );
-                }
-                command = new ArchiveEmailCommand(
-                    archive_source,
-                    conversations,
-                    messages,
-                    /// Translators: Label for in-app notification.
-                    ngettext(
-                        "Conversation archived",
-                        "Conversations archived",
-                        conversations.size
-                    ),
-                    undone_tooltip
-                );
-            } else {
-                Gale.FolderSupport.Move? move_source = (
-                    source as Gale.FolderSupport.Move
-                );
-                if (move_source == null) {
-                    throw new Gale.EngineError.UNSUPPORTED(
-                        "Folder does not support moving: %s",
-                        source.to_string()
-                    );
-                }
-                Gale.Folder? dest = source.account.get_special_folder(
-                    destination
-                );
-                if (dest == null) {
-                    throw new Gale.EngineError.NOT_FOUND(
-                        "No folder found for: %s", destination.to_string()
-                    );
-                }
-                command = new MoveEmailCommand(
-                    move_source,
-                    dest,
-                    conversations,
-                    messages,
-                    /// Translators: Label for in-app
-                    /// notification. String substitution is the name
-                    /// of the destination folder.
-                    ngettext(
-                        "Conversation moved to %s",
-                        "Conversations moved to %s",
-                        conversations.size
-                    ).printf(Util.I18n.to_folder_display_name(dest)),
-                    undone_tooltip
+        var commands = new Gee.LinkedList<EmailCommand>();
+        foreach (var group in
+                 group_by_location(source, conversations).entries) {
+            if (this.accounts.has_key(group.key.account.information)) {
+                commands.add(
+                    new_move_special_command(
+                        group.key, destination, group.value, conversations.size
+                    )
                 );
             }
-
-            yield context.commands.execute(command, context.cancellable);
         }
+        yield execute_commands(commands);
+    }
+
+    private EmailCommand
+        new_move_special_command(Gale.Folder source,
+                                 Gale.Folder.SpecialUse destination,
+                                 Gee.Collection<Gale.App.Conversation> conversations,
+                                 int total)
+        throws GLib.Error {
+        Gee.Collection<Gale.EmailIdentifier> messages =
+            to_in_folder_email_ids(conversations);
+        /// Translators: Label for in-app notification. String
+        /// substitution is the name of the destination folder.
+        string undone_tooltip = ngettext(
+            "Conversation restored to %s",
+            "Conversations restored to %s",
+            total
+        ).printf(Util.I18n.to_folder_display_name(source));
+
+        if (destination == ARCHIVE) {
+            Gale.FolderSupport.Archive? archive_source = (
+                source as Gale.FolderSupport.Archive
+            );
+            if (archive_source == null) {
+                throw new Gale.EngineError.UNSUPPORTED(
+                    "Folder does not support archiving: %s",
+                    source.to_string()
+                );
+            }
+            return new ArchiveEmailCommand(
+                archive_source,
+                conversations,
+                messages,
+                /// Translators: Label for in-app notification.
+                ngettext(
+                    "Conversation archived",
+                    "Conversations archived",
+                    total
+                ),
+                undone_tooltip
+            );
+        }
+
+        Gale.FolderSupport.Move? move_source = (
+            source as Gale.FolderSupport.Move
+        );
+        if (move_source == null) {
+            throw new Gale.EngineError.UNSUPPORTED(
+                "Folder does not support moving: %s",
+                source.to_string()
+            );
+        }
+        Gale.Folder? dest = source.account.get_special_folder(
+            destination
+        );
+        if (dest == null) {
+            throw new Gale.EngineError.NOT_FOUND(
+                "No folder found for: %s", destination.to_string()
+            );
+        }
+        return new MoveEmailCommand(
+            move_source,
+            dest,
+            conversations,
+            messages,
+            /// Translators: Label for in-app
+            /// notification. String substitution is the name
+            /// of the destination folder.
+            ngettext(
+                "Conversation moved to %s",
+                "Conversations moved to %s",
+                total
+            ).printf(Util.I18n.to_folder_display_name(dest)),
+            undone_tooltip
+        );
     }
 
     public async void move_messages_special(Gale.Folder source,
@@ -898,13 +963,90 @@ internal class Application.Controller :
         }
     }
 
-    public async void delete_conversations(Gale.FolderSupport.Remove target,
+    /**
+     * Adds labels to and removes them from conversations.
+     *
+     * This affects all email in the conversations, like Gmail does. It
+     * may only be used if the account supports labels.
+     */
+    public async void label_conversations(Gale.Folder location,
+                                          Gee.Collection<Gale.App.Conversation> conversations,
+                                          Gee.Collection<Gale.EmailLabel> to_add,
+                                          Gee.Collection<Gale.EmailLabel> to_remove)
+        throws GLib.Error {
+        AccountContext? context = this.accounts.get(location.account.information);
+        if (context != null) {
+            string executed_label;
+            if (to_add.size == 1 && to_remove.is_empty) {
+                /// Translators: Label for in-app notification. String
+                /// substitution is the name of the label.
+                executed_label = ngettext(
+                    "Conversation labelled as %s",
+                    "Conversations labelled as %s",
+                    conversations.size
+                ).printf(Gale.Collection.first(to_add).display_name);
+            } else if (to_add.is_empty && to_remove.size == 1) {
+                /// Translators: Label for in-app notification. String
+                /// substitution is the name of the label.
+                executed_label = ngettext(
+                    "Conversation un-labelled as %s",
+                    "Conversations un-labelled as %s",
+                    conversations.size
+                ).printf(Gale.Collection.first(to_remove).display_name);
+            } else {
+                /// Translators: Label for in-app notification, shown
+                /// when several labels were added or removed at once.
+                executed_label = ngettext(
+                    "Labels of conversation changed",
+                    "Labels of conversations changed",
+                    conversations.size
+                );
+            }
+            yield context.commands.execute(
+                new LabelEmailCommand(
+                    location,
+                    conversations,
+                    to_all_email_ids(conversations),
+                    to_add,
+                    to_remove,
+                    executed_label,
+                    /// Translators: Label for in-app notification, shown
+                    /// after undoing a change of labels.
+                    ngettext(
+                        "Labels of conversation restored",
+                        "Labels of conversations restored",
+                        conversations.size
+                    )
+                ),
+                context.cancellable
+            );
+        }
+    }
+
+    public async void delete_conversations(Gale.FolderSupport.Remove? target,
                                            Gee.Collection<Gale.App.Conversation> conversations)
         throws GLib.Error {
-        var messages = target.properties.is_virtual
-            ? to_all_email_ids(conversations)
-            : to_in_folder_email_ids(conversations);
-        yield delete_messages(target, conversations, messages);
+        var commands = new Gee.LinkedList<EmailCommand>();
+        foreach (var group in
+                 group_by_location(target, conversations).entries) {
+            var removable = group.key as Gale.FolderSupport.Remove;
+            AccountContext? context = this.accounts.get(
+                group.key.account.information
+            );
+            if (removable != null && context != null) {
+                commands.add(
+                    new_delete_command(
+                        context,
+                        removable,
+                        group.value,
+                        removable.properties.is_virtual
+                        ? to_all_email_ids(group.value)
+                        : to_in_folder_email_ids(group.value)
+                    )
+                );
+            }
+        }
+        yield execute_commands(commands);
     }
 
     public async void delete_messages(Gale.FolderSupport.Remove target,
@@ -913,14 +1055,24 @@ internal class Application.Controller :
         throws GLib.Error {
         AccountContext? context = this.accounts.get(target.account.information);
         if (context != null) {
-            Command command = new DeleteEmailCommand(
-                target, conversations, messages
+            yield context.commands.execute(
+                new_delete_command(context, target, conversations, messages),
+                context.cancellable
             );
-            command.executed.connect(
-                () => context.controller_stack.email_removed(target, messages)
-            );
-            yield context.commands.execute(command, context.cancellable);
         }
+    }
+
+    private EmailCommand
+        new_delete_command(AccountContext context,
+                           Gale.FolderSupport.Remove target,
+                           Gee.Collection<Gale.App.Conversation> conversations,
+                           Gee.Collection<Gale.EmailIdentifier> messages) {
+        var command = new DeleteEmailCommand(target, conversations, messages);
+        command.executed.connect(() => {
+                context.controller_stack.email_removed(target, messages);
+                this.shared_commands.email_removed(target, messages);
+            });
+        return command;
     }
 
     public async void empty_folder(Gale.Folder target)
@@ -937,12 +1089,14 @@ internal class Application.Controller :
             }
 
             Command command = new EmptyFolderCommand(emptyable);
-            command.executed.connect(
-                // Not quite accurate, but close enough
-                () => context.controller_stack.folders_removed(
-                    Gale.Collection.single(emptyable)
-                )
-            );
+            command.executed.connect(() => {
+                    // Not quite accurate, but close enough
+                    var emptied = Gale.Collection.single<Gale.Folder>(
+                        emptyable
+                    );
+                    context.controller_stack.folders_removed(emptied);
+                    this.shared_commands.folders_removed(emptied);
+                });
             yield context.commands.execute(command, context.cancellable);
         }
     }
@@ -955,6 +1109,32 @@ internal class Application.Controller :
     /** Returns a read-only collection of contexts each active account. */
     internal Gee.Collection<AccountContext> get_account_contexts() {
         return this.accounts.values.read_only_view;
+    }
+
+    /**
+     * Returns the account for writing new messages, if there is any.
+     *
+     * Use this if it isn't obvious from what someone is looking at. This
+     * is the first one in the order that can be set for accounts.
+     */
+    internal AccountContext? get_default_account_context() {
+        AccountContext? first = null;
+        foreach (var context in this.accounts.values) {
+            if (first == null ||
+                Gale.AccountInformation.compare_ascending(
+                    context.account.information, first.account.information
+                ) < 0) {
+                first = context;
+            }
+        }
+        return first;
+    }
+
+    /** Returns the stack that a command was executed on, if known. */
+    internal AccountContext? get_context_for_commands(CommandStack stack) {
+        return Gale.traverse(this.accounts.values).first_matching(
+            (context) => context.commands == stack
+        );
     }
 
     internal void register_window(MainWindow window) {
@@ -1126,6 +1306,7 @@ internal class Application.Controller :
 
             // Guard against trying to close the account twice
             this.accounts.unset(account.information);
+            this.shared_commands.account_removed(account);
 
             this.database_manager.remove_account(account);
 
@@ -1485,12 +1666,15 @@ internal class Application.Controller :
 
             // Notify the command stack that folders have gone away
             account_context.controller_stack.folders_removed(unavailable);
+            this.shared_commands.folders_removed(unavailable);
         }
     }
 
     /** Clears new message counts in notification plugin contexts. */
-    internal void clear_new_messages(Gale.Folder source,
+    internal void clear_new_messages(Gale.Folder location,
                                      Gee.Set<Gale.App.Conversation> visible) {
+        Gale.Folder source =
+            Gale.InboxCategoryFolder.get_actual_folder(location);
         foreach (MainWindow window in this.application.get_main_windows()) {
             window.folder_list.set_has_new(source, false);
         }
@@ -1600,9 +1784,10 @@ internal class Application.Controller :
                          Gale.Email sent) {
         /// Translators: The label for an in-app notification.
         string message = _("Email sent");
-        var toast = new Adw.Toast(message);
-        toast.timeout = application.config.brief_notification_duration;
         foreach (MainWindow window in this.application.get_main_windows()) {
+            // A toast can only be in one window
+            var toast = new Adw.Toast(message);
+            toast.timeout = application.config.brief_notification_duration;
             window.add_toast(toast);
         }
 
@@ -1615,11 +1800,79 @@ internal class Application.Controller :
         }
     }
 
+    /**
+     * Returns conversations by the folder they are in.
+     *
+     * If a location is given, then this is for all of them.
+     */
+    private Gee.Map<Gale.Folder,Gee.Collection<Gale.App.Conversation>>
+        group_by_location(Gale.Folder? location,
+                          Gee.Collection<Gale.App.Conversation> conversations) {
+        var groups = new Gee.HashMap<Gale.Folder,
+                                     Gee.Collection<Gale.App.Conversation>>();
+        if (location != null) {
+            groups.set(location, conversations);
+        } else {
+            foreach (var conversation in conversations) {
+                var group = groups.get(conversation.base_folder);
+                if (group == null) {
+                    group = new Gee.LinkedList<Gale.App.Conversation>();
+                    groups.set(conversation.base_folder, group);
+                }
+                group.add(conversation);
+            }
+        }
+        return groups;
+    }
+
+    /** Executes commands, one for each account, as a single step. */
+    private async void execute_commands(Gee.List<EmailCommand> commands)
+        throws GLib.Error {
+        if (commands.size == 1) {
+            AccountContext context = this.accounts.get(
+                commands[0].location.account.information
+            );
+            yield context.commands.execute(commands[0], context.cancellable);
+        } else if (!commands.is_empty) {
+            var grouped = new GroupedEmailCommand();
+            foreach (var command in commands) {
+                AccountContext context = this.accounts.get(
+                    command.location.account.information
+                );
+                grouped.add(command, context.cancellable);
+            }
+            grouped.failed.connect((command, error) => {
+                    report_problem(
+                        new Gale.AccountProblemReport(
+                            command.location.account.information, error
+                        )
+                    );
+                });
+            yield this.shared_commands.execute(grouped, null);
+        }
+    }
+
     private Gee.Collection<Gale.EmailIdentifier>
         to_in_folder_email_ids(Gee.Collection<Gale.App.Conversation> conversations) {
         Gee.Collection<Gale.EmailIdentifier> messages =
             new Gee.LinkedList<Gale.EmailIdentifier>();
         foreach (Gale.App.Conversation conversation in conversations) {
+            var category = conversation.base_folder as Gale.InboxCategoryFolder;
+            if (category != null) {
+                // Messages of a conversation can be in different
+                // categories, but e.g. archiving only some of them
+                // would leave it in the inbox
+                foreach (Gale.Email email in
+                         conversation.get_emails(RECV_DATE_ASCENDING)) {
+                    if (conversation.is_in_base_folder(email.id) ||
+                        conversation.is_in_folder(
+                            email.id, category.inbox.path
+                        )) {
+                        messages.add(email.id);
+                    }
+                }
+                continue;
+            }
             foreach (Gale.Email email in
                      conversation.get_emails(RECV_DATE_ASCENDING, IN_FOLDER)) {
                 messages.add(email.id);
@@ -1819,7 +2072,7 @@ internal class Application.Controller :
 internal class Application.ControllerCommandStack : CommandStack {
 
 
-    private EmailCommand? last_executed = null;
+    private Command? last_executed = null;
     private Gale.TimeoutManager last_executed_timeout;
 
 
@@ -1838,7 +2091,10 @@ internal class Application.ControllerCommandStack : CommandStack {
         // Guard against things like Delete being held down by only
         // executing a command if it is different to the last one.
         if (this.last_executed == null || !this.last_executed.equal_to(target)) {
-            this.last_executed = target as EmailCommand;
+            this.last_executed = (
+                (target is EmailCommand || target is GroupedEmailCommand)
+                ? target : null
+            );
             this.last_executed_timeout.start();
             yield base.execute(target, cancellable);
         }
@@ -1870,12 +2126,31 @@ internal class Application.ControllerCommandStack : CommandStack {
         Gee.Iterator<Command> commands = this.undo_stack.iterator();
         while (commands.next()) {
             EmailCommand? email = commands.get() as EmailCommand;
-            if (email != null) {
-                if (email.folders_removed(removed) == REMOVE) {
+            GroupedEmailCommand? grouped =
+                commands.get() as GroupedEmailCommand;
+            if ((email != null && email.folders_removed(removed) == REMOVE) ||
+                (grouped != null && grouped.folders_removed(removed) == REMOVE)) {
+                commands.remove();
+            }
+        }
+    }
+
+    /** Notifies the stack that an account was closed. */
+    internal void account_removed(Gale.Account account) {
+        foreach (var stack in new Gee.Deque<Command>[] {
+                this.undo_stack, this.redo_stack }) {
+            Gee.Iterator<Command> commands = stack.iterator();
+            while (commands.next()) {
+                GroupedEmailCommand? grouped =
+                    commands.get() as GroupedEmailCommand;
+                if (grouped != null &&
+                    grouped.account_removed(account) == REMOVE) {
                     commands.remove();
                 }
             }
         }
+        this.can_undo = !this.undo_stack.is_empty;
+        this.can_redo = !this.redo_stack.is_empty;
     }
 
     /**
@@ -1894,10 +2169,13 @@ internal class Application.ControllerCommandStack : CommandStack {
         Gee.Iterator<Command> commands = this.undo_stack.iterator();
         while (commands.next()) {
             EmailCommand? email = commands.get() as EmailCommand;
-            if (email != null) {
-                if (email.email_removed(location, targets) == REMOVE) {
-                    commands.remove();
-                }
+            GroupedEmailCommand? grouped =
+                commands.get() as GroupedEmailCommand;
+            if ((email != null &&
+                 email.email_removed(location, targets) == REMOVE) ||
+                (grouped != null &&
+                 grouped.email_removed(location, targets) == REMOVE)) {
+                commands.remove();
             }
         }
     }
@@ -1948,6 +2226,14 @@ public abstract class Application.EmailCommand : Command {
     public Gee.Collection<Gale.EmailIdentifier> email {
         get; private set;
     }
+
+    /**
+     * Determines if this was applied to the selected conversations.
+     *
+     * If not, undoing the command should not select them either. This
+     * is set by the main window when the command is executed.
+     */
+    public bool is_selection { get; internal set; default = true; }
 
     private Gee.Collection<Gale.App.Conversation> mutable_conversations;
     private Gee.Collection<Gale.EmailIdentifier> mutable_email;
@@ -2003,7 +2289,9 @@ public abstract class Application.EmailCommand : Command {
         Gee.Collection<Gale.Folder> removed
     ) {
         return (
-            this.location in removed
+            Gale.InboxCategoryFolder.get_actual_folder(
+                this.location
+            ) in removed
             ? StateChangePolicy.REMOVE
             : StateChangePolicy.IGNORE
         );
@@ -2025,7 +2313,8 @@ public abstract class Application.EmailCommand : Command {
         Gee.Collection<Gale.EmailIdentifier> targets
     ) {
         StateChangePolicy ret = IGNORE;
-        if (this.location == location) {
+        if (Gale.InboxCategoryFolder.get_actual_folder(this.location) ==
+            Gale.InboxCategoryFolder.get_actual_folder(location)) {
             // Any removed email should have already been removed from
             // their conversations by the time we here, so just remove
             // any conversations that don't have any messages left.
@@ -2050,6 +2339,228 @@ public abstract class Application.EmailCommand : Command {
             }
         }
         return ret;
+    }
+
+}
+
+
+/**
+ * Applies to conversations of several accounts, as a single step.
+ *
+ * This has one command for each account. If some of these fail, the
+ * others still take effect and can be undone.
+ */
+internal class Application.GroupedEmailCommand : Command {
+
+
+    private enum Operation { EXECUTE, UNDO, REDO; }
+
+
+    private class Part {
+
+        public EmailCommand command;
+        public GLib.Cancellable? cancellable;
+        public GLib.Error? error = null;
+        public bool is_undone = false;
+
+        public Part(EmailCommand command, GLib.Cancellable? cancellable) {
+            this.command = command;
+            this.cancellable = cancellable;
+        }
+
+    }
+
+
+    public override bool can_undo {
+        get { return Gale.traverse(this.parts).any(p => p.command.can_undo); }
+    }
+
+    public override bool can_redo {
+        get { return Gale.traverse(this.parts).any(p => p.command.can_redo); }
+    }
+
+    /** The commands that have not failed, one for each account. */
+    public Gee.Collection<EmailCommand> commands {
+        owned get {
+            return Gale.traverse(this.parts).map<EmailCommand>(
+                p => p.command
+            ).to_array_list();
+        }
+    }
+
+    private Gee.List<Part> parts = new Gee.LinkedList<Part>();
+
+
+    /**
+     * Emitted when only some of the commands have failed.
+     *
+     * If all of them do, that is an error of this command instead.
+     */
+    public signal void failed(EmailCommand command, GLib.Error error);
+
+
+    /** Determines if any of the commands are for the given account. */
+    public bool is_for(Gale.Account account) {
+        return Gale.traverse(this.parts).any(
+            (part) => part.command.location.account == account
+        );
+    }
+
+    /**
+     * Adds the command for an account.
+     *
+     * The cancellable should be that of the account, and is used when
+     * executing, undoing and redoing it.
+     */
+    public void add(EmailCommand command, GLib.Cancellable? cancellable) {
+        this.parts.add(new Part(command, cancellable));
+        // These are for all conversations already
+        this.executed_label = command.executed_label;
+        this.executed_notification_brief = command.executed_notification_brief;
+        this.undone_label = command.undone_label;
+    }
+
+    public override void executed() {
+        foreach (var part in this.parts) {
+            part.command.executed();
+        }
+    }
+
+    public override void undone() {
+        foreach (var part in this.parts) {
+            part.command.undone();
+        }
+    }
+
+    public override void redone() {
+        foreach (var part in this.parts) {
+            part.command.redone();
+        }
+    }
+
+    public override async void execute(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        yield run(EXECUTE);
+    }
+
+    public override async void undo(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        yield run(UNDO);
+    }
+
+    public override async void redo(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        yield run(REDO);
+    }
+
+    public override bool equal_to(Command other) {
+        var other_grouped = other as GroupedEmailCommand;
+        if (other_grouped == null ||
+            other_grouped.parts.size != this.parts.size) {
+            return false;
+        }
+        foreach (var part in this.parts) {
+            if (!Gale.traverse(other_grouped.parts).any(
+                    p => part.command.equal_to(p.command))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    internal EmailCommand.StateChangePolicy
+        folders_removed(Gee.Collection<Gale.Folder> removed) {
+        return remove_parts(p => p.command.folders_removed(removed) == REMOVE);
+    }
+
+    internal EmailCommand.StateChangePolicy
+        email_removed(Gale.Folder location,
+                      Gee.Collection<Gale.EmailIdentifier> targets) {
+        return remove_parts(p => (
+            // Others may have email with equal identifiers
+            p.command.location.account == location.account &&
+            p.command.email_removed(location, targets) == REMOVE
+        ));
+    }
+
+    internal EmailCommand.StateChangePolicy
+        account_removed(Gale.Account account) {
+        return remove_parts(p => p.command.location.account == account);
+    }
+
+    private EmailCommand.StateChangePolicy
+        remove_parts(owned Gee.Predicate<Part> is_removed) {
+        var iter = this.parts.iterator();
+        while (iter.next()) {
+            if (is_removed(iter.get())) {
+                iter.remove();
+            }
+        }
+        return (
+            this.parts.is_empty
+            ? EmailCommand.StateChangePolicy.REMOVE
+            : EmailCommand.StateChangePolicy.IGNORE
+        );
+    }
+
+    /**
+     * Runs all commands at the same time.
+     *
+     * Otherwise an account that is slow or offline would keep the
+     * others waiting.
+     */
+    private async void run(Operation operation) throws GLib.Error {
+        var running = new Gee.LinkedList<Part>();
+        running.add_all(this.parts);
+        var barrier = new Gale.Nonblocking.CountingSemaphore(null);
+        foreach (var part in running) {
+            barrier.acquire();
+            this.run_part.begin(part, operation, (obj, res) => {
+                    this.run_part.end(res);
+                    barrier.blind_notify();
+                });
+        }
+        yield barrier.wait_async();
+
+        var errors = new Gee.LinkedList<Part>();
+        foreach (var part in running) {
+            if (part.error != null) {
+                errors.add(part);
+                this.parts.remove(part);
+            }
+        }
+        if (errors.size == running.size && !errors.is_empty) {
+            throw errors[0].error;
+        }
+        foreach (var part in errors) {
+            failed(part.command, part.error);
+        }
+    }
+
+    private async void run_part(Part part, Operation operation) {
+        part.error = null;
+        try {
+            switch (operation) {
+            case EXECUTE:
+                yield part.command.execute(part.cancellable);
+                break;
+            case UNDO:
+                if (part.command.can_undo) {
+                    yield part.command.undo(part.cancellable);
+                    part.is_undone = true;
+                }
+                break;
+            case REDO:
+                // Not all servers support undoing everything
+                if (part.is_undone) {
+                    yield part.command.redo(part.cancellable);
+                    part.is_undone = false;
+                }
+                break;
+            }
+        } catch (GLib.Error err) {
+            part.error = err;
+        }
     }
 
 }
@@ -2153,7 +2664,8 @@ private abstract class Application.RevokableCommand : EmailCommand {
         set_revokable(null);
     }
 
-    protected abstract async Gale.Revokable
+    /** Carries out the command, returning null if nothing was changed. */
+    protected abstract async Gale.Revokable?
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error;
 
@@ -2223,7 +2735,7 @@ private class Application.MoveEmailCommand : RevokableCommand {
         );
     }
 
-    protected override async Gale.Revokable
+    protected override async Gale.Revokable?
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error {
         bool open = false;
@@ -2318,7 +2830,7 @@ private class Application.ArchiveEmailCommand : RevokableCommand {
         );
     }
 
-    protected override async Gale.Revokable
+    protected override async Gale.Revokable?
         execute_impl(GLib.Cancellable cancellable)
         throws GLib.Error {
         bool open = false;
@@ -2339,6 +2851,59 @@ private class Application.ArchiveEmailCommand : RevokableCommand {
                 }
             }
         }
+    }
+
+}
+
+
+private class Application.LabelEmailCommand : RevokableCommand {
+
+
+    private Gee.Collection<Gale.EmailLabel> to_add;
+    private Gee.Collection<Gale.EmailLabel> to_remove;
+
+
+    public LabelEmailCommand(Gale.Folder location,
+                             Gee.Collection<Gale.App.Conversation> conversations,
+                             Gee.Collection<Gale.EmailIdentifier> messages,
+                             Gee.Collection<Gale.EmailLabel> to_add,
+                             Gee.Collection<Gale.EmailLabel> to_remove,
+                             string? executed_label = null,
+                             string? undone_label = null) {
+        base(location, conversations, messages);
+        this.to_add = to_add;
+        this.to_remove = to_remove;
+
+        this.executed_label = executed_label;
+        this.undone_label = undone_label;
+    }
+
+    public override bool equal_to(Command other) {
+        if (!base.equal_to(other)) {
+            return false;
+        }
+        var other_label = (LabelEmailCommand) other;
+        return (
+            this.to_add.size == other_label.to_add.size &&
+            this.to_remove.size == other_label.to_remove.size &&
+            this.to_add.contains_all(other_label.to_add) &&
+            this.to_remove.contains_all(other_label.to_remove)
+        );
+    }
+
+    protected override async Gale.Revokable?
+        execute_impl(GLib.Cancellable cancellable)
+        throws GLib.Error {
+        var account = this.location.account as Gale.AccountSupport.Labels;
+        if (account == null) {
+            throw new Gale.EngineError.UNSUPPORTED(
+                "Account does not support labels: %s",
+                this.location.account.to_string()
+            );
+        }
+        return yield account.change_email_labels(
+            this.email, this.to_add, this.to_remove, cancellable
+        );
     }
 
 }

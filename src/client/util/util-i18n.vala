@@ -310,4 +310,11 @@ namespace Util.I18n {
         }
     }
 
+    /** Returns the name for the inboxes of all accounts together. */
+    public unowned string get_all_inboxes_name() {
+        /// Translators: Name of the list of email in the inboxes of all
+        /// accounts, shown in the folder list and as window title
+        return _("All Inboxes");
+    }
+
 }

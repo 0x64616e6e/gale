@@ -26,6 +26,83 @@ namespace Util.Gtk {
     }
 
     /**
+     * Wraps a toast's title if there is little room for it.
+     *
+     * Adwaita only ellipsizes it, so in a narrow window the part that
+     * says what has happened would often be missing.
+     */
+    public void wrap_toast_title(Adw.Toast toast, global::Gtk.Widget overlay) {
+        const int NARROW_WIDTH = 500;
+        string? title = toast.title;
+        if (title == null || overlay.get_width() >= NARROW_WIDTH) {
+            return;
+        }
+        var label = new global::Gtk.Label(title);
+        label.xalign = 0;
+        label.wrap = true;
+        label.wrap_mode = WORD_CHAR;
+        // Leaves enough room for the label of its button
+        label.max_width_chars = 22;
+        label.lines = 4;
+        label.ellipsize = END;
+        label.add_css_class("heading");
+        // Adwaita only does this for its own titles
+        label.map.connect((widget) => {
+            // Not using the local variable, that would keep it alive
+            ((global::Gtk.Label) widget).announce(title, MEDIUM);
+        });
+        toast.custom_title = label;
+    }
+
+    /**
+     * Makes sure the right button of confirmation dialogs is focused.
+     *
+     * Alert dialogs change their layout just after being shown in a
+     * small window. The focus then ends up on another button than the
+     * default one, such as that for deleting something, or when the
+     * window is resized later, on none at all.
+     */
+    public void keep_alert_dialog_focus(Adw.ApplicationWindow window) {
+        window.notify["visible-dialog"].connect((obj, param) => {
+            focus_alert_dialog.begin((Adw.ApplicationWindow) obj, true);
+        });
+        window.notify["focus-widget"].connect((obj, param) => {
+            focus_alert_dialog.begin((Adw.ApplicationWindow) obj, false);
+        });
+    }
+
+    private async void focus_alert_dialog(Adw.ApplicationWindow window,
+                                          bool is_new) {
+        var dialog = window.visible_dialog as Adw.AlertDialog;
+        // Those with an extra child have something else to focus
+        if (dialog == null || dialog.extra_child != null) {
+            return;
+        }
+
+        // Let the dialog finish changing its layout
+        GLib.Idle.add(focus_alert_dialog.callback);
+        yield;
+
+        if (window.visible_dialog != dialog || !dialog.get_mapped()) {
+            return;
+        }
+        global::Gtk.Widget? focus = window.get_focus();
+        // The text can also be focused, to scroll it
+        bool is_lost = !(
+            focus is global::Gtk.Button ||
+            focus is global::Gtk.Label ||
+            focus is global::Gtk.ScrolledWindow
+        );
+        if (dialog.default_widget != null) {
+            if (is_new || is_lost) {
+                dialog.default_widget.grab_focus();
+            }
+        } else if (is_lost) {
+            dialog.child_focus(TAB_FORWARD);
+        }
+    }
+
+    /**
      * Removes a popover that was created for a single use.
      *
      * Signal handlers connected to it often refer to the popover

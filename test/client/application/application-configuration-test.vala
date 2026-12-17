@@ -12,6 +12,7 @@ public class Application.ConfigurationTest : TestCase {
     public ConfigurationTest() {
         base("ConfigurationTest");
         add_test("desktop_environment", desktop_environment);
+        add_test("inbox_category", inbox_category);
     }
 
     public override void set_up() {
@@ -30,6 +31,19 @@ public class Application.ConfigurationTest : TestCase {
         Environment.set_variable("XDG_CURRENT_DESKTOP", "Unity", true);
         assert(this.test_config.desktop_environment ==
                Configuration.DesktopEnvironment.UNITY);
+    }
+
+    public void inbox_category() throws Error {
+        assert_null(this.test_config.get_inbox_category("a"));
+
+        this.test_config.set_inbox_category("a", "social");
+        this.test_config.set_inbox_category("b", "updates");
+        assert_equal(this.test_config.get_inbox_category("a"), "social");
+        assert_equal(this.test_config.get_inbox_category("b"), "updates");
+
+        this.test_config.set_inbox_category("a", null);
+        assert_null(this.test_config.get_inbox_category("a"));
+        assert_equal(this.test_config.get_inbox_category("b"), "updates");
     }
 
 }

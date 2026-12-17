@@ -305,6 +305,14 @@ internal class Gale.GmailApi.CategoryFolder : Gale.InboxCategoryFolder,
         this._properties.set_unread(unread);
     }
 
+    /** Lets any fetching of older mail that failed be tried again. */
+    internal void retry_older() {
+        if (this.older.has_failed) {
+            this.older.has_failed = false;
+            notify_property("may-have-older-email");
+        }
+    }
+
     internal void notify_online_changed() {
         if (this.open_count > 0 && this._account.is_online) {
             notify_opened(

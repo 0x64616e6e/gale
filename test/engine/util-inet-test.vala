@@ -12,6 +12,8 @@ class Gale.Inet.Test : TestCase {
         add_test("is_valid_display_host_dns", is_valid_display_host_dns);
         add_test("is_valid_display_host_ipv4", is_valid_display_host_ipv4);
         add_test("is_valid_display_host_ipv6", is_valid_display_host_ipv6);
+        add_test("is_public_host", is_public_host_test);
+        add_test("is_public_address", is_public_address_test);
     }
 
     public void is_valid_display_host_dns() throws Error {
@@ -56,6 +58,48 @@ class Gale.Inet.Test : TestCase {
 
         assert(!is_valid_display_host("1200::AB00:1234::2552:7777:1313"));
         assert(!is_valid_display_host("1200:0000:AB00:1234:O000:2552:7777:1313"));
+    }
+
+    public void is_public_host_test() throws Error {
+        assert_true(is_public_host("example.com"));
+        assert_true(is_public_host("Example.COM."));
+        assert_true(is_public_host("a-b.c_d.example"));
+        assert_true(is_public_host("über.example"));
+        assert_true(is_public_host("8.8.8.8"));
+        assert_true(is_public_host("2001:4860:4860::8888"));
+
+        assert_false(is_public_host(""));
+        assert_false(is_public_host("."));
+        assert_false(is_public_host("printer"));
+        assert_false(is_public_host("a..example"));
+        assert_false(is_public_host("-a.example"));
+        assert_false(is_public_host("a b.example"));
+        assert_false(is_public_host("fritz.lan"));
+        assert_false(is_public_host("1.2.3"));
+        assert_false(is_public_host("192.168.0.1."));
+    }
+
+    public void is_public_address_test() throws Error {
+        string[] valid = { "1.1.1.1", "172.32.0.1", "100.128.0.1", "2606:4700::1111" };
+        foreach (string address in valid) {
+            assert_true(
+                is_public_address(new GLib.InetAddress.from_string(address)),
+                address
+            );
+        }
+        string[] invalid = {
+            "0.0.0.0", "10.0.0.1", "127.0.0.2", "169.254.1.1", "172.31.0.1",
+            "192.168.0.1", "100.64.0.1", "224.0.0.1", "255.255.255.255",
+            "198.18.0.1", "::", "::1", "fe80::1", "fc00::1", "fd12::1",
+            "ff02::1", "::ffff:8.8.8.8", "64:ff9b::a00:1", "2002:a00:1::1",
+            "2001::1", "2001:db8::1"
+        };
+        foreach (string address in invalid) {
+            assert_false(
+                is_public_address(new GLib.InetAddress.from_string(address)),
+                address
+            );
+        }
     }
 
 }

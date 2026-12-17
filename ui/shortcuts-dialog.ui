@@ -61,8 +61,14 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Label or move conversations</property>
-            <property name="accelerator">&lt;Control&gt;b &lt;Control&gt;m</property>
+            <property name="title" translatable="yes" context="shortcut window">Label conversations</property>
+            <property name="accelerator">&lt;Control&gt;b</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Move conversations</property>
+            <property name="accelerator">&lt;Control&gt;m</property>
           </object>
         </child>
         <child>
@@ -114,6 +120,18 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Find the next occurrence</property>
+            <property name="accelerator">&lt;Control&gt;g</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Find the previous occurrence</property>
+            <property name="accelerator">&lt;Control&gt;&lt;Shift&gt;g</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
             <property name="title" translatable="yes" context="shortcut window">Select previous conversation</property>
             <property name="accelerator">&lt;Control&gt;Page_Up &lt;Alt&gt;Up</property>
           </object>
@@ -140,6 +158,24 @@
           <object class="AdwShortcutsItem">
             <property name="title" translatable="yes" context="shortcut window">Select Inbox</property>
             <property name="accelerator">&lt;Alt&gt;1...9</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Select all inboxes</property>
+            <property name="accelerator">&lt;Alt&gt;0</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Next inbox category</property>
+            <property name="accelerator">&lt;Control&gt;Tab</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Previous inbox category</property>
+            <property name="accelerator">&lt;Control&gt;&lt;Shift&gt;Tab</property>
           </object>
         </child>
         <child>
@@ -346,8 +382,14 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title" translatable="yes" context="shortcut window">Label or move conversations</property>
-            <property name="accelerator">l v</property>
+            <property name="title" translatable="yes" context="shortcut window">Label conversations</property>
+            <property name="accelerator">l</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Move conversations</property>
+            <property name="accelerator">v</property>
           </object>
         </child>
         <child>
@@ -378,6 +420,18 @@
           <object class="AdwShortcutsItem">
             <property name="title" translatable="yes" context="shortcut window">Select next conversation</property>
             <property name="accelerator">j</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Next inbox category</property>
+            <property name="accelerator">grave</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Previous inbox category</property>
+            <property name="accelerator">asciitilde</property>
           </object>
         </child>
       </object>

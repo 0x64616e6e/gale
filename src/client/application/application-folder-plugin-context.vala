@@ -38,7 +38,7 @@ internal class Application.FolderPluginContext :
         Gale.Folder? folder = this.globals.folders.to_engine_folder(selected);
         if (folder != null) {
             foreach (MainWindow main in this.application.get_main_windows()) {
-                if (main.selected_folder == folder) {
+                if (main.selected_actual_folder == folder) {
                     main.conversation_list_info_bars.add(
                         new Components.InfoBar.for_plugin(
                             info_bar,
@@ -56,7 +56,7 @@ internal class Application.FolderPluginContext :
         Gale.Folder? folder = this.globals.folders.to_engine_folder(selected);
         if (folder != null) {
             foreach (MainWindow main in this.application.get_main_windows()) {
-                if (main.selected_folder == folder) {
+                if (main.selected_actual_folder == folder) {
                     // XXX implement this
                     //main.conversation_list_info_bars.remove(
                     //    XXX

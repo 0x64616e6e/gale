@@ -25,6 +25,9 @@
             <property name="tooltip_text" translatable="yes">Select all attachments</property>
             <property name="icon_name">edit-select-all-symbolic</property>
             <property name="action_name">cap.select-all</property>
+            <accessibility>
+              <property name="label" translatable="yes">Select all attachments</property>
+            </accessibility>
           </object>
         </child>
         <child>
@@ -32,6 +35,9 @@
             <property name="tooltip_text" translatable="yes">Remove selected attachments</property>
             <property name="icon_name">list-remove-symbolic</property>
             <property name="action_name">cap.remove-selected</property>
+            <accessibility>
+              <property name="label" translatable="yes">Remove selected attachments</property>
+            </accessibility>
           </object>
         </child>
         <child>
@@ -39,6 +45,9 @@
             <property name="tooltip_text" translatable="yes">Save selected attachments</property>
             <property name="icon_name">document-save-symbolic</property>
             <property name="action_name">cap.save-selected</property>
+            <accessibility>
+              <property name="label" translatable="yes">Save selected attachments</property>
+            </accessibility>
           </object>
         </child>
         <child>
@@ -46,6 +55,9 @@
             <property name="tooltip_text" translatable="yes">Open selected attachments</property>
             <property name="icon_name">document-open-symbolic</property>
             <property name="action_name">cap.open-selected</property>
+            <accessibility>
+              <property name="label" translatable="yes">Open selected attachments</property>
+            </accessibility>
           </object>
         </child>
       </object>

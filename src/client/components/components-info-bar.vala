@@ -12,6 +12,8 @@
 public class Components.InfoBar : Gtk.Box {
     public const int RESPONSE_CLOSE = -7;
 
+    private const string RESPONSE_KEY = "gale-info-bar-response";
+
     public signal void response(int response_id);
     /**
      * A short, human-readable status message.
@@ -130,15 +132,20 @@ public class Components.InfoBar : Gtk.Box {
                            "visible",
                            BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
 
-        plugin.notify["status"].connect(
-            () => { this.status.label = plugin.status; }
-            );
-        plugin.notify["description"].connect(
-            () => { this.description.label = plugin.description; }
-            );
+        // Don't use the parameter in these, see add_button
+        plugin.notify["status"].connect(() => {
+                if (this.plugin != null) {
+                    this.status.label = this.plugin.status;
+                }
+            });
+        plugin.notify["description"].connect(() => {
+                if (this.plugin != null && this.description != null) {
+                    this.description.label = this.plugin.description;
+                }
+            });
         plugin.notify["primary-button"].connect(
             () => { this.update_plugin_primary_button(); }
-            );
+        );
 
         var secondaries = plugin.secondary_buttons.bidir_list_iterator();
         bool has_prev = secondaries.last();
@@ -174,12 +181,17 @@ public class Components.InfoBar : Gtk.Box {
 
     public Gtk.Button add_button(string button_text, int response_id) {
         var button = new Gtk.Button.with_mnemonic(button_text);
-        button.clicked.connect(() => {
-            response(response_id);
-        });
+        // A closure using the parameter would keep this alive, and
+        // hence also the button
+        button.set_data<int>(RESPONSE_KEY, response_id);
+        button.clicked.connect(on_button_clicked);
         get_action_area().append(button);
         button.visible = true;
         return button;
+    }
+
+    private void on_button_clicked(Gtk.Button button) {
+        response(button.get_data<int>(RESPONSE_KEY));
     }
 
     private void update_plugin_primary_button() {

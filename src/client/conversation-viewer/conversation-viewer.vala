@@ -42,7 +42,7 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
     private Application.Configuration config;
 
     private Gee.Set<Gale.App.Conversation>? selection_while_composing = null;
-    private GLib.Cancellable? find_cancellable = null;
+    private bool was_selection_automatic = false;
 
     [GtkChild] public unowned Components.ConversationHeaderBar headerbar;
 
@@ -61,6 +61,8 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
     [GtkChild] private unowned Adw.StatusPage multiple_conversations_page;
     [GtkChild] private unowned Adw.Bin composer_page;
 
+    [GtkChild] private unowned Adw.WrapBox label_box;
+
     [GtkChild] private unowned Gtk.ScrolledWindow conversation_scroller;
 
     [GtkChild] internal unowned Gtk.SearchBar conversation_find_bar;
@@ -78,6 +80,13 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
 
     /* Emitted when a new conversation list was removed from this view. */
     public signal void conversation_removed(ConversationListBox list);
+
+    /** Emitted when the user activated one of the conversation's labels. */
+    public signal void label_activated(Gale.EmailLabel label);
+
+    /** Emitted when the user wants a label to be removed. */
+    public signal void label_removed(Gale.App.Conversation conversation,
+                                     Gale.EmailLabel label);
 
 
     static construct {
@@ -102,6 +111,10 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
         this.notify["compact"].connect(update_bottom_bar);
         this.notify["current-composer"].connect(update_bottom_bar);
         this.stack.notify["visible-child"].connect(update_bottom_bar);
+
+        var key = new Gtk.EventControllerKey();
+        key.key_pressed.connect(on_key_pressed);
+        add_controller(key);
     }
 
     ~ConversationViewer() {
@@ -123,6 +136,7 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
             // MainWindow or somewhere more appropriate
             ConversationList.View conversation_list = main_window.conversation_list_view;
             this.selection_while_composing = conversation_list.selected;
+            this.was_selection_automatic = conversation_list.is_selection_automatic;
             conversation_list.unselect_all();
 
             box.vanished.connect(on_composer_closed);
@@ -160,11 +174,6 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
         }
 
         if (kinetic) this.conversation_scroller.kinetic_scrolling = true;
-
-        // Set a minimal composer height
-        composer.set_size_request(
-            -1, this.conversation_scroller.get_height() / 3 * 2
-        );
     }
 
     /**
@@ -207,6 +216,23 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
     public void enable_find() {
         this.conversation_find_bar.set_search_mode(true);
         this.conversation_find_entry.grab_focus();
+    }
+
+    /**
+     * Shows the next or previous match when finding something.
+     *
+     * If nothing is being looked for, this shows the find entry.
+     */
+    public void find_next_match(bool is_forward) {
+        if (!this.conversation_find_bar.search_mode_enabled) {
+            enable_find();
+        } else if (this.current_list != null) {
+            if (is_forward) {
+                this.current_list.search.show_next_match.begin();
+            } else {
+                this.current_list.search.show_previous_match.begin();
+            }
+        }
     }
 
     /**
@@ -279,6 +305,9 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
         this.current_list = list;
         list.show();
 
+        list.conversation.labels_changed.connect(update_labels);
+        update_labels();
+
         // Manually create a Viewport with scroll_to_focus disabled so
         // changing focus (e.g. when an info bar closes) does not cause
         // jumpy scrolling when a row or its web_view is larger than the
@@ -305,6 +334,9 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
         if (this.current_list != null) {
             this.current_list.cancel_conversation_load();
             this.conversation_removed(this.current_list);
+            this.current_list.conversation.labels_changed.disconnect(
+                update_labels
+            );
             this.current_list = null;
         }
         return scrolled_child;
@@ -332,6 +364,72 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
         this.stack.set_visible_child(widget);
     }
 
+    /** Updates the chips to match the current conversation's labels. */
+    private void update_labels() {
+        var labels = new Gee.ArrayList<Gale.EmailLabel>();
+        if (this.current_list != null) {
+            labels.add_all_iterator(
+                this.current_list.conversation.get_labels().filter(
+                    (label) => label.is_shown_on_email
+                )
+            );
+        }
+
+        // Keep existing chips, so that the focus isn't lost
+        var window = get_root() as Gtk.Window;
+        Gtk.Widget? focus = window != null ? window.get_focus() : null;
+        bool had_focus = false;
+        Gtk.Widget? to_focus = null;
+        var chips = new Gee.HashMap<Gale.EmailLabel,Components.LabelChip>();
+        Gtk.Widget? child = this.label_box.get_first_child();
+        while (child != null) {
+            Gtk.Widget? next = child.get_next_sibling();
+            var chip = (Components.LabelChip) child;
+            if (chip.label in labels) {
+                chip.update();
+                chips.set(chip.label, chip);
+                if (!had_focus || to_focus == null) {
+                    to_focus = chip;
+                }
+            } else {
+                if (focus != null && focus.is_ancestor(chip)) {
+                    had_focus = true;
+                    to_focus = next;
+                }
+                this.label_box.remove(chip);
+            }
+            child = next;
+        }
+
+        Components.LabelChip? previous = null;
+        foreach (var label in labels) {
+            var chip = chips.get(label);
+            if (chip == null) {
+                chip = new_label_chip(label);
+                this.label_box.insert_child_after(chip, previous);
+            } else {
+                this.label_box.reorder_child_after(chip, previous);
+            }
+            previous = chip;
+        }
+        this.label_box.visible = !labels.is_empty;
+
+        if (had_focus && this.current_list != null) {
+            (to_focus ?? this.current_list).child_focus(TAB_FORWARD);
+        }
+    }
+
+    private Components.LabelChip new_label_chip(Gale.EmailLabel label) {
+        var chip = new Components.LabelChip(label);
+        chip.activated.connect((chip) => label_activated(chip.label));
+        chip.removed.connect((chip) => {
+                if (this.current_list != null) {
+                    label_removed(this.current_list.conversation, chip.label);
+                }
+            });
+        return chip;
+    }
+
     private void update_bottom_bar() {
         // A composer has its own actions, and needs the space
         var page = this.stack.visible_child;
@@ -346,14 +444,6 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
     private async void update_find_results() {
         ConversationListBox? list = this.current_list;
         if (list != null) {
-            if (this.find_cancellable != null) {
-                this.find_cancellable.cancel();
-            }
-            GLib.Cancellable cancellable = new GLib.Cancellable();
-            cancellable.cancelled.connect(() => {
-                    list.search.cancel();
-                });
-            this.find_cancellable = cancellable;
             try {
                 var query = get_find_search_query(
                     list.conversation.base_folder.account
@@ -446,16 +536,28 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
 
     [GtkCallback]
     private void on_find_next(Gtk.Widget source) {
-         if (this.current_list != null) {
-             this.current_list.search.show_next_match.begin();
-         }
+        find_next_match(true);
     }
 
     [GtkCallback]
     private void on_find_prev(Gtk.Widget source) {
-        if (this.current_list != null) {
-            this.current_list.search.show_previous_match.begin();
+        find_next_match(false);
+    }
+
+    private bool on_key_pressed(uint keyval,
+                                uint keycode,
+                                Gdk.ModifierType state) {
+        if (keyval == Gdk.Key.Escape && this.current_composer != null) {
+            // This discards the composer when it has the focus. If
+            // something else in here has it, it would otherwise go back
+            // to the conversation list, closing the composer as well.
+            this.current_composer.set_focus();
+            if (this.current_list != null) {
+                this.current_list.scroll_to_composer();
+            }
+            return Gdk.EVENT_STOP;
         }
+        return Gdk.EVENT_PROPAGATE;
     }
 
     private void on_composer_closed() {
@@ -477,7 +579,8 @@ public class ConversationViewer : Adw.Bin, Gale.BaseInterface {
                         );
                     } else {
                         conversation_list.select_conversations(
-                            this.selection_while_composing
+                            this.selection_while_composing,
+                            this.was_selection_automatic
                         );
                     }
 

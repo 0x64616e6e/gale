@@ -61,6 +61,7 @@ test_engine_sources = [
   'engine/imap-engine/imap-engine-generic-account-test.vala',
   'engine/mime/mime-content-type-test.vala',
   'engine/outbox/outbox-email-identifier-test.vala',
+  'engine/rfc822/rfc822-list-unsubscribe-test.vala',
   'engine/rfc822/rfc822-mailbox-address-test.vala',
   'engine/rfc822/rfc822-mailbox-addresses-test.vala',
   'engine/rfc822/rfc822-message-test.vala',
@@ -88,16 +89,23 @@ test_client_sources = [
   'client/accounts/accounts-service-information-widget-test.vala',
   'client/application/application-certificate-manager-test.vala',
   'client/application/application-client-test.vala',
+  'client/application/application-command-test.vala',
   'client/application/application-configuration-test.vala',
   'client/components/components-entry-undo-test.vala',
+  'client/components/components-release-test.vala',
   'client/components/components-validator-test.vala',
   'client/components/components-web-view-test-case.vala',
   'client/components/components-web-view-test.vala',
+  'client/composer/composer-link-popover-test.vala',
   'client/composer/composer-web-view-test.vala',
   'client/composer/composer-widget-test.vala',
+  'client/conversation-list/conversation-list-merged-model-test.vala',
+  'client/conversation-list/conversation-list-row-action-test.vala',
+  'client/conversation-viewer/conversation-unsubscriber-test.vala',
   'client/util/util-cache-test.vala',
   'client/util/util-email-test.vala',
   'client/util/util-js-test.vala',
+  'client/util/util-label-test.vala',
   'client/util/util-migrate-test.vala',
 
   'js/components-page-state-test.vala',
@@ -227,7 +235,9 @@ test_integration_bin = executable('test-integration',
 test(
   'engine-tests',
   test_engine_bin,
-  depends: [ engine_lib ]
+  depends: [ engine_lib ],
+  # Takes close to the default of 30 s even when nothing else is running
+  timeout: 120
 )
 test(
   'client-tests',

@@ -198,6 +198,14 @@ public class Gale.AccountInformation : BaseObject {
     public string signature { get; set; default = ""; }
 
     /**
+     * Specifies if signatures the service has should be used.
+     *
+     * This only has an effect if the account supports {@link
+     * AccountSupport.SendAs}, and if {@link use_signature} is not set.
+     */
+    public bool use_service_signature { get; set; default = true; }
+
+    /**
      * Location of the account's config directory.
      *
      * This directory is used to store small, per-account
@@ -298,6 +306,7 @@ public class Gale.AccountInformation : BaseObject {
         this.use_gmail_api = other.use_gmail_api;
         this.use_signature = other.use_signature;
         this.signature = other.signature;
+        this.use_service_signature = other.use_service_signature;
 
         this.incoming = new ServiceInformation.copy(other.incoming);
         this.outgoing = new ServiceInformation.copy(other.outgoing);
@@ -551,6 +560,7 @@ public class Gale.AccountInformation : BaseObject {
                 this.save_drafts == other.save_drafts &&
                 this.use_signature == other.use_signature &&
                 this.signature == other.signature &&
+                this.use_service_signature == other.use_service_signature &&
                 this.incoming.equal_to(other.incoming) &&
                 this.outgoing.equal_to(other.outgoing) &&
                 this.special_use_paths.size == other.special_use_paths.size &&

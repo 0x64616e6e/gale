@@ -67,6 +67,7 @@ public class Composer.Window : Adw.ApplicationWindow, Container {
         }
 
         notify["is-active"].connect(on_is_active_changed);
+        Util.Gtk.keep_alert_dialog_focus(this);
 
         // GTK would otherwise focus and select the contents of the
         // first entry

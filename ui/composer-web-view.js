@@ -14,6 +14,7 @@ let ComposerPageState = function() {
 };
 ComposerPageState.SPACE_CHAR_REGEX = /[\s]/i;
 ComposerPageState.WORD_CHAR_REGEX = /[\s\\'!"#$%&()*+,\-.\/:;<=>?@\[\]^_`{|}~\u2000-\u206F\u2E00-\u2E7F]/i;
+ComposerPageState.BLOCK_DISPLAY = ["block", "list-item", "table", "table-caption", "table-row"];
 ComposerPageState.QUOTE_MARKER = "\x7f"; // delete
 ComposerPageState.PROTOCOL_REGEX = /^(aim|apt|bitcoin|cvs|ed2k|ftp|file|finger|git|gtalk|http|https|irc|ircs|irc6|lastfm|ldap|ldaps|magnet|news|nntp|rsync|sftp|skype|smb|sms|svn|telnet|tftp|ssh|webcal|xmpp):/i;
 // Taken from Gale.HTML.URL_REGEX, without the inline modifier (?x)
@@ -30,6 +31,8 @@ ComposerPageState.prototype = {
         this.signaturePart = null;
         this.quotePart = null;
         this.focusedPart = null;
+        // What the signature looked like when it was last set
+        this.signatureHtml = "";
 
         this.selections = new Map();
         this.nextSelectionId = 0;
@@ -235,14 +238,43 @@ ComposerPageState.prototype = {
         document.execCommand("insertUnorderedList", false, null);
     },
     updateSignature: function(signature) {
-        if (this.signaturePart != null) {
-            if (signature.trim()) {
-                this.signaturePart.innerHTML = signature;
-                this.signaturePart.classList.remove("gale-no-display");
-            } else {
-                this.signaturePart.innerHTML = "";
-                this.signaturePart.classList.add("gale-no-display");
+        if (this.signaturePart == null) {
+            return;
+        }
+
+        // Going through the parser and back makes sure this can be
+        // compared with what is there
+        let parsed = document.createElement("DIV");
+        if (signature.trim()) {
+            parsed.innerHTML = signature;
+            ComposerPageState.linkify(parsed);
+        }
+        let html = parsed.innerHTML;
+
+        let current = this.signaturePart.innerHTML;
+        if (current != html) {
+            if (current.trim() && current != this.signatureHtml) {
+                // Changed by the user, or when the draft was written,
+                // so leave it alone
+                return;
             }
+            if (!current.trim() && this.signatureHtml) {
+                // Removed by the user
+                return;
+            }
+            this.signaturePart.innerHTML = html;
+        }
+        this.signatureHtml = html;
+        this.signaturePart.classList.toggle("gale-no-display", html == "");
+    },
+    setUnsetHtmlColors: function(enabled) {
+        // Dark Reader can't be used here since it changes the document,
+        // and hence would change what is sent. This only affects how
+        // it is displayed.
+        if (enabled) {
+            document.documentElement.setAttribute("data-gale-theme", "dark");
+        } else {
+            document.documentElement.removeAttribute("data-gale-theme");
         }
     },
     deleteQuotedMessage: function() {
@@ -480,6 +512,8 @@ ComposerPageState.cleanPart = function(part) {
     if (part != null) {
         part.removeAttribute("class");
         part.removeAttribute("contenteditable");
+        // May have been quoted from a message displayed in dark colours
+        PageState.removeDarkColors(part);
     }
     return part;
 };
@@ -507,7 +541,9 @@ ComposerPageState.htmlToText = function(root, blacklist = []) {
 
         let isBlock = (
             node instanceof Element
-                && window.getComputedStyle(node).display == "block"
+                && ComposerPageState.BLOCK_DISPLAY.includes(
+                    window.getComputedStyle(node).display
+                )
                 && node.innerText
         );
         if (isBlock) {
@@ -519,6 +555,11 @@ ComposerPageState.htmlToText = function(root, blacklist = []) {
         switch (nodeName) {
             case "#text":
                 let nodeText = node.nodeValue;
+                if (parentStyle.display.match(/^table(-.*group|-row)?$/)
+                    && nodeText.trim() == "") {
+                    // Not displayed between rows and cells
+                    break;
+                }
                 switch (parentStyle.whiteSpace) {
                     case 'normal':
                     case 'nowrap':
@@ -586,6 +627,31 @@ ComposerPageState.htmlToText = function(root, blacklist = []) {
                 break;
             case "#comment":
             case "style":
+                break;
+            case "hr":
+                if (text != "" && text.substr(-1) != "\n") {
+                    text += "\n";
+                }
+                text += "---\n";
+                break;
+            case "img":
+                text += node.alt;
+                break;
+            case "li":
+                let marker = "- ";
+                if (root.nodeName == "OL") {
+                    let index = Array.from(root.children).indexOf(node);
+                    marker = (root.start + index) + ". ";
+                }
+                text += marker + ComposerPageState.htmlToText(node, blacklist);
+                break;
+            case "td":
+            case "th":
+                text += ComposerPageState.htmlToText(node, blacklist);
+                if (node.nextElementSibling != null
+                    && text != "" && !text.match(/\s$/)) {
+                    text += " ";
+                }
                 break;
             default:
                 text += ComposerPageState.htmlToText(node, blacklist);

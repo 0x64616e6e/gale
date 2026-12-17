@@ -134,6 +134,9 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
             throws GLib.Error {
             cancel();
 
+            // The list may be removed while searching
+            ConversationListBox list = this.list;
+
             // Keep a copy of the current cancellable so it can't get
             // changed out from underneath the execution of this method
             GLib.Cancellable cancellable = this.highlight_cancellable;
@@ -166,21 +169,21 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
 
                     // Scroll to the first matching row first
                     EmailRow? first = null;
-                    this.list.unpin_row();
+                    list.unpin_row();
                     foreach (Gale.EmailIdentifier id in matching) {
-                        EmailRow? row = this.list.get_email_row_by_id(id);
+                        EmailRow? row = list.get_email_row_by_id(id);
                         if (row != null &&
                             (first == null || row.get_index() < first.get_index())) {
                             first = row;
                         }
                     }
                     if (first != null && enable_scroll) {
-                        this.list.scroll_to_row(first);
+                        list.scroll_to_row(first);
                     }
 
                     // Now expand them all
                     foreach (Gale.EmailIdentifier id in matching) {
-                        EmailRow? row = this.list.get_email_row_by_id(id);
+                        EmailRow? row = list.get_email_row_by_id(id);
                         if (row != null) {
                             apply_terms(row, terms, cancellable);
                             row.expand.begin();
@@ -236,11 +239,14 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
         }
 
         private async void show_match(int step) {
+            // See above
+            ConversationListBox list = this.list;
+
             // Matches are counted per message, and messages that only
             // have matches in their headers count as having one.
             int total = 0;
             var rows = new Gee.LinkedList<EmailRow>();
-            foreach (var row in this.list.get_email_rows()) {
+            foreach (var row in list.get_email_rows()) {
                 if (row.is_search_match) {
                     rows.add(row);
                     total += row.get_match_count();
@@ -270,13 +276,13 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
                     if (target < body_count) {
                         int y = yield view.show_body_match(target);
                         if (!cancellable.is_cancelled() && y >= 0) {
-                            this.list.scroll_to_match(row, view, y);
+                            list.scroll_to_match(row, view, y);
                         }
                         return;
                     }
                     target -= body_count;
                 }
-                this.list.scroll_to_row(row);
+                list.scroll_to_row(row);
                 return;
             }
         }
@@ -289,13 +295,21 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
                     row, terms, cancellable, apply_terms_impl_finished
                 );
             } else {
+                // The body may never finish loading, so the handler must
+                // not keep the row alive, which in turn keeps the view
+                var row_ref = GLib.WeakRef(row);
                 ulong handler = 0;
-                handler = row.view.notify["message-body-state"].connect(() => {
-                        if (row.view.message_body_state == COMPLETED) {
-                            row.view.disconnect(handler);
-                            this.apply_terms_impl.begin(
-                                row, terms, cancellable, apply_terms_impl_finished
-                            );
+                handler = row.view.notify["message-body-state"].connect((obj, param) => {
+                        var view = (ConversationEmail) obj;
+                        if (view.message_body_state == COMPLETED) {
+                            view.disconnect(handler);
+                            var loaded_row = row_ref.get() as EmailRow;
+                            if (loaded_row != null) {
+                                this.apply_terms_impl.begin(
+                                    loaded_row, terms, cancellable,
+                                    apply_terms_impl_finished
+                                );
+                            }
                         }
                     });
             }
@@ -597,6 +611,9 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
 
     // The current composer, if any
     private ComposerRow? current_composer = null;
+
+    // The height of the viewport, to notice when it is being resized
+    private double last_page_size = 0;
 
     // The id of the draft referred to by the current composer.
     private Gale.EmailIdentifier? draft_id = null;
@@ -969,11 +986,9 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
      */
     public void add_embedded_composer(Composer.Embed embed, bool is_draft) {
         if (is_draft) {
-            this.draft_id = embed.referred.id;
-            EmailRow? draft = this.email_rows.get(embed.referred.id);
-            if (draft != null) {
-                remove_email(draft.email);
-            }
+            // This is not the referred email, since that is the one a
+            // draft is a reply to, if any
+            hide_draft(embed.composer.saved_id);
         }
 
         ComposerRow row = new ComposerRow(embed);
@@ -989,16 +1004,24 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
                 // list, alive
                 embed.disconnect(vanished_id);
                 embed.composer.notify["saved-id"].disconnect(on_draft_saved);
+                Gale.EmailIdentifier? draft_id = this.draft_id;
                 this.current_composer = null;
                 this.draft_id = null;
                 unpin_row();
                 this.listbox.remove(row);
-                if (is_draft &&
-                    row.email != null &&
+                if (draft_id != null &&
+                    this.conversation.get_email_by_id(draft_id) != null &&
                     !this.cancellable.is_cancelled()) {
-                    load_full_email.begin(row.email.id);
+                    load_full_email.begin(draft_id);
                 }
             });
+    }
+
+    /** Scrolls to the embedded composer, if there is one. */
+    public void scroll_to_composer() {
+        if (this.current_composer != null) {
+            scroll_to_row(this.current_composer);
+        }
     }
 
     /**
@@ -1190,8 +1213,9 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
         bool is_sent = false;
         Gale.Account account = this.conversation.base_folder.account;
         if (email.from != null) {
+            var senders = Util.Email.list_senders(account);
             foreach (Gale.RFC822.MailboxAddress from in email.from) {
-                if (account.information.has_sender_mailbox(from)) {
+                if (senders.contains(from)) {
                     is_sent = true;
                     break;
                 }
@@ -1509,7 +1533,7 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
         // Don't add rows that are already present, or that are
         // currently being edited.
         if (!this.email_rows.has_key(part_email.id) &&
-            part_email.id != this.draft_id) {
+            (this.draft_id == null || !part_email.id.equal_to(this.draft_id))) {
             load_full_email.begin(part_email.id, (obj, ret) => {
                     try {
                         load_full_email.end(ret);
@@ -1628,7 +1652,17 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
     }
 
     private void on_draft_saved(GLib.Object composer, GLib.ParamSpec param) {
-        this.draft_id = ((Composer.Widget) composer).saved_id;
+        // The new version may have been added already
+        hide_draft(((Composer.Widget) composer).saved_id);
+    }
+
+    /** Removes the draft that is being edited from the list. */
+    private void hide_draft(Gale.EmailIdentifier? id) {
+        this.draft_id = id;
+        EmailRow? draft = (id != null) ? this.email_rows.get(id) : null;
+        if (draft != null) {
+            remove_email(draft.email);
+        }
     }
 
     private void on_adjustment_value_changed() {
@@ -1643,8 +1677,31 @@ public class ConversationListBox : Adw.Bin, Gale.BaseInterface {
         }
     }
 
-    private void on_adjustment_changed() {
+    private void on_adjustment_changed(Gtk.Adjustment adjustment) {
+        if (adjustment.page_size != this.last_page_size) {
+            if (is_composing_in_view()) {
+                // Don't lose what is being written when changing the
+                // size of the window
+                pin_row(this.current_composer);
+                this.pin_timer.start();
+            }
+            this.last_page_size = adjustment.page_size;
+        }
         queue_scroll_to_pinned();
+    }
+
+    private bool is_composing_in_view() {
+        if (this.current_composer == null ||
+            this.listbox.get_focus_child() != this.current_composer) {
+            return false;
+        }
+        Graphene.Rect bounds;
+        double top = this.listbox.get_adjustment().value;
+        return (
+            this.current_composer.compute_bounds(this, out bounds) &&
+            bounds.origin.y < top + this.last_page_size &&
+            bounds.origin.y + bounds.size.height > top
+        );
     }
 
     private void on_internal_link_activated(ConversationEmail email, int y) {

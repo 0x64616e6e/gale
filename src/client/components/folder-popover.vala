@@ -10,8 +10,12 @@ public class FolderPopover : Gtk.Popover {
     [GtkChild] private unowned Gtk.SearchEntry search_entry;
     [GtkChild] private unowned Gtk.ListBox list_box;
     [GtkChild] private unowned Gtk.Switch move_switch;
+    [GtkChild] private unowned Gtk.Box move_box;
 
     public Gale.Account account {get; set;}
+
+    /** Determines if conversations can only be moved, and not copied. */
+    public bool move_only { get; set; default = false; }
 
     private int filtered_folder_count = 0;
 
@@ -29,6 +33,9 @@ public class FolderPopover : Gtk.Popover {
         // The entry handles Escape, so the popover doesn't get it
         this.search_entry.stop_search.connect(() => popdown());
         config.bind("move-messages-on-tag", this.move_switch, "active");
+        this.bind_property(
+            "move-only", this.move_box, "visible", SYNC_CREATE | INVERT_BOOLEAN
+        );
     }
 
     private void add_folder(Application.FolderContext context, Gee.HashMap<string,string> map) {
@@ -103,7 +110,7 @@ public class FolderPopover : Gtk.Popover {
     private void on_row_activated(Gtk.ListBoxRow? row) {
         if (row != null) {
             Gale.Folder folder = row.get_data<Gale.Folder>("folder");
-            if (this.move_switch.active) {
+            if (this.move_only || this.move_switch.active) {
                 move_conversation(folder);
             } else {
                 copy_conversation(folder);
@@ -140,16 +147,23 @@ public class FolderPopover : Gtk.Popover {
         list_box.invalidate_filter();
     }
 
-    private bool row_filter(Gtk.ListBoxRow row) {
+    // These are static so that the list doesn't hold a reference to the
+    // popover, which would then never be released
+
+    private static bool row_filter(Gtk.ListBoxRow row) {
+        var popover = row.get_ancestor(typeof(FolderPopover)) as FolderPopover;
+        if (popover == null) {
+            return true;
+        }
         Gale.Folder folder = row.get_data<Gale.Folder>("folder");
-        if (folder.path.to_string().down().contains(search_entry.text.down())) {
-            filtered_folder_count++;
+        if (folder.path.to_string().down().contains(popover.search_entry.text.down())) {
+            popover.filtered_folder_count++;
             return true;
         }
         return false;
     }
 
-    private int row_sort(Gtk.ListBoxRow row1, Gtk.ListBoxRow row2) {
+    private static int row_sort(Gtk.ListBoxRow row1, Gtk.ListBoxRow row2) {
         Gale.Folder folder1 = row1.get_data<Gale.Folder>("folder");
         Gale.Folder folder2 = row2.get_data<Gale.Folder>("folder");
         if (folder1.used_as != Gale.Folder.SpecialUse.NONE &&

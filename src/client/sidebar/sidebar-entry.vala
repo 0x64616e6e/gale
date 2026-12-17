@@ -44,3 +44,8 @@ public interface Sidebar.RenameableEntry : Sidebar.Entry {
 public interface Sidebar.EmphasizableEntry : Sidebar.Entry {
     public abstract bool is_emphasized();
 }
+
+/** An entry that may be for a label, and if so is displayed like one. */
+public interface Sidebar.LabelEntry : Sidebar.Entry {
+    public abstract Gale.EmailLabel? get_sidebar_label();
+}

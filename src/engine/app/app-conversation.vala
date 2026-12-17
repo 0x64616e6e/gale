@@ -300,6 +300,16 @@ public class Gale.App.Conversation : BaseObject {
     }
 
     /**
+     * Determines if an email in the conversation is in a given folder.
+     *
+     * Like is_in_base_folder(), but for any folder with the given path.
+     */
+    public bool is_in_folder(Gale.EmailIdentifier id, FolderPath path) {
+        Gee.Collection<Gale.FolderPath>? paths = this.path_map.get(id);
+        return (paths != null && paths.contains(path));
+    }
+
+    /**
      * Determines if the given id is in the conversation's base folder.
      */
     public bool is_in_base_folder(Gale.EmailIdentifier id) {

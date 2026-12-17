@@ -13,7 +13,7 @@
  */
 internal class Gale.GmailApi.Account : Gale.Account,
     AccountSupport.InboxCategories, AccountSupport.Labels,
-    AccountSupport.SendAs {
+    AccountSupport.RemoteSearch, AccountSupport.SendAs {
 
 
     private static GLib.VariantType email_id_type = new GLib.VariantType(
@@ -434,6 +434,44 @@ internal class Gale.GmailApi.Account : Gale.Account,
     }
 
     /** {@inheritDoc} */
+    public bool can_search_remote(SearchQuery query) {
+        return (
+            this.is_online &&
+            this.information.prefetch_period_days >= 0 &&
+            to_gmail_query(query) != null
+        );
+    }
+
+    /** {@inheritDoc} */
+    public async void fetch_matching_email(SearchQuery query,
+                                           int count,
+                                           string? page,
+                                           GLib.Cancellable? cancellable,
+                                           out string? next_page)
+        throws GLib.Error {
+        next_page = null;
+        string? gmail_query = to_gmail_query(query);
+        if (gmail_query != null) {
+            next_page = yield this.synchronizer.fetch_matching(
+                gmail_query, count, page,
+                // Not searched by default, see App.SearchFolder
+                !query.get_folder_terms(false).is_empty,
+                cancellable
+            );
+        }
+    }
+
+    private string? to_gmail_query(SearchQuery query) {
+        return Search.to_query(query.expression, (path) => {
+                Folder? folder = this.api_folders.get(path);
+                if (folder == null || folder.label_id == null) {
+                    return null;
+                }
+                return this.labels.get(folder.label_id);
+            });
+    }
+
+    /** {@inheritDoc} */
     public override async Gee.Set<string>? get_search_matches_async(
         Gale.SearchQuery query,
         Gee.Collection<Gale.EmailIdentifier> ids,
@@ -513,6 +551,21 @@ internal class Gale.GmailApi.Account : Gale.Account,
     /** {@inheritDoc} */
     public EmailLabel? get_label(string id) {
         return this.email_labels.get(id);
+    }
+
+    /** {@inheritDoc} */
+    public Gale.Folder? get_label_folder(EmailLabel label) {
+        return this.label_folders.get(label.id);
+    }
+
+    /** {@inheritDoc} */
+    public EmailLabel? get_folder_label(Gale.Folder folder) {
+        var api_folder = folder as Folder;
+        return (
+            api_folder != null && api_folder.label_id != null
+            ? this.email_labels.get(api_folder.label_id)
+            : null
+        );
     }
 
     /** {@inheritDoc} */
@@ -1064,6 +1117,13 @@ internal class Gale.GmailApi.Account : Gale.Account,
     private void on_synced() {
         this.api.sync_succeeded();
         set_online(true);
+        // Nothing else asks again for what could not be fetched
+        foreach (var folder in this.api_folders.values) {
+            folder.retry_older();
+        }
+        foreach (var folder in this.category_folders.values) {
+            folder.retry_older();
+        }
     }
 
     private void on_sync_failed(GLib.Error err) {

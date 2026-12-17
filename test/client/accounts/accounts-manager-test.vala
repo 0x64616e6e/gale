@@ -163,6 +163,7 @@ class Accounts.ManagerTest : TestCase {
         this.account.save_sent = false;
         this.account.signature = "blarg";
         this.account.use_signature = false;
+        this.account.use_service_signature = false;
 
         Gale.ConfigFile file =
             new Gale.ConfigFile(this.tmp.get_child("config.ini"));

@@ -52,4 +52,16 @@ public abstract class Gale.InboxCategoryFolder : Gale.Folder {
     /** The inbox this folder is a view of. */
     public abstract Gale.Folder inbox { get; }
 
+
+    /**
+     * Returns the inbox for one of its categories, else the folder given.
+     *
+     * Use this where it only matters which folder is being shown, not
+     * how much of it.
+     */
+    public static Gale.Folder? get_actual_folder(Gale.Folder? folder) {
+        var category = folder as InboxCategoryFolder;
+        return category != null ? category.inbox : folder;
+    }
+
 }

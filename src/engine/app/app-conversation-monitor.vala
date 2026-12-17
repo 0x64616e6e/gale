@@ -109,6 +109,32 @@ public class Gale.App.ConversationMonitor : BaseObject, Logging.Source {
         }
     }
 
+    /**
+     * When the oldest email loaded from the base folder was received.
+     *
+     * Any conversations that have not been loaded yet are not newer
+     * than this. It is null if nothing has been loaded. This is not
+     * meaningful for search results, since these aren't loaded in order.
+     */
+    public GLib.DateTime? oldest_loaded_date {
+        owned get {
+            // Recently removed email may still be in the window
+            foreach (var id in this.window) {
+                Conversation? conversation =
+                    this.conversations.get_by_email_identifier(id);
+                Email? email = (
+                    conversation != null
+                    ? conversation.get_email_by_id(id)
+                    : null
+                );
+                if (email != null && email.properties != null) {
+                    return email.properties.date_received;
+                }
+            }
+            return null;
+        }
+    }
+
     /** Minimum number of emails large conversations should contain. */
     public int min_window_count {
         get { return _min_window_count; }
@@ -333,6 +359,9 @@ public class Gale.App.ConversationMonitor : BaseObject, Logging.Source {
         this.base_folder.email_removed.connect(on_folder_email_removed);
         this.base_folder.email_locally_removed.connect(on_folder_email_removed);
         this.base_folder.opened.connect(on_folder_opened);
+        this.base_folder.notify["may-have-older-email"].connect(
+            on_folder_may_have_older_email
+        );
         this.base_folder.account.email_appended.connect(on_account_email_appended);
         this.base_folder.account.email_inserted.connect(on_account_email_inserted);
         this.base_folder.account.email_locally_complete.connect(on_account_email_complete);
@@ -351,15 +380,33 @@ public class Gale.App.ConversationMonitor : BaseObject, Logging.Source {
         // monitor is closed while it is opening, the folder open is
         // also cancelled
         GLib.Cancellable opening = new GLib.Cancellable();
+        GLib.Cancellable monitoring = this.operation_cancellable;
+        ulong cancelled_id = 0;
         if (cancellable != null) {
-            cancellable.cancelled.connect(() => opening.cancel());
+            cancelled_id = cancellable.cancelled.connect(
+                () => opening.cancel()
+            );
         }
-        this.operation_cancellable.cancelled.connect(() => opening.cancel());
+        ulong stopped_id = monitoring.cancelled.connect(
+            () => opening.cancel()
+        );
 
+        GLib.Error? open_error = null;
         try {
             yield this.base_folder.open_async(open_flags, opening);
             this.base_was_opened = true;
         } catch (GLib.Error err) {
+            open_error = err;
+        }
+
+        // The handlers hold a reference to this object, so neither it
+        // nor any of its conversations would ever be freed
+        if (cancelled_id != 0) {
+            GLib.SignalHandler.disconnect(cancellable, cancelled_id);
+        }
+        GLib.SignalHandler.disconnect(monitoring, stopped_id);
+
+        if (open_error != null) {
             // This check is needed since ::stop_monitoring may have
             // been called while this call is waiting for the folder
             // to finish opening. If so, we're already disconnected
@@ -369,13 +416,14 @@ public class Gale.App.ConversationMonitor : BaseObject, Logging.Source {
                     yield stop_monitoring_internal(null);
                 } catch (GLib.Error stop_error) {
                     warning(
-                        "Error cleaning up after folder open error: %s", err.message
+                        "Error cleaning up after folder open error: %s",
+                        stop_error.message
                     );
                 }
             }
 
             this.is_monitoring = false;
-            throw err;
+            throw open_error;
         }
 
         // Now the folder is open, start the queue running. The here
@@ -692,6 +740,9 @@ public class Gale.App.ConversationMonitor : BaseObject, Logging.Source {
         this.base_folder.email_removed.disconnect(on_folder_email_removed);
         this.base_folder.email_locally_removed.disconnect(on_folder_email_removed);
         this.base_folder.opened.disconnect(on_folder_opened);
+        this.base_folder.notify["may-have-older-email"].disconnect(
+            on_folder_may_have_older_email
+        );
         this.base_folder.account.email_appended.disconnect(on_account_email_appended);
         this.base_folder.account.email_inserted.disconnect(on_account_email_inserted);
         this.base_folder.account.email_locally_complete.disconnect(on_account_email_complete);
@@ -1068,6 +1119,14 @@ public class Gale.App.ConversationMonitor : BaseObject, Logging.Source {
         var conversations = this.conversations.read_only_view.to_array();
         foreach (var conversation in conversations) {
             notify_conversation_labels_changed(conversation);
+        }
+    }
+
+    private void on_folder_may_have_older_email() {
+        if (this.base_folder.may_have_older_email) {
+            // May have given up before
+            this.fill_complete = false;
+            check_window_count();
         }
     }
 

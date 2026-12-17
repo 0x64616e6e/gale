@@ -17,6 +17,117 @@ public string address_to_string(InetSocketAddress addr) {
 }
 
 /**
+ * Determines if a host name or IP address may be one on the Internet.
+ *
+ * Returns false for names and addresses only used in local networks
+ * or on this computer. This doesn't look up names, so also use {@link
+ * is_public_address} for the addresses that are actually used.
+ */
+public bool is_public_host(string name) {
+    // See RFC 6761, RFC 6762, RFC 8375 and ICANN's list
+    const string[] LOCAL_DOMAINS = {
+        "localhost", "localdomain", "local", "internal", "intranet",
+        "private", "corp", "home", "lan", "home.arpa", "onion"
+    };
+
+    string? host = GLib.Hostname.to_ascii(name);
+    if (host == null) {
+        return false;
+    }
+    host = host.down();
+    if (host.has_suffix(".")) {
+        host = host[0:-1];
+    }
+
+    var address = new GLib.InetAddress.from_string(host);
+    if (address != null) {
+        return is_public_address(address);
+    }
+
+    // Names without a domain are looked up in the local one
+    string[] labels = host.split(".");
+    if (labels.length < 2) {
+        return false;
+    }
+    foreach (string label in labels) {
+        if (!GLib.Regex.match_simple("^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?$", label)) {
+            return false;
+        }
+    }
+
+    // Some resolvers also accept addresses such as 127.1 or 0x7f.1,
+    // and there are no such top-level domains
+    if (GLib.Regex.match_simple("^([0-9]+|0x[0-9a-f]*)$", labels[labels.length - 1])) {
+        return false;
+    }
+
+    foreach (string domain in LOCAL_DOMAINS) {
+        if (host == domain || host.has_suffix("." + domain)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** Determines if an address is for a host on the Internet. */
+public bool is_public_address(GLib.InetAddress address) {
+    if (address.is_any ||
+        address.is_loopback ||
+        address.is_link_local ||
+        address.is_site_local ||
+        address.is_multicast) {
+        return false;
+    }
+
+    unowned uint8[] bytes = address.to_bytes();
+    bytes.length = (int) address.get_native_size();
+    if (address.family == IPV4) {
+        return is_public_ipv4(bytes[0], bytes[1], bytes[2]);
+    }
+
+    // Only 2000::/3 is in use, apart from those for IPv4 addresses
+    if ((bytes[0] & 0xe0) == 0x20) {
+        if (bytes[0] == 0x20 && bytes[1] == 0x02) {
+            // 6to4
+            return is_public_ipv4(bytes[2], bytes[3], bytes[4]);
+        }
+        bool is_special = (
+            // Teredo and others, documentation
+            (bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] < 0x02) ||
+            (bytes[0] == 0x20 && bytes[1] == 0x01 &&
+             bytes[2] == 0x0d && bytes[3] == 0xb8)
+        );
+        return !is_special;
+    }
+    if (bytes[0] == 0x00 && bytes[1] == 0x64 &&
+        bytes[2] == 0xff && bytes[3] == 0x9b) {
+        // NAT64, 64:ff9b::/96
+        for (int i = 4; i < 12; i++) {
+            if (bytes[i] != 0) {
+                return false;
+            }
+        }
+        return is_public_ipv4(bytes[12], bytes[13], bytes[14]);
+    }
+    return false;
+}
+
+// See the IANA IPv4 Special-Purpose Address Registry
+private bool is_public_ipv4(uint8 a, uint8 b, uint8 c) {
+    return !(
+        a == 0 || a == 10 || a == 127 || a >= 224 ||
+        (a == 100 && (b & 0xc0) == 64) ||
+        (a == 169 && b == 254) ||
+        (a == 172 && (b & 0xf0) == 16) ||
+        (a == 192 && b == 168) ||
+        (a == 192 && b == 0 && (c == 0 || c == 2)) ||
+        (a == 198 && (b == 18 || b == 19)) ||
+        (a == 198 && b == 51 && c == 100) ||
+        (a == 203 && b == 0 && c == 113)
+    );
+}
+
+/**
  * Determines if a string represents a valid host name or IP address.
  *
  * This function validates a host name or IP address for display,

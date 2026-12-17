@@ -21,11 +21,31 @@ Steps run in order once the main window is up:
   deliver:JSON       deliver a new message (see fake_gmail.py)
   requests:REGEX     print API requests whose "METHOD path" match
   action:NAME        activate an application action over D-Bus, e.g. action:compose
+  network:off        take the app offline (network:on: online again)
   cmd:SHELL          run a shell command (GALE_FAKE_URL is set)
+  restart:SECONDS    quit the app and start it again, then wait
+  idle:SECONDS       wait until the app has nothing left to do, at most this long
+  cpu:NAME           print the CPU time the app and its main thread used since
+                     the last such step, and how much memory it uses. This
+                     includes starting it, if that was in between. Given
+                     --app-option=--log-sql, also counts SQL statements.
+  signal:NUMBER      send a signal to the app
+
+With --wayland the app runs in a private headless compositor that has a
+touchscreen and a touchpad, maximized since there is no way of resizing
+windows (use --display-size). Besides click, rclick, move, key, wait, shot,
+deliver, requests, action and cmd, it has these steps:
+  touch:X1,Y1,X2,Y2[,NAME]   drag a finger, saving NAME.png before letting go
+  pan:X,Y,DX,DY[,NAME]       scroll with two fingers on a touchpad
 
 The {IMAP} and {SMTP} placeholders in type: are replaced by the port
 numbers of fake_mail.py on localhost. Its autoconfig server knows any
 domain starting with "auto".
+
+With --profile DIR the app starts with a copy of the mail and settings in DIR,
+or if that doesn't exist yet creates it when done. That saves downloading all
+mail again with --large. Use it with the same options each time, and don't
+change any mail when creating it.
 
 The exit status is non-zero if the app crashed. The app's log is in
 OUT/app.log; CRITICAL and WARNING lines are summarised at the end.
@@ -124,12 +144,25 @@ def main():
     p.add_argument("--imap", action="store_true", help="add an IMAP account, see fake_mail.py")
     p.add_argument("--goa", action="store_true",
                    help="add a GNOME Online Accounts account, see fake_goa.py")
+    p.add_argument("--wayland", action="store_true",
+                   help="use a Wayland compositor with touch input")
     p.add_argument("--no-sign-in", action="store_true",
                    help="don't complete the sign-in to Google in the browser")
     p.add_argument("--setting", action="append", default=[], metavar="KEY=VALUE",
                    help="a GSettings key of the app, VALUE in GVariant text format")
     p.add_argument("--days", type=int, default=-1,
                    help="days of mail to download, default is everything")
+    p.add_argument("--more-mail", action="store_true",
+                   help="more than a page of mail in some inbox categories, use --settle 18")
+    p.add_argument("--large", action="store_true",
+                   help="13,500 messages with 60 labels, see --profile. Downloading them "
+                        "takes minutes, so use idle:900")
+    p.add_argument("--profile", type=pathlib.Path, metavar="DIR",
+                   help="start with the mail that was downloaded by an earlier run")
+    p.add_argument("--wrapper", default="", metavar="CMD",
+                   help="command to run the app with, e.g. valgrind or env")
+    p.add_argument("--app-option", action="append", default=[], metavar="OPTION",
+                   help="command line option for the app, e.g. --app-option=--log-sql")
     p.add_argument("--settle", type=float, default=6, help="seconds to wait for the first sync")
     p.add_argument("steps", nargs="*")
     a = p.parse_args()
@@ -153,7 +186,9 @@ def main():
 
 def run(a, out, home, procs):
     build = pathlib.Path(a.build).resolve()
-    server = subprocess.Popen([sys.executable, str(HERE / "fake_gmail.py")],
+    server = subprocess.Popen([sys.executable, str(HERE / "fake_gmail.py")] +
+                              (["--more-mail"] if a.more_mail else []) +
+                              (["--large"] if a.large else []),
                               stdout=subprocess.PIPE, text=True)
     procs.append(server)
     url = "http://127.0.0.1:%d/" % int(server.stdout.readline())
@@ -192,6 +227,8 @@ def run(a, out, home, procs):
         LIBGL_ALWAYS_SOFTWARE="1", WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="1",
         WEBKIT_DISABLE_DMABUF_RENDERER="1",
         GALE_GMAIL_API_BASE_URL=url, GALE_FAKE_URL=url,
+        GALE_UNSUBSCRIBE_TEST_PORT=str(json.load(
+            urllib.request.urlopen(url + "_test/unsubscribe"))["port"]),
         GALE_AUTOCONFIG_BASE_URI="http://127.0.0.1:%d/" % autoconfig,
         GALE_OAUTH_BROWSER="true" if a.no_sign_in else "curl -sSL -o /dev/null",
         ADW_DEBUG_COLOR_SCHEME="prefer-dark" if a.dark else "prefer-light",
@@ -201,29 +238,30 @@ def run(a, out, home, procs):
         env["GTK_DEBUG"] = ",".join(filter(None, [env.get("GTK_DEBUG"), "invert-text-dir"]))
     app_id = "gale-development"
     config = home / "config" / app_id
-    config.mkdir(parents=True)
-    (home / "config" / "gale").mkdir()
+    if a.profile and a.profile.exists():
+        shutil.copytree(a.profile, home, dirs_exist_ok=True)
+    config.mkdir(parents=True, exist_ok=True)
+    (home / "config" / "gale").mkdir(exist_ok=True)
     (home / "config" / "gale" / "google-oauth-client.json").write_text(json.dumps({"installed": {
         "client_id": "fake", "client_secret": "fake",
         "auth_uri": url + "auth", "token_uri": url + "token"}}))
     for i, (name, address) in enumerate([("Robin Example", "robin@example.com"),
                                          ("Robin E.", "robin.home@example.org")][:a.accounts]):
         d = config / ("account_%02d" % (i + 1))
-        d.mkdir()
+        d.mkdir(exist_ok=True)
         (d / "gale.ini").write_text(ACCOUNT.format(
             ordinal=i, days=a.days, label=["Work", "Home"][i], name=name, address=address))
     if a.imap:
         d = config / "account_09"
-        d.mkdir()
+        d.mkdir(exist_ok=True)
         (d / "gale.ini").write_text(IMAP_ACCOUNT.format(imap=imap, smtp=smtp))
     settings = home / "config" / "glib-2.0" / "settings"
-    settings.mkdir(parents=True)
+    settings.mkdir(parents=True, exist_ok=True)
+    (home / "cache" / "gale").mkdir(parents=True)
+    if a.wayland:
+        a.setting.append("window-maximize=true")
     (settings / "keyfile").write_text(
         "[io/github/dragosboca/Gale]\n" + "".join(s + "\n" for s in a.setting))
-
-    # Not found otherwise since the app is not installed
-    (home / "data").mkdir()
-    (home / "data" / "icons").symlink_to(ROOT / "icons")
 
     secrets = subprocess.Popen([sys.executable, str(HERE / "fake_secrets.py")],
                                env=env, stdout=subprocess.PIPE, text=True)
@@ -239,29 +277,56 @@ def run(a, out, home, procs):
         threading.Thread(target=shutil.copyfileobj, args=(goa.stdout, sys.stdout),
                          daemon=True).start()
 
+    if any(step.startswith("network:") for step in a.steps):
+        portal = subprocess.Popen([sys.executable, str(HERE / "fake_portal.py")],
+                                  env=env, stdout=subprocess.PIPE, text=True)
+        procs.append(portal)
+        portal.stdout.readline()
+        env.update(GIO_USE_PORTALS="1", GIO_USE_NETWORK_MONITOR="portal",
+                   GIO_USE_PROXY_RESOLVER="dummy")
+
+    compositor = None
+    if a.wayland:
+        from compositor import Compositor
+        compositor = Compositor(env, a.display_size, open(out / "compositor.log", "w"), procs)
+        env = dict(compositor.env, GDK_BACKEND="wayland", WAYLAND_DISPLAY="gale-ui")
+
     log = open(out / "app.log", "w")
-    app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "gale"), "-d"],
-                           env=env, stdout=log, stderr=subprocess.STDOUT)
-    procs.append(app)
+    def start_app():
+        app = subprocess.Popen(["stdbuf", "-oL", *shlex.split(a.wrapper),
+                                str(build / "src" / "gale"), "-d", *a.app_option],
+                               env=env, stdout=log, stderr=subprocess.STDOUT)
+        procs.append(app)
+        usage.restart(app)
+        return app
+
+    usage = Usage(out / "app.log")
+    app = start_app()
 
     def xdo(*args):
         return subprocess.run(["xdotool", *map(str, args)], env=env,
                               capture_output=True, text=True).stdout.strip()
 
-    window = None
-    for _ in range(100):
-        found = xdo("search", "--onlyvisible", "--pid", app.pid).split()
-        if found:
-            window = found[0]
-            break
-        if app.poll() is not None:
-            break
-        time.sleep(0.2)
-    if window is None:
+    if compositor:
+        time.sleep(3 + a.settle)
+        return finish(a, out, app, log, run_steps(a, out, url, env, app, compositor))
+
+    def find_window(app):
+        for _ in range(100):
+            found = xdo("search", "--onlyvisible", "--pid", app.pid).split()
+            if found:
+                xdo("windowmove", found[0], 0, 0)
+                xdo("windowfocus", found[0])
+                return found[0]
+            if app.poll() is not None:
+                break
+            time.sleep(0.2)
         print("No window appeared. Log:\n" + (out / "app.log").read_text()[-4000:])
+        return None
+
+    window = find_window(app)
+    if window is None:
         return 1
-    xdo("windowmove", window, 0, 0)
-    xdo("windowfocus", window)
     time.sleep(a.settle)
 
     for step in a.steps:
@@ -310,24 +375,135 @@ def run(a, out, home, procs):
             subprocess.run(["import", "-window", "root", str(out / (arg + ".png"))],
                            env=env, check=True)
             print("saved", out / (arg + ".png"))
-        elif kind == "deliver":
-            urllib.request.urlopen(url + "_test/deliver", data=arg.encode()).read()
-        elif kind == "requests":
-            for r in json.load(urllib.request.urlopen(url + "_test/requests")):
-                if re.search(arg, r["method"] + " " + r["path"]):
-                    print(json.dumps(r))
-        elif kind == "action":
-            subprocess.run(["gdbus", "call", "--session", "--dest", "io.github.dragosboca.Gale.Devel",
-                            "--object-path", "/io/github/dragosboca/Gale/Devel", "--method",
-                            "org.freedesktop.Application.ActivateAction", arg, "[]", "{}"],
+        elif kind == "restart":
+            app.terminate()
+            app.wait(20)
+            app = start_app()
+            window = find_window(app)
+            if window is None:
+                return 1
+            time.sleep(float(arg))
+        elif kind == "idle":
+            usage.wait_idle(float(arg))
+        elif kind == "cpu":
+            usage.report(arg)
+        elif kind == "signal":
+            app.send_signal(int(arg))
+            time.sleep(1)
+        elif kind == "network":
+            subprocess.run(["gdbus", "call", "--session", "--dest",
+                            "org.freedesktop.portal.Desktop", "--object-path",
+                            "/org/freedesktop/portal/desktop", "--method",
+                            "io.github.dragosboca.Gale.Test.SetAvailable", str(arg == "on").lower()],
                            env=env, stdout=subprocess.DEVNULL)
-            time.sleep(0.8)
-        elif kind == "cmd":
-            subprocess.run(arg, shell=True, env=env)
-        else:
+            time.sleep(1)
+        elif not run_common_step(kind, arg, url, env):
             print("Unknown step", step)
             return 2
 
+    code = finish(a, out, app, log)
+    if a.profile and not a.profile.exists():
+        for name in ("config", "data"):
+            shutil.copytree(home / name, a.profile / name)
+    return code
+
+
+class Usage:
+    """Measures the CPU time and memory used by the app."""
+
+    def __init__(self, log):
+        self.log, self.log_position = log, 0
+
+    def restart(self, app):
+        self.pid, self.last = app.pid, (0, 0)
+
+    def read(self):
+        def seconds(path):
+            fields = pathlib.Path(path).read_text().rpartition(")")[2].split()
+            return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+        return (seconds("/proc/%d/stat" % self.pid),
+                seconds("/proc/%d/task/%d/stat" % (self.pid, self.pid)))
+
+    def wait_idle(self, limit):
+        # The app may be waiting for the server, so it isn't done as
+        # soon as it doesn't do anything
+        deadline, quiet, last = time.time() + limit, 0, self.read()[0]
+        while quiet < 8 and time.time() < deadline:
+            time.sleep(0.25)
+            now = self.read()[0]
+            quiet = quiet + 1 if now - last <= 0.02 else 0
+            last = now
+        if quiet < 8:
+            print("still busy after", limit, "seconds")
+
+    def report(self, name):
+        now = self.read()
+        status = pathlib.Path("/proc/%d/status" % self.pid).read_text()
+        with open(self.log, errors="replace") as log:
+            log.seek(self.log_position)
+            n_statements = sum(" GaleDbStatement: " in l for l in log)
+            self.log_position = log.tell()
+        print("cpu %-24s %6.2f s, main thread %6.2f s, %4d MB%s" % (
+            name, now[0] - self.last[0], now[1] - self.last[1],
+            int(re.search(r"RssAnon:\s+(\d+)", status)[1]) / 1024,
+            ", %5d SQL statements" % n_statements if n_statements else ""), flush=True)
+        self.last = now
+
+
+def run_steps(a, out, url, env, app, compositor):
+    for step in a.steps:
+        if app.poll() is not None:
+            print("App exited before step", step)
+            return
+        kind, _, arg = step.partition(":")
+        save = lambda name: (compositor.screenshot(out / (name + ".png")),
+                             print("saved", out / (name + ".png")))
+        if kind in ("touch", "pan"):
+            *numbers, name = (arg + ("," if arg.count(",") == 3 else "")).split(",")
+            getattr(compositor, kind)(
+                *map(float, numbers), (lambda: save(name)) if name else None)
+            time.sleep(0.8)
+        elif kind == "move":
+            compositor.move(*map(float, arg.split(",")))
+            time.sleep(0.5)
+        elif kind in ("click", "rclick"):
+            compositor.click(*map(float, arg.split(",")), 3 if kind == "rclick" else 1)
+            time.sleep(0.6)
+        elif kind == "key":
+            for key in arg.split():
+                compositor.key(key)
+                time.sleep(0.3)
+        elif kind == "wait":
+            time.sleep(float(arg))
+        elif kind == "shot":
+            save(arg)
+        elif not run_common_step(kind, arg, url, env):
+            print("Unknown step", step)
+            return
+
+
+def run_common_step(kind, arg, url, env):
+    """Runs a step that doesn't need a display, if it is one."""
+    if kind == "deliver":
+        urllib.request.urlopen(url + "_test/deliver", data=arg.encode()).read()
+    elif kind == "requests":
+        for r in json.load(urllib.request.urlopen(url + "_test/requests")):
+            if re.search(arg, r["method"] + " " + r["path"]):
+                print(json.dumps(r))
+    elif kind == "action":
+        subprocess.run(["gdbus", "call", "--session", "--dest", "io.github.dragosboca.Gale.Devel",
+                        "--object-path", "/io/github/dragosboca/Gale/Devel", "--method",
+                        "org.freedesktop.Application.ActivateAction", arg, "[]", "{}"],
+                       env=env, stdout=subprocess.DEVNULL)
+        time.sleep(0.8)
+    elif kind == "cmd":
+        subprocess.run(arg, shell=True, env=env)
+    else:
+        return False
+    return True
+
+
+def finish(a, out, app, log, _=None):
     code = app.poll()
     if code is None:
         app.send_signal(signal.SIGTERM)

@@ -44,6 +44,7 @@ public class Sidebar.Tree : Adw.Bin {
     private class RowWidget : Gtk.Box {
         public Gtk.TreeExpander expander;
         public Gtk.Image icon;
+        public Components.LabelDot label_dot;
         public Gtk.Label label;
         public Gtk.Label count_badge;
 
@@ -78,6 +79,10 @@ public class Sidebar.Tree : Adw.Bin {
             this.icon.pixel_size = 16;
             content.append(this.icon);
 
+            this.label_dot = new Components.LabelDot();
+            this.label_dot.visible = false;
+            content.append(this.label_dot);
+
             this.label = new Gtk.Label(null);
             this.label.hexpand = true;
             this.label.xalign = 0;
@@ -95,6 +100,19 @@ public class Sidebar.Tree : Adw.Bin {
             this.expander.indent_for_icon = false;
             this.expander.child = content;
             append(this.expander);
+        }
+
+        public override void dispose() {
+            // Any context menu or other popover needs to be removed
+            Gtk.Widget? child = get_first_child();
+            while (child != null) {
+                Gtk.Widget? next = child.get_next_sibling();
+                if (child is Gtk.Popover) {
+                    child.unparent();
+                }
+                child = next;
+            }
+            base.dispose();
         }
 
         public void bind(Gtk.TreeListRow row, TreeNode node) {
@@ -141,7 +159,20 @@ public class Sidebar.Tree : Adw.Bin {
                 this.label.remove_css_class("dimmed");
             }
 
-            string? icon_name = is_header ? null : entry.get_sidebar_icon();
+            var label_entry = entry as Sidebar.LabelEntry;
+            Gale.EmailLabel? email_label = (
+                label_entry != null ? label_entry.get_sidebar_label() : null
+            );
+            this.label_dot.visible = (email_label != null);
+            this.label_dot.color = (
+                email_label != null ? email_label.color : null
+            );
+
+            string? icon_name = (
+                is_header || email_label != null
+                ? null
+                : entry.get_sidebar_icon()
+            );
             if (icon_name != null && icon_name != "") {
                 this.icon.icon_name = icon_name;
                 this.icon.visible = true;
@@ -243,6 +274,15 @@ public class Sidebar.Tree : Adw.Bin {
         this.list_view.add_css_class("gale-sidebar");
         this.list_view.activate.connect(on_list_activate);
 
+        var shortcuts = new Gtk.ShortcutController();
+        shortcuts.add_shortcut(
+            new Gtk.Shortcut(
+                Gtk.ShortcutTrigger.parse_string("<Shift>F10|Menu"),
+                new Gtk.CallbackAction(on_menu_key)
+            )
+        );
+        this.list_view.add_controller(shortcuts);
+
         this.child = this.list_view;
     }
 
@@ -262,6 +302,86 @@ public class Sidebar.Tree : Adw.Bin {
     /** Called when a value was dropped on the given entry. */
     protected virtual void drop_received(Sidebar.Entry entry,
                                          Gdk.DragAction action) {
+    }
+
+    /** Returns the context menu for an entry, if it has any. */
+    protected virtual Gtk.Popover? create_context_menu(Sidebar.Entry entry) {
+        return null;
+    }
+
+    /**
+     * Shows a popover pointing at an entry, removing it when closed.
+     *
+     * Nothing happens if the entry is not visible.
+     */
+    protected void show_popover(Sidebar.Entry entry, Gtk.Popover popover) {
+        Gtk.Widget? item = this.list_view.get_first_child();
+        while (item != null) {
+            var widget = item.get_first_child() as RowWidget;
+            if (widget != null && widget.entry == entry && widget.get_mapped()) {
+                show_popover_at(widget, popover, null);
+                return;
+            }
+            item = item.get_next_sibling();
+        }
+    }
+
+    private void show_popover_at(RowWidget widget,
+                                 Gtk.Popover popover,
+                                 Gdk.Rectangle? rect) {
+        var bounds = Graphene.Rect();
+        if (!widget.compute_bounds(this, out bounds)) {
+            return;
+        }
+        // Arrow keys the popover doesn't use are passed on to its
+        // parent, so that must not be in the list or the focus would
+        // move there
+        popover.set_parent(this);
+        if (rect != null) {
+            popover.has_arrow = false;
+            popover.halign = START;
+            rect.x += (int) bounds.get_x();
+            rect.y += (int) bounds.get_y();
+        } else {
+            rect = {
+                (int) bounds.get_x(), (int) bounds.get_y(),
+                (int) bounds.get_width(), (int) bounds.get_height()
+            };
+        }
+        popover.set_pointing_to(rect);
+        popover.closed.connect(on_popover_closed);
+        popover.popup();
+    }
+
+    private void on_popover_closed(Gtk.Popover popover) {
+        // An activated action still needs to be handled
+        GLib.Idle.add(() => {
+                Util.Gtk.dispose_popover(popover);
+                return GLib.Source.REMOVE;
+            });
+    }
+
+    private bool show_context_menu(RowWidget widget, Gdk.Rectangle? rect) {
+        Gtk.Popover? menu = (
+            widget.entry != null ? create_context_menu(widget.entry) : null
+        );
+        if (menu == null) {
+            return false;
+        }
+        show_popover_at(widget, menu, rect);
+        return true;
+    }
+
+    // Static since the action would otherwise keep the tree alive
+    private static bool on_menu_key(Gtk.Widget list, GLib.Variant? args) {
+        var tree = list.get_ancestor(typeof(Tree)) as Tree;
+        Gtk.Widget? item = list.get_focus_child();
+        var widget = item != null ? item.get_first_child() as RowWidget : null;
+        return (
+            tree != null &&
+            widget != null &&
+            tree.show_context_menu(widget, null)
+        );
     }
 
     public bool has_branch(Sidebar.Branch branch) {
@@ -349,7 +469,8 @@ public class Sidebar.Tree : Adw.Bin {
         this.mask_entry_selected_signal = false;
     }
 
-    private GLib.ListModel? create_child_model(GLib.Object item) {
+    // Static since the model would otherwise keep the tree alive
+    private static GLib.ListModel? create_child_model(GLib.Object item) {
         TreeNode? node = item as TreeNode;
         if (node == null) {
             return null;
@@ -361,6 +482,26 @@ public class Sidebar.Tree : Adw.Bin {
         Gtk.ListItem list_item = (Gtk.ListItem) obj;
         var widget = new RowWidget();
         widget.clicked.connect(on_row_clicked);
+
+        var menu_click = new Gtk.GestureClick();
+        menu_click.button = Gdk.BUTTON_SECONDARY;
+        menu_click.released.connect((gesture, n_press, x, y) => {
+                Gdk.Rectangle rect = { (int) x, (int) y, 1, 1 };
+                if (show_context_menu((RowWidget) gesture.widget, rect)) {
+                    gesture.set_state(CLAIMED);
+                }
+            });
+        widget.add_controller(menu_click);
+
+        var long_press = new Gtk.GestureLongPress();
+        long_press.touch_only = true;
+        long_press.pressed.connect((gesture, x, y) => {
+                Gdk.Rectangle rect = { (int) x, (int) y, 1, 1 };
+                if (show_context_menu((RowWidget) gesture.widget, rect)) {
+                    gesture.set_state(CLAIMED);
+                }
+            });
+        widget.add_controller(long_press);
 
         var drop = new Gtk.DropTarget(this.drop_type, this.drop_actions);
         drop.accept.connect(on_drop_accept);
