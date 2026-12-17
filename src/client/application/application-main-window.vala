@@ -1033,6 +1033,13 @@ public class Application.MainWindow :
         return is_supported_by_all;
     }
 
+    private static bool is_marking_supported(Geary.Folder folder) {
+        // Search results may be from any folder, but can still be marked
+        return (
+            folder is Geary.FolderSupport.Mark || folder.used_as == SEARCH
+        );
+    }
+
     /** Selects the given account, folder and conversations. */
     public async void show_conversations(Geary.Folder location,
                                          Gee.Collection<Geary.App.Conversation> to_show,
@@ -2506,7 +2513,7 @@ public class Application.MainWindow :
                                         Geary.Email email) {
         if (conversation in this.conversation_list_view.selected) {
             update_mark_actions(
-                is_action_supported((f) => f is Geary.FolderSupport.Mark)
+                is_action_supported(is_marking_supported)
             );
         }
     }
@@ -2572,7 +2579,7 @@ public class Application.MainWindow :
 
         bool mark_enabled = (
             sensitive &&
-            is_action_supported((f) => f is Geary.FolderSupport.Mark)
+            is_action_supported(is_marking_supported)
         );
         foreach (var actions in this.folder_conversation_actions) {
             actions.set_menu_sensitive(sensitive);
