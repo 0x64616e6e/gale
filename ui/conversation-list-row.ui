@@ -6,7 +6,6 @@
     </style>
     <child>
       <object class="GtkBox" id="container">
-        <property name="has-tooltip">True</property>
         <property name="spacing">10</property>
         <child>
           <object class="GtkCheckButton" id="selected_button">
@@ -17,72 +16,56 @@
             <property name="can-focus">False</property>
           </object>
         </child>
+        <!-- One box per line, so each can use the space it needs. Labels
+             are added to one of them when there are any, see
+             update_label_strip() -->
         <child>
           <object class="GtkBox" id="details">
             <property name="orientation">vertical</property>
             <property name="spacing">2</property>
-            <property name="baseline-position">top</property>
+            <property name="hexpand">True</property>
             <style>
               <class name="details"/>
             </style>
             <child>
-              <object class="GtkLabel" id="participants">
-                <property name="use-markup">True</property>
-                <property name="ellipsize">end</property>
-                <property name="xalign">0</property>
-                <style>
-                  <class name="participants"/>
-                </style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkLabel" id="subject">
-                <property name="halign">start</property>
-                <property name="hexpand">True</property>
-                <property name="ellipsize">end</property>
-                <property name="single-line-mode">True</property>
-                <property name="xalign">0</property>
-                <style>
-                  <class name="subject"/>
-                </style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkLabel" id="preview">
-                <property name="halign">start</property>
-                <property name="hexpand">True</property>
-                <property name="wrap">True</property>
-                <property name="wrap-mode">word-char</property>
-                <property name="ellipsize">end</property>
-                <property name="lines">1</property>
-                <property name="xalign">0</property>
-                <style>
-                  <class name="preview"/>
-                  <class name="tertiary"/>
-                </style>
-              </object>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="GtkBox" id="indicators">
-            <property name="vexpand">True</property>
-            <property name="orientation">vertical</property>
-            <property name="spacing">4</property>
-            <property name="halign">end</property>
-             <child>
-              <object class="GtkLabel" id="date">
-                <property name="halign">end</property>
-                <style>
-                  <class name="date"/>
-                  <class name="tertiary"/>
-                </style>
-              </object>
-            </child>
-            <child>
               <object class="GtkBox">
-                <property name="halign">end</property>
-                <property name="spacing">5</property>
+                <property name="spacing">10</property>
+                <child>
+                  <object class="GtkLabel" id="participants">
+                    <property name="use-markup">True</property>
+                    <property name="hexpand">True</property>
+                    <property name="ellipsize">end</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="participants"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="date">
+                    <property name="halign">end</property>
+                    <style>
+                      <class name="date"/>
+                      <class name="tertiary"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="subject_line">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkLabel" id="subject">
+                    <property name="hexpand">True</property>
+                    <property name="ellipsize">end</property>
+                    <property name="single-line-mode">True</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="subject"/>
+                    </style>
+                  </object>
+                </child>
                 <child>
                   <object class="GtkImage" id="flagged_icon">
                     <property name="icon-name">starred-symbolic</property>
@@ -90,8 +73,29 @@
                 </child>
                 <child>
                   <object class="GtkLabel" id="count_badge">
+                    <property name="valign">center</property>
                     <style>
                       <class name="count-badge"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="preview_line">
+                <property name="spacing">6</property>
+                <property name="visible" bind-source="preview" bind-property="visible" bind-flags="sync-create"/>
+                <child>
+                  <object class="GtkLabel" id="preview">
+                    <property name="hexpand">True</property>
+                    <property name="wrap">True</property>
+                    <property name="wrap-mode">word-char</property>
+                    <property name="ellipsize">end</property>
+                    <property name="lines">1</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="preview"/>
+                      <class name="tertiary"/>
                     </style>
                   </object>
                 </child>

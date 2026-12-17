@@ -29,6 +29,12 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
 
     [GtkChild] unowned Gtk.CheckButton selected_button;
 
+    [GtkChild] unowned Gtk.Box subject_line;
+    [GtkChild] unowned Gtk.Box preview_line;
+
+    // Only created when needed, since most conversations have no labels
+    private Components.LabelStrip? label_strip = null;
+
     internal Geary.App.Conversation conversation;
     private Application.Configuration config;
     private DateTime? recv_time;
@@ -46,8 +52,11 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
 
         conversation.email_flags_changed.connect(update_flags);
 
+        conversation.labels_changed.connect(on_labels_changed);
+
         config.bind(Application.Configuration.DISPLAY_PREVIEW_KEY,
                     this.preview, "visible");
+        this.preview.notify["visible"].connect(update_label_strip_position);
 
         if (selection_mode_enabled) {
             set_selection_enabled(true);
@@ -73,13 +82,12 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
 
         var count = conversation.get_count();
         if (count > 1) {
-            this.count_badge.set_text(conversation.get_count().to_string());
-        } else {
-            this.count_badge.hide();
+            this.count_badge.set_text(count.to_string());
         }
+        this.count_badge.visible = (count > 1);
 
+        update_labels();
         update_flags(null);
-
     }
 
     public override void dispose() {
@@ -116,6 +124,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
                 this.recv_time,
                 this.config.clock_format
             ));
+            update_accessible_description();
         }
     }
 
@@ -156,6 +165,106 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
         } else {
             this.flagged_icon.hide();
         }
+        update_accessible_description();
+    }
+
+    /** Returns the labels to show, leaving out that of the folder. */
+    private Gee.List<Geary.EmailLabel> get_shown_labels() {
+        var shown = new Gee.ArrayList<Geary.EmailLabel>();
+        var account = (
+            this.conversation.base_folder.account as Geary.AccountSupport.Labels
+        );
+        if (account != null) {
+            Geary.EmailLabel? current = account.get_folder_label(
+                this.conversation.base_folder
+            );
+            foreach (var label in this.conversation.get_labels()) {
+                if (label.is_shown_on_email && label != current) {
+                    shown.add(label);
+                }
+            }
+        }
+        return shown;
+    }
+
+    private void update_labels() {
+        var labels = get_shown_labels();
+        if (this.label_strip == null && !labels.is_empty) {
+            this.label_strip = new Components.LabelStrip();
+            update_label_strip_position();
+        }
+        if (this.label_strip != null) {
+            this.label_strip.set_labels(labels);
+            this.label_strip.visible = !labels.is_empty;
+        }
+    }
+
+    /**
+     * Adds the labels to the least important line that is visible.
+     */
+    private void update_label_strip_position() {
+        if (this.label_strip != null) {
+            bool has_preview = this.preview.visible;
+            Gtk.Box line = has_preview ? this.preview_line : this.subject_line;
+            if (this.label_strip.get_parent() != line) {
+                if (this.label_strip.get_parent() != null) {
+                    this.label_strip.unparent();
+                }
+                line.insert_child_after(
+                    this.label_strip,
+                    has_preview ? this.preview : this.subject
+                );
+            }
+        }
+    }
+
+    /**
+     * Describes the row as a whole for assistive technologies.
+     *
+     * Otherwise only the text of the labels would be read, so what is
+     * conveyed by icons and colours would be missing.
+     */
+    private void update_accessible_description() {
+        update_property(
+            Gtk.AccessibleProperty.LABEL,
+            /// Translators: Accessible name of a conversation in the
+            /// list. The first substitution is the names of the people
+            /// in it, the second is its subject.
+            _("%s: %s").printf(
+                this.participants.get_text(), this.subject.get_text()
+            ),
+            -1
+        );
+
+        string[] parts = {};
+        if (this.conversation.is_unread()) {
+            /// Translators: Part of a conversation's accessible description
+            parts += _("Unread");
+        }
+        if (this.conversation.is_flagged()) {
+            /// Translators: Part of a conversation's accessible description
+            parts += _("Starred");
+        }
+        int count = this.conversation.get_count();
+        if (count > 1) {
+            /// Translators: Part of a conversation's accessible description
+            parts += ngettext("%d message", "%d messages", count).printf(count);
+        }
+        parts += this.date.get_text();
+        var labels = get_shown_labels();
+        if (!labels.is_empty) {
+            /// Translators: Part of a conversation's accessible
+            /// description, the substitution is the names of its labels
+            parts += _("Labels: %s").printf(Util.Label.join_names(labels));
+        }
+        update_property(
+            Gtk.AccessibleProperty.DESCRIPTION, string.joinv(", ", parts), -1
+        );
+    }
+
+    private void on_labels_changed() {
+        update_labels();
+        update_accessible_description();
     }
 
     private string get_participants() {
