@@ -11,7 +11,40 @@
  * A conversation list row displaying an email summary
  */
 [GtkTemplate (ui = "/org/gnome/Geary/conversation-list-row.ui")]
-internal class ConversationList.Row : Gtk.ListBoxRow {
+internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
+
+    // How far a row needs to be swiped for something to happen, as a
+    // part of its width but within limits
+    private const double SWIPE_THRESHOLD = 0.3;
+    private const int SWIPE_THRESHOLD_MIN = 72;
+    private const int SWIPE_THRESHOLD_MAX = 160;
+
+    // Space at both sides that is left for swiping between the window's
+    // panes, if these can be swiped
+    private const int SWIPE_EDGE = 28;
+
+    private const int SWIPE_FINISH_MSEC = 150;
+    private const int SWIPE_RETURN_MSEC = 250;
+
+    // For how long to wait for a swiped row to be removed
+    private const int SWIPE_REMOVE_TIMEOUT_MSEC = 3000;
+
+    /**
+     * Determines if the row is only hovered since it was touched.
+     *
+     * That lasts until something else is touched, and the buttons would
+     * then be in the way of the next tap.
+     */
+    internal bool is_touched {
+        get { return this._is_touched; }
+        set {
+            if (this._is_touched != value) {
+                this._is_touched = value;
+                update_row_actions();
+            }
+        }
+    }
+    private bool _is_touched = false;
 
     private Gee.List<Geary.RFC822.MailboxAddress>? user_accounts  {
         owned get {
@@ -29,11 +62,28 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
 
     [GtkChild] unowned Gtk.CheckButton selected_button;
 
+    [GtkChild] unowned Gtk.Overlay overlay;
     [GtkChild] unowned Gtk.Box subject_line;
     [GtkChild] unowned Gtk.Box preview_line;
 
     // Only created when needed, since most conversations have no labels
     private Components.LabelStrip? label_strip = null;
+
+    // Only created when first shown
+    private RowActions? row_actions = null;
+    private uint hide_row_actions_id = 0;
+
+    // These only exist while, or shortly after, the row is being swiped
+    private Adw.SwipeTracker? swipe_tracker = null;
+    private Adw.TimedAnimation? swipe_animation = null;
+    private SwipeBackdrop? swipe_backdrop = null;
+    private uint swipe_timeout = 0;
+
+    // How far the row is swiped as a part of its width, positive is
+    // towards the start
+    private double swipe_progress = 0.0;
+
+    private double swipe_start_x = 0.0;
 
     internal Geary.App.Conversation conversation;
     private Application.Configuration config;
@@ -43,6 +93,10 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
                                      Geary.NamedFlag flag);
     internal signal void toggle_selection(ConversationList.Row row,
                                           bool active);
+
+    /** Emitted when something should be done to the row's conversation. */
+    internal signal void action_activated(ConversationList.Row row,
+                                          RowAction action);
 
     internal Row(Application.Configuration config,
                  Geary.App.Conversation conversation,
@@ -61,6 +115,8 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
         if (selection_mode_enabled) {
             set_selection_enabled(true);
         }
+
+        this.state_flags_changed.connect(update_row_actions);
 
         update();
     }
@@ -91,6 +147,11 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
     }
 
     public override void dispose() {
+        if (this.hide_row_actions_id != 0) {
+            GLib.Source.remove(this.hide_row_actions_id);
+            this.hide_row_actions_id = 0;
+        }
+        stop_swipe();
         Gtk.Widget? child = get_first_child();
         while (child != null) {
             Gtk.Widget? next = child.get_next_sibling();
@@ -114,6 +175,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
             set_button_active(false);
             this.selected_button.hide();
         }
+        update_row_actions();
     }
 
     internal void refresh_time() {
@@ -165,7 +227,324 @@ internal class ConversationList.Row : Gtk.ListBoxRow {
         } else {
             this.flagged_icon.hide();
         }
+        if (this.row_actions != null && this.row_actions.visible) {
+            this.row_actions.update(this.conversation);
+        }
         update_accessible_description();
+    }
+
+    /** Determines if a point in the row is on one of its buttons. */
+    internal bool is_on_row_actions(double x, double y) {
+        Gtk.Widget? target = pick(x, y, DEFAULT);
+        return (
+            target != null &&
+            this.row_actions != null &&
+            (target == this.row_actions ||
+             target.is_ancestor(this.row_actions))
+        );
+    }
+
+    /**
+     * Shows the buttons if the row is being pointed at or has the focus.
+     */
+    private void update_row_actions() {
+        bool is_shown = should_show_row_actions();
+        if (!is_shown &&
+            this.row_actions != null &&
+            this.row_actions.visible &&
+            this.swipe_backdrop == null) {
+            // The state is also unset for a moment when the pointer or
+            // the focus moves within the row, and hiding a button
+            // means that it doesn't notice being clicked
+            if (this.hide_row_actions_id == 0) {
+                this.hide_row_actions_id = GLib.Idle.add(() => {
+                    this.hide_row_actions_id = 0;
+                    set_row_actions_visible(should_show_row_actions());
+                    return GLib.Source.REMOVE;
+                }, GLib.Priority.HIGH_IDLE);
+            }
+        } else {
+            set_row_actions_visible(is_shown);
+        }
+    }
+
+    private bool should_show_row_actions() {
+        var flags = get_state_flags();
+        bool has_focus = (
+            Gtk.StateFlags.FOCUS_VISIBLE in flags ||
+            (this.row_actions != null &&
+             this.row_actions.visible &&
+             Gtk.StateFlags.FOCUS_WITHIN in this.row_actions.get_state_flags())
+        );
+        return (
+            ((Gtk.StateFlags.PRELIGHT in flags && !this.is_touched) ||
+             has_focus) &&
+            this.config.quick_actions &&
+            !this.selected_button.visible &&
+            this.swipe_backdrop == null
+        );
+    }
+
+    private void set_row_actions_visible(bool is_shown) {
+        if (is_shown) {
+            if (this.row_actions == null) {
+                this.row_actions = new RowActions();
+                this.row_actions.visible = false;
+                this.row_actions.activated.connect(on_row_action_activated);
+                this.overlay.add_overlay(this.row_actions);
+            }
+            if (!this.row_actions.visible) {
+                this.row_actions.update(this.conversation);
+                this.row_actions.visible = (
+                    this.row_actions.get_first_child() != null
+                );
+            }
+        } else if (this.row_actions != null) {
+            this.row_actions.visible = false;
+        }
+        // The buttons may be narrower than the date
+        this.date.opacity = (
+            this.row_actions != null && this.row_actions.visible ? 0.0 : 1.0
+        );
+    }
+
+    private void on_row_action_activated(RowAction action) {
+        action_activated(this, action);
+    }
+
+    // ----------
+    //  Swiping
+    // ----------
+
+    /**
+     * Makes the row react to being swiped, if it doesn't already.
+     *
+     * This is called when there is a chance for that to happen, since
+     * having a number of gestures for each row would be wasteful. The
+     * position is where in the row that would begin.
+     */
+    internal void prepare_for_swipe(double x) {
+        this.swipe_start_x = x;
+        if (this.swipe_tracker == null) {
+            this.swipe_tracker = new Adw.SwipeTracker(this);
+            this.swipe_tracker.begin_swipe.connect(on_swipe_begin);
+            this.swipe_tracker.update_swipe.connect(set_swipe_progress);
+            this.swipe_tracker.end_swipe.connect(on_swipe_end);
+        }
+        this.swipe_tracker.reversed = (get_direction() == RTL);
+    }
+
+    public double get_distance() {
+        return double.max(get_width(), 1);
+    }
+
+    public double get_progress() {
+        return this.swipe_progress;
+    }
+
+    public double get_cancel_progress() {
+        return 0.0;
+    }
+
+    public double[] get_snap_points() {
+        double[] points = {};
+        if (is_swipe_possible()) {
+            var actions = RowAction.list_for_folder(
+                this.conversation.base_folder
+            );
+            if (RowAction.TOGGLE_READ in actions) {
+                points += -1.0;
+            }
+            points += 0.0;
+            if (RowAction.ARCHIVE in actions) {
+                points += 1.0;
+            }
+        } else {
+            points += 0.0;
+        }
+        return points;
+    }
+
+    public Gdk.Rectangle get_swipe_area(Adw.NavigationDirection direction,
+                                        bool is_drag) {
+        // The size of a widget doesn't include its padding
+        Graphene.Rect bounds;
+        if (!compute_bounds(this, out bounds)) {
+            return {};
+        }
+        // A split view only contains a navigation view when collapsed.
+        // The tracker doesn't know where the pointer is yet when using a
+        // touchpad, so don't leave checking that to it.
+        if (get_ancestor(typeof(Adw.NavigationView)) != null &&
+            (this.swipe_start_x < bounds.get_x() + SWIPE_EDGE ||
+             this.swipe_start_x >
+             bounds.get_x() + bounds.get_width() - SWIPE_EDGE)) {
+            return {};
+        }
+        return {
+            (int) bounds.get_x(),
+            (int) bounds.get_y(),
+            (int) bounds.get_width(),
+            (int) bounds.get_height()
+        };
+    }
+
+    protected override void unroot() {
+        stop_swipe();
+        // Keeps a reference to the row
+        this.swipe_tracker = null;
+        base.unroot();
+    }
+
+    protected override void snapshot(Gtk.Snapshot snapshot) {
+        var bounds = Graphene.Rect();
+        if (this.swipe_backdrop == null ||
+            !this.swipe_backdrop.compute_bounds(this, out bounds)) {
+            base.snapshot(snapshot);
+            return;
+        }
+
+        float offset = (float) (this.swipe_progress * bounds.get_width());
+        if (get_direction() != RTL) {
+            offset = -offset;
+        }
+
+        // The row may have a translucent background, so only draw the
+        // part of the backdrop that the contents have been moved from
+        var uncovered = Graphene.Rect();
+        uncovered.init(
+            offset > 0
+            ? bounds.get_x()
+            : bounds.get_x() + bounds.get_width() + offset,
+            bounds.get_y(),
+            offset.abs(),
+            bounds.get_height()
+        );
+        snapshot.push_clip(uncovered);
+        snapshot_child(this.swipe_backdrop, snapshot);
+        snapshot.pop();
+
+        snapshot.push_clip(bounds);
+        snapshot.save();
+        snapshot.translate({ offset, 0 });
+        snapshot_child(this.overlay, snapshot);
+        snapshot.restore();
+        snapshot.pop();
+    }
+
+    private bool is_swipe_possible() {
+        return this.config.swipe_actions && !this.selected_button.visible;
+    }
+
+    private bool is_swipe_far_enough() {
+        double needed = (get_width() * SWIPE_THRESHOLD).clamp(
+            SWIPE_THRESHOLD_MIN, SWIPE_THRESHOLD_MAX
+        );
+        return this.swipe_progress.abs() * get_width() >= needed;
+    }
+
+    private void set_swipe_progress(double progress) {
+        this.swipe_progress = progress;
+        if (progress == 0.0) {
+            remove_swipe_backdrop();
+        } else {
+            RowAction action = progress > 0 ? RowAction.ARCHIVE
+                                            : RowAction.TOGGLE_READ;
+            if (this.swipe_backdrop != null &&
+                this.swipe_backdrop.action != action) {
+                remove_swipe_backdrop();
+            }
+            if (this.swipe_backdrop == null) {
+                this.swipe_backdrop = new SwipeBackdrop(
+                    action,
+                    action.get_icon_name(this.conversation),
+                    progress > 0 ? Gtk.Align.END : Gtk.Align.START
+                );
+                this.swipe_backdrop.set_parent(this);
+                update_row_actions();
+            }
+        }
+        if (this.swipe_backdrop != null) {
+            this.swipe_backdrop.is_armed = is_swipe_far_enough();
+        }
+        queue_draw();
+    }
+
+    private void remove_swipe_backdrop() {
+        if (this.swipe_backdrop != null) {
+            this.swipe_backdrop.unparent();
+            this.swipe_backdrop = null;
+            update_row_actions();
+        }
+    }
+
+    private void animate_swipe(double to, int duration) {
+        stop_swipe_animation();
+        this.swipe_animation = new Adw.TimedAnimation(
+            this, this.swipe_progress, to, duration,
+            new Adw.CallbackAnimationTarget(set_swipe_progress)
+        );
+        this.swipe_animation.easing = EASE_OUT_CUBIC;
+        this.swipe_animation.done.connect(on_swipe_animation_done);
+        this.swipe_animation.play();
+    }
+
+    private void stop_swipe_animation() {
+        if (this.swipe_animation != null) {
+            this.swipe_animation.done.disconnect(on_swipe_animation_done);
+            this.swipe_animation.pause();
+            this.swipe_animation = null;
+        }
+        if (this.swipe_timeout != 0) {
+            GLib.Source.remove(this.swipe_timeout);
+            this.swipe_timeout = 0;
+        }
+    }
+
+    /** Immediately puts everything back where it belongs. */
+    private void stop_swipe() {
+        stop_swipe_animation();
+        this.swipe_progress = 0.0;
+        if (this.swipe_backdrop != null) {
+            this.swipe_backdrop.unparent();
+            this.swipe_backdrop = null;
+        }
+    }
+
+    private void on_swipe_begin() {
+        stop_swipe_animation();
+    }
+
+    private void on_swipe_end(double velocity, double to) {
+        // Where a quick swipe would end up is ignored, since it's too
+        // easy to do that by accident
+        bool do_action = (
+            this.swipe_backdrop != null && is_swipe_far_enough()
+        );
+        if (do_action && this.swipe_backdrop.action == ARCHIVE) {
+            animate_swipe(1.0, SWIPE_FINISH_MSEC);
+        } else {
+            if (do_action) {
+                action_activated(this, this.swipe_backdrop.action);
+            }
+            animate_swipe(0.0, SWIPE_RETURN_MSEC);
+        }
+    }
+
+    private void on_swipe_animation_done() {
+        this.swipe_animation = null;
+        if (this.swipe_progress > 0) {
+            // Comes back if it turns out the conversation stays
+            this.swipe_timeout = GLib.Timeout.add(
+                SWIPE_REMOVE_TIMEOUT_MSEC,
+                () => {
+                    this.swipe_timeout = 0;
+                    animate_swipe(0.0, SWIPE_RETURN_MSEC);
+                    return GLib.Source.REMOVE;
+                }
+            );
+            action_activated(this, ARCHIVE);
+        }
     }
 
     /** Returns the labels to show, leaving out that of the folder. */

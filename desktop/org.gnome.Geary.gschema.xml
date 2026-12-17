@@ -39,6 +39,20 @@
         <description>True if we should display a short preview of each message.</description>
       </key>
 
+    <key name="quick-actions" type="b">
+        <default>true</default>
+        <summary>Show buttons in the conversation list</summary>
+        <description>True to show buttons for archiving, deleting, starring
+        and marking a conversation when pointing at it.</description>
+    </key>
+
+    <key name="swipe-actions" type="b">
+        <default>true</default>
+        <summary>Swipe conversations to archive or mark them</summary>
+        <description>True if conversations in the list can be archived or
+        marked as read and unread by swiping them.</description>
+    </key>
+
     <key name="inbox-categories" type="a{sv}">
         <default>{}</default>
         <summary>Inbox category shown for each account</summary>

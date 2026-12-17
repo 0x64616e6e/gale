@@ -119,6 +119,47 @@ row.conversation-list label-strip {
   font-size: 0.75em;
 }
 
+/* Placed over the first line and its padding, up to the second line */
+row.conversation-list row-actions {
+  margin: -5px -5px 0 0;
+  padding: 1px;
+  border-radius: 999px;
+  background: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent),
+              0 1px 3px 0 rgb(0 0 0 / 15%);
+}
+row.conversation-list row-actions:dir(rtl) {
+  margin: -5px 0 0 -5px;
+}
+
+row.conversation-list row-actions button {
+  min-width: 26px;
+  min-height: 24px;
+  padding: 0;
+  -gtk-icon-size: 16px;
+}
+
+/* Covers the row's padding as well */
+row.conversation-list swipe-backdrop {
+  margin: -8px -10px;
+  padding: 0 24px;
+  border-radius: 6px;
+  color: var(--window-fg-color);
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  transition: background 150ms, color 150ms;
+}
+
+row.conversation-list swipe-backdrop.archive.armed {
+  color: var(--success-fg-color);
+  background: var(--success-bg-color);
+}
+
+row.conversation-list swipe-backdrop.read.armed {
+  color: var(--accent-fg-color);
+  background: var(--accent-bg-color);
+}
+
 /* Labels, see Util.Label.get_color_classes() for the colours */
 
 .geary-label-chip {

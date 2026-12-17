@@ -2024,6 +2024,14 @@ public abstract class Application.EmailCommand : Command {
         get; private set;
     }
 
+    /**
+     * Determines if this was applied to the selected conversations.
+     *
+     * If not, undoing the command should not select them either. This
+     * is set by the main window when the command is executed.
+     */
+    public bool is_selection { get; internal set; default = true; }
+
     private Gee.Collection<Geary.App.Conversation> mutable_conversations;
     private Gee.Collection<Geary.EmailIdentifier> mutable_email;
 

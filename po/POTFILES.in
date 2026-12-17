@@ -79,6 +79,9 @@ src/client/composer/composer-window.vala
 src/client/composer/spell-check-popover.vala
 src/client/conversation-list/conversation-list-model.vala
 src/client/conversation-list/conversation-list-row.vala
+src/client/conversation-list/conversation-list-row-action.vala
+src/client/conversation-list/conversation-list-row-actions.vala
+src/client/conversation-list/conversation-list-swipe-backdrop.vala
 src/client/conversation-list/conversation-list-view.vala
 src/client/conversation-list/conversation-list-participant.vala
 src/client/conversation-viewer/conversation-email.vala

@@ -97,6 +97,9 @@ client_vala_sources = files(
   'conversation-list/conversation-list-model.vala',
   'conversation-list/conversation-list-participant.vala',
   'conversation-list/conversation-list-row.vala',
+  'conversation-list/conversation-list-row-action.vala',
+  'conversation-list/conversation-list-row-actions.vala',
+  'conversation-list/conversation-list-swipe-backdrop.vala',
   'conversation-list/conversation-list-view.vala',
 
   'conversation-viewer/conversation-contact-popover.vala',

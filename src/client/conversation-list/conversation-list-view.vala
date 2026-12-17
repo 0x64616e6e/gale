@@ -92,12 +92,17 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         this.long_press_gesture.propagation_phase = CAPTURE;
         this.long_press_gesture.pressed.connect((n_press, x, y) => {
             Row? row = (Row) this.list.get_row_at_y((int) y);
-            if (row != null) {
+            if (row != null && !is_on_row_actions(row, x, y)) {
                 this.list.unselect_all();
                 this.selection_mode_enabled = true;
             }
         });
         this.list.add_controller(this.long_press_gesture);
+
+        var events = new Gtk.EventControllerLegacy();
+        events.propagation_phase = CAPTURE;
+        events.event.connect(on_list_event);
+        this.list.add_controller(events);
 
         var drag_source = new Gtk.DragSource();
         drag_source.actions = COPY | MOVE;
@@ -199,6 +204,7 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         var row = new Row(config, convo, this.selection_mode_enabled);
         row.toggle_flag.connect(on_toggle_flags);
         row.toggle_selection.connect(on_toggle_selection);
+        row.action_activated.connect(on_row_action_activated);
         return row;
     }
 
@@ -504,6 +510,21 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         }
     }
 
+    /**
+     * Emitted when a conversation should be acted on from its row.
+     *
+     * This is only about the given conversation, whether or not it or
+     * any others are selected.
+     */
+    public signal void row_action(Geary.App.Conversation target,
+                                  RowAction action);
+
+    private void on_row_action_activated(Row row, RowAction action) {
+        // That was not for the automatically selected one
+        this.autoselected_row = null;
+        row_action(row.conversation, action);
+    }
+
     private void on_toggle_selection(ConversationList.Row row, bool active) {
         if (active) {
             this.list.select_row(row);
@@ -595,6 +616,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     // unless the user did something with the list in the meantime.
     private const int64 AUTOSELECT_SETTLE_USEC = 3 * 1000 * 1000;
     private Gtk.ListBoxRow? autoselected_row = null;
+
+    // Rows that were touched and may still seem to be hovered
+    private Gee.List<Row> touched_rows = new Gee.LinkedList<Row>();
     private int64 autoselect_settled = 0;
     private bool is_autoselecting = false;
 
@@ -734,6 +758,96 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     // Gestures
     // ----------
 
+    /**
+     * Keeps track of how rows are being used.
+     *
+     * Gets a row ready for being swiped right before that may begin.
+     */
+    private bool on_list_event(Gtk.EventControllerLegacy controller,
+                               Gdk.Event event) {
+        switch (event.get_event_type()) {
+        case TOUCH_BEGIN:
+            var iter = this.touched_rows.iterator();
+            while (iter.next()) {
+                var touched = iter.get();
+                if (!(Gtk.StateFlags.PRELIGHT in touched.get_state_flags()) ||
+                    touched.get_root() == null) {
+                    touched.is_touched = false;
+                    iter.remove();
+                }
+            }
+            double x;
+            Row? row = get_row_for_event(event, out x);
+            if (row != null) {
+                if (!row.is_touched) {
+                    row.is_touched = true;
+                    this.touched_rows.add(row);
+                }
+                prepare_for_swipe(row, x);
+            }
+            break;
+
+        case SCROLL:
+            double x;
+            Row? scrolled = get_row_for_event(event, out x);
+            prepare_for_swipe(scrolled, x);
+            break;
+
+        case MOTION_NOTIFY:
+            if (!this.touched_rows.is_empty) {
+                // Others stay as they are, since GTK may still think
+                // these are hovered
+                Row? row = get_row_for_event(event, null);
+                if (row != null && row.is_touched) {
+                    row.is_touched = false;
+                    this.touched_rows.remove(row);
+                }
+            }
+            break;
+
+        default:
+            break;
+        }
+        return Gdk.EVENT_PROPAGATE;
+    }
+
+    private void prepare_for_swipe(Row? row, double x) {
+        if (row != null &&
+            this.config.swipe_actions &&
+            !this.selection_mode_enabled) {
+            row.prepare_for_swipe(x);
+        }
+    }
+
+    /** Returns the row an event happened on, and where in that. */
+    private Row? get_row_for_event(Gdk.Event event, out double row_x) {
+        row_x = 0;
+        double x, y, surface_x, surface_y;
+        if (!event.get_position(out x, out y)) {
+            // Scrolling happens wherever the pointer is
+            event.get_surface().get_device_position(
+                event.get_seat().get_pointer(), out x, out y, null
+            );
+        }
+        Gtk.Native native = get_native();
+        native.get_surface_transform(out surface_x, out surface_y);
+        Graphene.Point point;
+        if (!native.compute_point(
+                this.list,
+                { (float) (x - surface_x), (float) (y - surface_y) },
+                out point
+            )) {
+            return null;
+        }
+        var row = this.list.get_row_at_y((int) point.y) as Row;
+        Graphene.Point row_point = Graphene.Point();
+        if (row != null &&
+            this.list.compute_point(row, point, out row_point)) {
+            row_x = row_point.x;
+        }
+        return row;
+    }
+
     [GtkCallback]
     private void on_press_gesture_released(Gtk.GestureClick click_gesture, int n_press, double x, double y) {
         var row = (Row) this.list.get_row_at_y((int) y);
@@ -744,6 +858,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
             return;
 
         var button = click_gesture.get_current_button();
+        if (button != Gdk.BUTTON_SECONDARY && is_on_row_actions(row, x, y)) {
+            return;
+        }
         if (button == Gdk.BUTTON_PRIMARY) {
             Gdk.EventSequence sequence = click_gesture.get_current_sequence();
             Gdk.Event event = click_gesture.get_last_event(sequence);
@@ -801,11 +918,30 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     }
 
 
+    private bool is_on_row_actions(Row row, double x, double y) {
+        Graphene.Point point;
+        return (
+            this.list.compute_point(
+                row, { (float) x, (float) y }, out point
+            ) &&
+            row.is_on_row_actions(point.x, point.y)
+        );
+    }
+
     private Gdk.ContentProvider? on_drag_prepare(Gtk.DragSource source,
                                                  double x,
                                                  double y) {
         var row = this.list.get_row_at_y((int) y) as Row;
-        if (row == null) {
+        if (row == null || is_on_row_actions(row, x, y)) {
+            return null;
+        }
+
+        // That would begin before the row could be swiped
+        var device = source.get_current_event_device();
+        if (device != null &&
+            device.get_source() == TOUCHSCREEN &&
+            this.config.swipe_actions &&
+            !this.selection_mode_enabled) {
             return null;
         }
 

@@ -250,6 +250,11 @@ public class Application.MainWindow :
     // the conversations being shown
     private bool is_selecting_conversations = false;
 
+    // Conversations that something is being done to from their row
+    // while they are not selected
+    private Gee.Set<Geary.App.Conversation> unselected_targets =
+        new Gee.HashSet<Geary.App.Conversation>();
+
     // Set when the conversation list should have been focused, but had
     // nothing in it yet
     private bool is_list_focus_pending = false;
@@ -1204,6 +1209,7 @@ public class Application.MainWindow :
         add_inbox_category_shortcuts();
 
         this.conversation_list_view = new ConversationList.View(this.application.config);
+        this.conversation_list_view.row_action.connect(on_row_action);
         this.conversation_list_view.mark_conversations.connect(on_mark_conversations);
         this.conversation_list_view.conversations_selected.connect(on_conversations_selected);
         this.conversation_list_view.conversation_activated.connect(on_conversation_activated);
@@ -2277,6 +2283,14 @@ public class Application.MainWindow :
     }
 
     private void on_command_execute(CommandStack stack, Command command) {
+        EmailCommand? email = command as EmailCommand;
+        if (email != null &&
+            email.conversations.size == 1 &&
+            Geary.Collection.first(
+                email.conversations
+            ) in this.unselected_targets) {
+            email.is_selection = false;
+        }
         // Commands that shouldn't be notified about have no label
         on_command_redo(stack, command);
     }
@@ -2291,7 +2305,9 @@ public class Application.MainWindow :
                 // Any category is also part of the whole inbox
                 location = this.selected_folder;
             }
-            if (email.conversations.size > 1) {
+            if (!email.is_selection && this.selected_folder == location) {
+                // It wasn't selected before, so leave that alone
+            } else if (email.conversations.size > 1) {
                 this.show_conversations.begin(
                     location, email.conversations, false
                 );
@@ -2719,6 +2735,67 @@ public class Application.MainWindow :
                 }
             );
         }
+    }
+
+    /** Acts on a single conversation, leaving the selection alone. */
+    private void on_row_action(Geary.App.Conversation target,
+                               ConversationList.RowAction action) {
+        do_row_action.begin(target, action);
+    }
+
+    private async void do_row_action(Geary.App.Conversation target,
+                                     ConversationList.RowAction action) {
+        Geary.Folder location = target.base_folder;
+        var conversations = new Gee.LinkedList<Geary.App.Conversation>();
+        conversations.add(target);
+        if (!(target in this.conversation_list_view.selected)) {
+            this.unselected_targets.add(target);
+        }
+        try {
+            switch (action) {
+            case TOGGLE_READ:
+                yield this.controller.mark_conversations(
+                    location,
+                    conversations,
+                    Geary.EmailFlags.UNREAD,
+                    !target.is_unread()
+                );
+                break;
+
+            case TOGGLE_STAR:
+                yield this.controller.mark_conversations(
+                    location,
+                    conversations,
+                    Geary.EmailFlags.FLAGGED,
+                    !target.is_flagged()
+                );
+                break;
+
+            case ARCHIVE:
+            case TRASH:
+                yield this.controller.move_conversations_special(
+                    location,
+                    action == ARCHIVE
+                    ? Geary.Folder.SpecialUse.ARCHIVE
+                    : Geary.Folder.SpecialUse.TRASH,
+                    conversations
+                );
+                break;
+
+            case DELETE:
+                var removable = location as Geary.FolderSupport.Remove;
+                if (removable != null &&
+                    yield prompt_delete_conversations(1)) {
+                    yield this.controller.delete_conversations(
+                        removable, conversations
+                    );
+                }
+                break;
+            }
+        } catch (GLib.Error err) {
+            handle_error(location.account.information, err);
+        }
+        this.unselected_targets.remove(target);
     }
 
     private void on_mark_as_read() {

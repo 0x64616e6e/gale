@@ -18,6 +18,7 @@ icon_files = files(
   'mail-drafts-symbolic-rtl.svg',
   'mail-forums-symbolic.svg',
   'mail-inbox-symbolic.svg',
+  'mail-opened-symbolic.svg',
   'mail-outbox-symbolic.svg',
   'mail-promotions-symbolic.svg',
   'mail-sent-symbolic.svg',

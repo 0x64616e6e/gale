@@ -23,10 +23,12 @@ public class Application.Configuration : Geary.BaseObject {
     public const string FORMATTING_TOOLBAR_VISIBLE = "formatting-toolbar-visible";
     public const string INBOX_CATEGORIES_KEY = "inbox-categories";
     public const string OPTIONAL_PLUGINS = "optional-plugins";
+    public const string QUICK_ACTIONS_KEY = "quick-actions";
     public const string SEARCH_STRATEGY_KEY = "search-strategy";
     public const string SINGLE_KEY_SHORTCUTS = "single-key-shortcuts";
     public const string SPELL_CHECK_LANGUAGES = "spell-check-languages";
     public const string SPELL_CHECK_VISIBLE_LANGUAGES = "spell-check-visible-languages";
+    public const string SWIPE_ACTIONS_KEY = "swipe-actions";
     public const string RUN_IN_BACKGROUND_KEY = "run-in-background";
     public const string UNDO_SEND_DELAY = "undo-send-delay";
     public const string WINDOW_HEIGHT_KEY = "window-height";
@@ -99,6 +101,16 @@ public class Application.Configuration : Geary.BaseObject {
 
     public bool display_preview {
         get { return settings.get_boolean(DISPLAY_PREVIEW_KEY); }
+    }
+
+    /** Determines if rows in the conversation list have buttons. */
+    public bool quick_actions {
+        get { return settings.get_boolean(QUICK_ACTIONS_KEY); }
+    }
+
+    /** Determines if rows in the conversation list can be swiped. */
+    public bool swipe_actions {
+        get { return settings.get_boolean(SWIPE_ACTIONS_KEY); }
     }
 
     public bool unset_html_colors {
