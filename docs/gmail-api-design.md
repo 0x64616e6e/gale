@@ -179,7 +179,8 @@ Every change to a message's labels, local or not, goes through
 `Synchronizer.reconcile()`, `store_new()` or `remove_local()`. These
 record the labels before and after in the `ChangeSet`, from which both
 `email_labels_changed` and the categories' signals are derived when it
-is flushed.
+is flushed. That happens even if a sync is interrupted or cancelled,
+since changes already stored would not be noticed again.
 
 **Changing labels.** `change_email_labels()` is one
 `messages.batchModify` (per 1000 messages) for any number of labels and
@@ -187,7 +188,9 @@ email, leaving out email it makes no difference to. Like other local
 actions it is applied locally first and reverted if it fails. The
 returned `Revokable` restores the labels each message had, rather than
 applying the opposite change to all of them: undoing "add Work" must
-not remove Work from a message that already had it.
+not remove Work from a message that already had it. Likewise, a change
+that is refused only has its own labels undone, so anything else that
+was changed while waiting for the server is kept.
 
 **Categories.** A message has the category of its first `CATEGORY_*`
 label in the order Social, Promotions, Updates, Forums, and is primary
@@ -243,7 +246,9 @@ sets), run by `GmailApi.Synchronizer`, serialised on one queue.
    from listings of `CATEGORY_SOCIAL`, `_PROMOTIONS`, `_UPDATES` and
    `_FORUMS`, so that messages that have moved to another category are
    noticed. Other labels that aren't folders (hidden ones, for example)
-   are not compared, and are left as they were.
+   are not compared, and are left as they were. Messages stored from
+   before the window are not in these listings, so the newest 1000 of
+   them are read one by one with `format=minimal`.
 6. Save `historyId`.
 
 The window is the account's existing “Download mail” setting
@@ -271,6 +276,8 @@ Each sync is:
 `messagesAdded` / `labelsAdded` / `labelsRemoved` mark ids as changed;
 `messagesDeleted` ids are removed locally. Changed ids are re-read with
 `format=minimal` (labels only); unknown ones are fetched `format=raw`.
+Only those in `messagesAdded` are announced as new mail, the others are
+older messages that had not been downloaded.
 Each message is then reconciled (folder membership + flags), folder
 signals fire, and the response `historyId` is saved. A 404 means the
 start id is too old → full sync.
@@ -339,6 +346,9 @@ than the oldest message, as that may be much older than the rest (a
 message is stored if it changes, whatever its age). For categories the
 category's label is added to the request, or for primary
 `-category:social` and so on to the query.
+Each listing of a folder fetches at most the number of messages asked
+for, even if those turn out to be newer than where the listing started;
+the conversation monitor asks again if it needs more.
 `Folder.may_have_older_email` tells the conversation monitor that it
 should keep asking even though it has everything in the folder's total.
 It is false if the account downloads all mail, or there is no more.
@@ -352,7 +362,8 @@ the `schema_version` entry in `GmailApiStateTable`:
    id, name and type, `GmailApiStateTable`.
 2. Colours and message list visibility in `GmailApiLabelTable`, and
    `GmailApiSendAsTable`. Existing labels have no colours until the
-   next sync, which does not need to be a full one.
+   next sync, which does not need to be a full one. Messages with an
+   empty body get an empty preview, without which they were not listed.
 
 To change it, add a step to `Store.do_upgrade()`. New databases run the
 same steps.
