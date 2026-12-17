@@ -85,7 +85,13 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
                                           Gdk.DragAction action) {
         var folder_entry = entry as FolderEntry;
         if (folder_entry != null) {
-            if (action == MOVE) {
+            // These say something about a conversation rather than
+            // where it is, so it should stay where it was
+            bool is_marker = (
+                folder_entry.folder.used_as == FLAGGED ||
+                folder_entry.folder.used_as == IMPORTANT
+            );
+            if (action == MOVE && !is_marker) {
                 move_conversation(folder_entry.folder);
             } else {
                 copy_conversation(folder_entry.folder);
