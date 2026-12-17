@@ -47,8 +47,9 @@ namespace Util.Gtk {
         label.ellipsize = END;
         label.add_css_class("heading");
         // Adwaita only does this for its own titles
-        label.map.connect(() => {
-            label.announce(title, MEDIUM);
+        label.map.connect((widget) => {
+            // Not using the local variable, that would keep it alive
+            ((global::Gtk.Label) widget).announce(title, MEDIUM);
         });
         toast.custom_title = label;
     }

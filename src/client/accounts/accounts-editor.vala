@@ -220,6 +220,8 @@ public class Accounts.Editor : Adw.Dialog {
         // Any others are about something that happened before, and e.g.
         // undoing that may not be possible anymore
         this.toast_overlay.dismiss_all();
+        // May have names in it, such as that of an account
+        toast.use_markup = false;
         Util.Gtk.wrap_toast_title(toast, this.toast_overlay);
         this.toast_overlay.add_toast(toast);
     }

@@ -1100,6 +1100,8 @@ public class Application.MainWindow :
     }
 
     public void add_toast(Adw.Toast toast) {
+        // May have names in it, such as that of a label
+        toast.use_markup = false;
         Util.Gtk.wrap_toast_title(toast, this.overlay);
         this.overlay.add_toast(toast);
     }
