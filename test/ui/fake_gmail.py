@@ -134,9 +134,35 @@ class Account:
                 continue
             if not trash and {"SPAM", "TRASH"} & set(m["labelIds"]):
                 continue
-            if all(self.matches(m, t) for t in re.findall(r'(?:[^\s"]|"[^"]*")+', q)):
+            if self.evaluate(m, q):
                 found.append(m)
         return found
+
+    def evaluate(self, m, q):
+        """Evaluates a query with the subset of Gmail's syntax the app uses."""
+        tokens = re.findall(r'-?[({]|[)}]|(?:[^\s"(){}]|"[^"]*")+', q)
+
+        def group(is_any):
+            units, is_or = [], False
+            while tokens and tokens[0] not in ")}":
+                token = tokens.pop(0)
+                if token == "OR":
+                    is_or = True
+                    continue
+                if token[-1] in "({":
+                    result = group(token[-1] == "{") != token.startswith("-")
+                else:
+                    result = self.matches(m, token)
+                if is_or and units:
+                    units[-1] = units[-1] or result
+                else:
+                    units.append(result)
+                is_or = False
+            if tokens:
+                tokens.pop(0)
+            return any(units) if is_any else all(units)
+
+        return group(False)
 
     def matches(self, m, term):
         if term.startswith("-"):
@@ -155,6 +181,11 @@ class Account:
             return when < stamp(value)
         if op in ("from", "to", "cc", "subject"):
             return value in str(parsed.get(op, "")).lower()
+        if op == "filename":
+            return any(value in (a.get_filename() or "").lower()
+                       for a in parsed.iter_attachments())
+        if op in ("larger", "smaller"):
+            return (len(m["_raw"]) > int(value)) == (op == "larger")
         if op == "has" and value == "attachment":
             return any(True for _ in parsed.iter_attachments())
         if op == "is":
@@ -165,7 +196,7 @@ class Account:
         if op in ("in", "label", "category"):
             names = [self.labels[l]["name"].lower().replace("category_", "")
                      for l in m["labelIds"]]
-            return value in names
+            return value == "anywhere" or value in names
         return term.strip('"').lower() in m["_raw"].decode(errors="replace").lower()
 
 
