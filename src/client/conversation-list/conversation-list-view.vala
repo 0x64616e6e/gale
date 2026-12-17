@@ -41,6 +41,19 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         get; set; default = new Gee.HashSet<Geary.App.Conversation>();
     }
 
+    /**
+     * Determines if conversations may be selected automatically.
+     *
+     * This should be false if the selected conversation isn't being
+     * displayed. If true, the user's preference is followed.
+     */
+    public bool autoselect { get; set; default = true; }
+
+    /** Determines if conversations are being selected automatically. */
+    public bool should_autoselect {
+        get { return this.autoselect && this.config.autoselect; }
+    }
+
     private Application.Configuration config;
 
     private Gtk.GestureLongPress long_press_gesture;
@@ -50,6 +63,10 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     // sequence, causing GtkListBox to fire selected_rows_changed(0) and disable
     // the action buttons.
     private bool inhibit_deselect_once = false;
+    private bool is_selecting = false;
+    private bool is_removing = false;
+    // Set when the list was emptied while it had the focus
+    private bool restore_focus = false;
 
     [GtkChild] public unowned Gtk.ScrolledWindow scrolled_window;
 
@@ -82,10 +99,9 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         });
         this.list.add_controller(this.long_press_gesture);
 
-        //XXX GTK4 - check if started on click
         var drag_source = new Gtk.DragSource();
-        drag_source.drag_begin.connect(on_drag_begin);
-        drag_source.drag_end.connect(on_drag_end);
+        drag_source.actions = COPY | MOVE;
+        drag_source.prepare.connect(on_drag_prepare);
         this.list.add_controller(drag_source);
     }
 
@@ -133,8 +149,14 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
             this.model.conversation_updated.disconnect(on_conversation_updated);
         }
         if (monitor == null) {
+            // Otherwise removing the focused row would move the focus
+            // somewhere random, e.g. to the undo button of a toast
+            this.restore_focus = has_focus_within();
             this.model = null;
             this.list.bind_model(null, row_factory);
+            if (this.restore_focus) {
+                this.list.grab_focus();
+            }
         } else {
             this.model = new Model(monitor);
             this.list.bind_model(this.model, row_factory);
@@ -319,7 +341,8 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     /**
      * Emitted when one or more conversations are selected
      */
-    public signal void conversations_selected(Gee.Set<Geary.App.Conversation> selected);
+    public signal void conversations_selected(Gee.Set<Geary.App.Conversation> selected,
+                                              bool is_automatic);
 
     /**
      * Emitted when one conversation is activated
@@ -345,6 +368,12 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
      * If a conversation is not present in the ListBox, it is ignored.
      */
     public void select_conversations(Gee.Collection<Geary.App.Conversation> selection) {
+        if (selection.size > 1) {
+            this.selection_mode_enabled = true;
+        }
+
+        // Only notify when done, not for each row
+        this.is_selecting = true;
         int i = 0;
         Row? row = this.list.get_row_at_index(0) as Row;
         while (row != null) {
@@ -355,6 +384,8 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
             i++;
             row = this.list.get_row_at_index(i) as Row;
         }
+        this.is_selecting = false;
+        on_selected_rows_changed();
     }
 
     /**
@@ -375,6 +406,16 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     public void select_all() {
         this.selection_mode_enabled = true;
         this.list.select_all();
+    }
+
+    public override bool grab_focus() {
+        // Doing this for the list would also select the focused row,
+        // and hence unselect all others and open its conversation
+        var selected = this.list.get_selected_rows();
+        Gtk.ListBoxRow? row = (
+            selected != null ? selected.data : this.list.get_row_at_index(0)
+        );
+        return row != null ? row.grab_focus() : this.list.grab_focus();
     }
 
     /**
@@ -402,8 +443,19 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
             // Workaround GTK issue, activating/selecting row while model is
             // updated scrolls to top
             GLib.Timeout.add(100, () => {
-                this.to_restore_row.activate();
+                // Not activated, since that would open it
+                Gtk.ListBoxRow? row = this.to_restore_row;
                 this.to_restore_row = null;
+                if (row != null && row.parent == this.list) {
+                    this.list.select_row(row);
+                    if (has_focus_within()) {
+                        // GTK moved it when the old row was removed
+                        row.grab_focus();
+                    }
+                } else if (this.selected.is_empty) {
+                    // This was held back, see on_selected_rows_changed()
+                    conversations_selected(this.selected, false);
+                }
                 return false;
             });
         }
@@ -513,6 +565,15 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     // ------------
     private bool should_inhibit_autoactivate = false;
 
+    // Folders are first shown as they were when last synchronised (if
+    // ever), then get updated. So for a short while after the first
+    // conversation was selected automatically, follow it if it changes
+    // unless the user did something with the list in the meantime.
+    private const int64 AUTOSELECT_SETTLE_USEC = 3 * 1000 * 1000;
+    private Gtk.ListBoxRow? autoselected_row = null;
+    private int64 autoselect_settled = 0;
+    private bool is_autoselecting = false;
+
     /**
      * Informs the listbox to suppress autoactivate behavior on the next update
      */
@@ -548,33 +609,84 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     }
 
     private void on_conversations_loaded() {
-        if (this.config.autoselect &&
-            !this.should_inhibit_autoactivate &&
-            this.list.get_selected_rows().length() == 0) {
-
-            Gtk.ListBoxRow first_row = this.list.get_row_at_index(0);
-            if (first_row != null) {
-                this.list.select_row(first_row);
-            }
+        var first_row = this.list.get_row_at_index(0);
+        uint selected = this.list.get_selected_rows().length();
+        if (selected == 0 && !this.should_inhibit_autoactivate) {
+            autoselect_first();
+        } else if (selected == 1 &&
+                   this.autoselected_row != null &&
+                   this.autoselected_row.is_selected() &&
+                   this.autoselected_row != first_row &&
+                   GLib.get_monotonic_time() < this.autoselect_settled) {
+            // The folder is still being updated and there is newer
+            // mail than when the first one was selected
+            autoselect_first();
         }
 
         this.should_inhibit_autoactivate = false;
+
+        if (this.restore_focus && first_row != null) {
+            this.restore_focus = false;
+            if (has_focus_within()) {
+                grab_focus();
+            }
+        }
+    }
+
+    private bool has_focus_within() {
+        var window = get_root() as Gtk.Window;
+        Gtk.Widget? focus = window != null ? window.get_focus() : null;
+        return (
+            focus != null &&
+            (focus == this.list || focus.is_ancestor(this.list))
+        );
+    }
+
+    /** Selects the newest conversation, if allowed and there is any. */
+    public void autoselect_first() {
+        var first_row = this.list.get_row_at_index(0);
+        if (this.should_autoselect && first_row != null) {
+            this.autoselected_row = first_row;
+            this.autoselect_settled = (
+                GLib.get_monotonic_time() + AUTOSELECT_SETTLE_USEC
+            );
+            this.is_autoselecting = true;
+            this.list.select_row(first_row);
+            this.is_autoselecting = false;
+        }
     }
 
     /*
      * Select next conversation
      */
     private void on_conversations_removed(bool start) {
+        this.is_removing = start;
         // Before model update, just find a conversation
-        if (this.config.autoselect && start) {
-            this.to_restore_row = get_next_conversation();
+        if (start) {
+            this.to_restore_row = (
+                this.should_autoselect ? get_next_conversation() : null
+            );
+            // If the focused row gets removed, GTK focuses and hence
+            // also selects the first one. That would open it and mark
+            // it as read.
+            Gtk.ListBoxRow? to_focus = (
+                has_focus_within() ? get_next_conversation() : null
+            );
+            if (to_focus != null) {
+                to_focus.grab_focus();
+            }
         // If in selection mode, leaving will do the job
         } else if (this.selection_mode_enabled) {
             this.selection_mode_enabled = false;
         // Set next conversation
-        } else if (this.config.autoselect &&
-                   this.list.get_selected_rows().length() == 0) {
+        } else if (this.list.get_selected_rows().length() == 0) {
             restore_row();
+        } else {
+            this.to_restore_row = null;
+            if (has_focus_within()) {
+                // The selected one is still there
+                grab_focus();
+            }
         }
     }
 
@@ -601,6 +713,8 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     [GtkCallback]
     private void on_press_gesture_released(Gtk.GestureClick click_gesture, int n_press, double x, double y) {
         var row = (Row) this.list.get_row_at_y((int) y);
+
+        this.autoselected_row = null;
 
         if (row == null)
             return;
@@ -643,6 +757,7 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
 
     [GtkCallback]
     private bool on_key_pressed(uint keyval, uint keycode, Gdk.ModifierType modifier_type) {
+        this.autoselected_row = null;
         switch (keyval) {
         case Gdk.Key.Up:
         case Gdk.Key.Down:
@@ -662,44 +777,40 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
     }
 
 
-    /**
-     * Widgets used as drag icons have to be explicitly destroyed after the drag
-     * so we track the widget as a private member
-     */
-    private Row? drag_widget = null;
-
-    private void on_drag_begin(Gtk.DragSource drag_source, Gdk.Drag drag) {
-        int screen_x, screen_y;
-        Gdk.ModifierType _modifier;
-
-        Row? row = this.list.get_row_at_y((int) this.scrolled_window.vadjustment.value) as Row?;
-        if (row != null) {
-            // If the user has a selection but drags starting from an unselected
-            // row, we need to set the selection to that row
-            if (!row.is_selected()) {
-                this.list.unselect_all();
-                this.list.select_row(row);
-            }
-
-            this.drag_widget = new Row(this.config, row.conversation, false);
-            this.drag_widget.width_request = row.get_width();
-            this.drag_widget.add_css_class("drag-n-drop");
-            this.drag_widget.visible = true;
-
-            // XXX GTK4 - this might be a bit more work to do properly wiht Paintable
-            Graphene.Point hot;
-            compute_point(row, Graphene.Point.zero(), out hot);
-            // drag_source.set_icon(this.drag_widget, hot.x, hot.y);
+    private Gdk.ContentProvider? on_drag_prepare(Gtk.DragSource source,
+                                                 double x,
+                                                 double y) {
+        var row = this.list.get_row_at_y((int) y) as Row;
+        if (row == null) {
+            return null;
         }
-    }
 
-    private void on_drag_end(Gtk.DragSource drag_source, Gdk.Drag drag, bool delete_data) {
-        if (this.drag_widget != null) {
-            this.drag_widget = null;
+        // If the user has a selection but drags starting from an unselected
+        // row, we need to set the selection to that row
+        if (!row.is_selected()) {
+            this.list.unselect_all();
+            this.list.select_row(row);
         }
+
+        Graphene.Point hot;
+        this.list.compute_point(row, { (float) x, (float) y }, out hot);
+        source.set_icon(
+            new Gtk.WidgetPaintable(row).get_current_image(),
+            (int) hot.x, (int) hot.y
+        );
+
+        // Only used within the app, the folder list then applies the
+        // action to the selected conversations
+        var value = GLib.Value(typeof(View));
+        value.set_object(this);
+        return new Gdk.ContentProvider.for_value(value);
     }
 
     private void on_selected_rows_changed() {
+        if (this.is_selecting) {
+            return;
+        }
+
         var selected = get_selected_conversations();
 
         // After a touch tap activation, GtkGestureLongPress (CAPTURE phase) fires
@@ -719,8 +830,14 @@ public class ConversationList.View : Adw.Bin, Geary.BaseInterface {
         }
 
         this.selected = selected;
-        if (this.selected.size > 0 || this.to_restore_row == null) {
-            conversations_selected(this.selected);
+        // Don't notify about nothing being selected when another
+        // conversation is about to be
+        bool is_restoring = (
+            this.to_restore_row != null &&
+            (!this.selection_mode_enabled || this.is_removing)
+        );
+        if (this.selected.size > 0 || !is_restoring) {
+            conversations_selected(this.selected, this.is_autoselecting);
         }
     }
 

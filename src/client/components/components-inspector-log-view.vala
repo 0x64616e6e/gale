@@ -97,7 +97,6 @@ public class Components.InspectorLogView : Gtk.Box {
 
     [GtkChild] private unowned Gtk.ListBox sidebar;
 
-    [GtkChild] private unowned Gtk.ScrolledWindow logs_scroller;
 
     [GtkChild] private unowned Gtk.ListView logs_view;
 
@@ -112,6 +111,7 @@ public class Components.InspectorLogView : Gtk.Box {
     private Geary.Logging.Record? first_pending = null;
 
     private bool autoscroll = true;
+    private uint scroll_source = 0;
 
     private Gee.Set<string> seen_accounts = new Gee.HashSet<string>();
     private Gee.Set<string> suppressed_accounts = new Gee.HashSet<string>();
@@ -138,6 +138,9 @@ public class Components.InspectorLogView : Gtk.Box {
         add_domain(Geary.Smtp.ClientService.PROTOCOL_LOGGING_DOMAIN);
 
         this.search_bar.connect_entry(this.search_entry);
+        this.search_bar.notify["search-mode-enabled"].connect(
+            () => { notify_property("search-mode-enabled"); }
+        );
         this.sidebar.set_header_func(this.sidebar_header_update);
         this.account_filter = filter_by;
 
@@ -176,6 +179,11 @@ public class Components.InspectorLogView : Gtk.Box {
     /** Returns the number of currently selected log records. */
     public uint count_selected_records() {
         return (uint) this.selection.get_selection().get_size();
+    }
+
+    /** Starts searching when typing while the given widget has focus. */
+    public void set_key_capture_widget(Gtk.Widget widget) {
+        this.search_bar.key_capture_widget = widget;
     }
 
     /** Enables and disables updating log records as new ones arrive. */
@@ -289,8 +297,10 @@ public class Components.InspectorLogView : Gtk.Box {
     }
 
     private void update_scrollbar() {
-        Gtk.Adjustment adj = this.logs_scroller.get_vadjustment();
-        adj.set_value(adj.upper - adj.page_size);
+        uint count = this.selection.get_n_items();
+        if (count > 0) {
+            this.logs_view.scroll_to(count - 1, NONE, null);
+        }
     }
 
     private void update_logs_filter() {
@@ -311,7 +321,21 @@ public class Components.InspectorLogView : Gtk.Box {
 
         assert(record.format() != null);
 
-        store.insert(position, record);
+        if (position >= 0) {
+            store.insert(position, record);
+        } else {
+            store.append(record);
+        }
+
+        if (this.autoscroll && this.scroll_source == 0) {
+            // Many records can get added at once, so only do it when
+            // all have been
+            this.scroll_source = GLib.Idle.add(() => {
+                    this.scroll_source = 0;
+                    update_scrollbar();
+                    return GLib.Source.REMOVE;
+                });
+        }
     }
 
     private void sidebar_header_update(Gtk.ListBoxRow current_row,

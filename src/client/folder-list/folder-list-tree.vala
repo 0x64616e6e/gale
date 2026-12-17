@@ -25,8 +25,7 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
 
 
     public Tree() {
-        //XXX GTK4 need to set up proper GdkContentFormats here
-        base(new Gdk.ContentFormats({ "application/x-geary-mail" }),
+        base(typeof(ConversationList.View),
              Gdk.DragAction.COPY | Gdk.DragAction.MOVE);
         base_ref();
         entry_selected.connect(on_entry_selected);
@@ -66,6 +65,38 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
             parent.close_composer.begin(false);
         }
         return true;
+    }
+
+    /** Determines if the selected conversations can be dropped on an entry. */
+    protected override bool accepts_drop(Sidebar.Entry entry) {
+        var folder_entry = entry as FolderEntry;
+        return (
+            folder_entry != null &&
+            this.selected != null &&
+            folder_entry.folder != this.selected &&
+            folder_entry.folder.account == this.selected.account &&
+            !folder_entry.folder.properties.is_local_only &&
+            !folder_entry.folder.properties.is_virtual &&
+            folder_entry.folder.used_as != DRAFTS
+        );
+    }
+
+    protected override void drop_received(Sidebar.Entry entry,
+                                          Gdk.DragAction action) {
+        var folder_entry = entry as FolderEntry;
+        if (folder_entry != null) {
+            // These say something about a conversation rather than
+            // where it is, so it should stay where it was
+            bool is_marker = (
+                folder_entry.folder.used_as == FLAGGED ||
+                folder_entry.folder.used_as == IMPORTANT
+            );
+            if (action == MOVE && !is_marker) {
+                move_conversation(folder_entry.folder);
+            } else {
+                copy_conversation(folder_entry.folder);
+            }
+        }
     }
 
     private void on_entry_selected(Sidebar.SelectableEntry selectable) {

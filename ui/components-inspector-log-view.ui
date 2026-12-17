@@ -38,7 +38,7 @@
           </object>
         </child>
         <child>
-          <object class="GtkScrolledWindow" id="logs_scroller">
+          <object class="GtkScrolledWindow">
             <property name="hexpand">True</property>
             <property name="vexpand">True</property>
             <child>

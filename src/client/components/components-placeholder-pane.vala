@@ -12,9 +12,6 @@
 public class Components.PlaceholderPane : Gtk.Box {
 
 
-    public const string CLASS_HAS_TEXT = "geary-has-text";
-
-
     /** The icon name of the pane's image. */
     public string icon_name {
         owned get { return this.placeholder_image.icon_name; }
@@ -52,9 +49,6 @@ public class Components.PlaceholderPane : Gtk.Box {
         }
         if (Geary.String.is_empty_or_whitespace(this.subtitle_label.get_text())) {
             this.subtitle_label.hide();
-        }
-        if (this.title_label.visible || this.subtitle_label.visible) {
-            add_css_class(CLASS_HAS_TEXT);
         }
     }
 

@@ -572,12 +572,48 @@ internal class Application.Controller :
             }
         }
 
+        string executed_label;
+        if (flag.equal_to(Geary.EmailFlags.UNREAD)) {
+            executed_label = (
+                do_add
+                /// Translators: Label for in-app notification
+                ? ngettext(
+                    "Conversation marked as unread",
+                    "Conversations marked as unread",
+                    conversations.size
+                )
+                /// Translators: Label for in-app notification
+                : ngettext(
+                    "Conversation marked as read",
+                    "Conversations marked as read",
+                    conversations.size
+                )
+            );
+        } else {
+            executed_label = (
+                do_add
+                /// Translators: Label for in-app notification
+                ? ngettext(
+                    "Conversation starred",
+                    "Conversations starred",
+                    conversations.size
+                )
+                /// Translators: Label for in-app notification
+                : ngettext(
+                    "Conversation unstarred",
+                    "Conversations unstarred",
+                    conversations.size
+                )
+            );
+        }
+
         yield mark_messages(
             location,
             conversations,
             messages,
             do_add ? flags : null,
-            do_add ? null : flags
+            do_add ? null : flags,
+            executed_label
         );
     }
 
@@ -588,15 +624,31 @@ internal class Application.Controller :
      * (for example, marking a specific message in a conversation)
      * rather than when working with whole conversations. In that
      * case, use {@link mark_conversations}.
+     *
+     * If `executed_label` is null, people won't be notified about it,
+     * for example because it wasn't them who requested this.
      */
     public async void mark_messages(Geary.Folder location,
                                     Gee.Collection<Geary.App.Conversation> conversations,
                                     Gee.Collection<Geary.EmailIdentifier> messages,
                                     Geary.EmailFlags? to_add,
-                                    Geary.EmailFlags? to_remove)
+                                    Geary.EmailFlags? to_remove,
+                                    string? executed_label = null)
         throws GLib.Error {
         AccountContext? context = this.accounts.get(location.account.information);
-        if (context != null) {
+        if (context != null &&
+            executed_label == null &&
+            to_add == null &&
+            to_remove != null &&
+            to_remove.is_unread()) {
+            // Email is marked read when shown, which happens right
+            // after e.g. archiving a conversation. It's not a command
+            // since undoing should restore that conversation instead.
+            location.account.cancel_remote_update();
+            yield context.emails.mark_email_async(
+                messages, null, to_remove, context.cancellable
+            );
+        } else if (context != null) {
             yield context.commands.execute(
                 new MarkEmailCommand(
                     location,
@@ -605,12 +657,7 @@ internal class Application.Controller :
                     context.emails,
                     to_add,
                     to_remove,
-                    /// Translators: Label for in-app notification
-                    ngettext(
-                        "Conversation marked",
-                        "Conversations marked",
-                        conversations.size
-                    ),
+                    executed_label,
                     /// Translators: Label for in-app notification
                     ngettext(
                         "Conversation un-marked",
@@ -671,7 +718,7 @@ internal class Application.Controller :
             string undone_tooltip = ngettext(
                 "Conversation restored to %s",
                 "Conversations restored to %s",
-                messages.size
+                conversations.size
             ).printf(Util.I18n.to_folder_display_name(source));
 
             if (destination == ARCHIVE) {
@@ -692,7 +739,7 @@ internal class Application.Controller :
                     ngettext(
                         "Conversation archived",
                         "Conversations archived",
-                        messages.size
+                        conversations.size
                     ),
                     undone_tooltip
                 );
@@ -725,7 +772,7 @@ internal class Application.Controller :
                     ngettext(
                         "Conversation moved to %s",
                         "Conversations moved to %s",
-                        messages.size
+                        conversations.size
                     ).printf(Util.I18n.to_folder_display_name(dest)),
                     undone_tooltip
                 );
@@ -1986,18 +2033,7 @@ public abstract class Application.EmailCommand : Command {
 }
 
 
-/**
- * Mixin for trivial application commands.
- *
- * Trivial commands should not cause a notification to be shown when
- * initially executed.
- */
-public interface Application.TrivialCommand : Command {
-
-}
-
-
-private class Application.MarkEmailCommand : TrivialCommand, EmailCommand {
+private class Application.MarkEmailCommand : EmailCommand {
 
 
     private Geary.App.EmailStore store;

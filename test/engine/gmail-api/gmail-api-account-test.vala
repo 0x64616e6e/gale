@@ -700,6 +700,7 @@ class Geary.GmailApi.AccountTest : TestCase {
         add_test("paging_and_nested_labels", paging_and_nested_labels);
         add_test("mark_and_archive", mark_and_archive);
         add_test("archive_revoke", archive_revoke);
+        add_test("trash_revoke_committed", trash_revoke_committed);
         add_test("trash_and_delete", trash_and_delete);
         add_test("incremental_sync", incremental_sync);
         add_test("server_unread_counts", server_unread_counts);
@@ -927,6 +928,43 @@ class Geary.GmailApi.AccountTest : TestCase {
         assert_true("INBOX" in this.server.messages.get("m2").labels);
         assert_equal<int?>(inbox.properties.email_total, 2);
         assert_false(revokable.valid);
+
+        close_folder(inbox);
+    }
+
+    // The client commits right after executing a command, and undoes
+    // it using the revokable it gets from that
+    public void trash_revoke_committed() throws GLib.Error {
+        sync();
+        var inbox = get_folder("INBOX");
+        open_folder(inbox);
+        var m2 = list(inbox)[0];
+
+        ((FolderSupport.Move) inbox).move_email_async.begin(
+            Collection.single(m2.id),
+            get_folder("Trash").path,
+            null,
+            this.async_completion
+        );
+        var revokable = ((FolderSupport.Move) inbox).move_email_async.end(
+            async_result()
+        );
+
+        Geary.Revokable? committed = null;
+        revokable.committed.connect((updated) => { committed = updated; });
+        revokable.commit_async.begin(null, this.async_completion);
+        revokable.commit_async.end(async_result());
+        assert_false(revokable.valid);
+        assert_non_null(committed);
+        assert_true(committed.valid);
+        assert_true("TRASH" in this.server.messages.get("m2").labels);
+
+        committed.revoke_async.begin(null, this.async_completion);
+        committed.revoke_async.end(async_result());
+        assert_false("TRASH" in this.server.messages.get("m2").labels);
+        assert_true("INBOX" in this.server.messages.get("m2").labels);
+        assert_equal<int?>(inbox.properties.email_total, 2);
+        assert_false(committed.valid);
 
         close_folder(inbox);
     }

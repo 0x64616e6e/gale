@@ -16,26 +16,18 @@
 [GtkTemplate (ui = "/org/gnome/Geary/components-headerbar-conversation.ui")]
 public class Components.ConversationHeaderBar : Adw.Bin {
 
-    public bool find_open { get; set; default = false; }
-
+    /** Determines if only the menu is shown, for when space is tight. */
     public bool compact { get; set; default = false; }
+
+    /** Determines if the title of the navigation page is shown. */
+    public bool show_title { get; set; default = false; }
 
     [GtkChild] public unowned ConversationActions left_actions;
     [GtkChild] public unowned ConversationActions right_actions;
 
-    [GtkChild] private unowned Gtk.ToggleButton find_button;
-
     [GtkChild] private unowned Adw.HeaderBar conversation_header;
     // Keep a strong ref when it's temporarily removed
     private Adw.HeaderBar? _conversation_header = null;
-
-    construct {
-        this.bind_property(
-            "find-open",
-            this.find_button, "active",
-            SYNC_CREATE | BIDIRECTIONAL
-        );
-    }
 
     public override void dispose() {
         this._conversation_header = null;
@@ -56,9 +48,5 @@ public class Components.ConversationHeaderBar : Adw.Bin {
             this.child = this._conversation_header;
             this._conversation_header = null;
         }
-    }
-
-    public void set_find_sensitive(bool is_sensitive) {
-        this.find_button.sensitive = is_sensitive;
     }
 }

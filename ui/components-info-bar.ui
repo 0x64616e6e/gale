@@ -8,19 +8,31 @@
         <property name="transition_type">slide-down</property>
         <child>
           <object class="GtkBox">
-            <property name="spacing">12</property>
+            <property name="spacing">6</property>
             <child>
-              <object class="GtkBox" id="content_area">
+              <!-- Wraps so that the buttons go below the text when narrow -->
+              <object class="AdwWrapBox">
                 <property name="hexpand">True</property>
                 <property name="valign">center</property>
-                <property name="spacing">12</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkBox" id="action_area">
-                <property name="orientation">horizontal</property>
-                <property name="valign">center</property>
-                <property name="spacing">6</property>
+                <property name="child-spacing">12</property>
+                <property name="line-spacing">6</property>
+                <property name="justify">fill</property>
+                <property name="justify-last-line">True</property>
+                <child>
+                  <object class="GtkBox" id="content_area">
+                    <property name="hexpand">True</property>
+                    <property name="valign">center</property>
+                    <property name="spacing">12</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox" id="action_area">
+                    <property name="orientation">horizontal</property>
+                    <property name="halign">end</property>
+                    <property name="valign">center</property>
+                    <property name="spacing">6</property>
+                  </object>
+                </child>
               </object>
             </child>
             <child>
@@ -28,6 +40,8 @@
                 <property name="halign">end</property>
                 <property name="valign">center</property>
                 <property name="icon-name">window-close-symbolic</property>
+                <!-- Translators: Tooltip for the button that dismisses an info bar -->
+                <property name="tooltip-text" translatable="yes">Close</property>
                 <signal name="clicked" handler="on_close_button_clicked" swapped="no"/>
                 <style>
                   <class name="flat"/>

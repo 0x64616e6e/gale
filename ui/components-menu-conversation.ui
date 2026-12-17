@@ -1,29 +1,60 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <menu id="mark_message_menu">
-    <item>
-      <attribute name="label" translatable="yes">Mark as _Read</attribute>
-      <attribute name="action">win.mark-conversation-read</attribute>
-      <attribute name="hidden-when">action-disabled</attribute>
-    </item>
-    <item>
-      <attribute name="label" translatable="yes">Mark as _Unread</attribute>
-      <attribute name="action">win.mark-conversation-unread</attribute>
-      <attribute name="hidden-when">action-disabled</attribute>
-    </item>
-    <item>
-      <attribute name="label" translatable="yes">_Star</attribute>
-      <attribute name="action">win.mark-conversation-starred</attribute>
-      <attribute name="hidden-when">action-disabled</attribute>
-    </item>
-    <item>
-      <attribute name="label" translatable="yes">U_nstar</attribute>
-      <attribute name="action">win.mark-conversation-unstarred</attribute>
-      <attribute name="hidden-when">action-disabled</attribute>
-    </item>
-    <item>
-      <attribute name="label" translatable="yes">Toggle as _Junk</attribute>
-      <attribute name="action">win.toggle-conversation-junk</attribute>
-    </item>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Reply _All</attribute>
+        <attribute name="action">win.reply-all-conversation</attribute>
+        <attribute name="accel">&lt;Control&gt;&lt;Shift&gt;r</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Forward</attribute>
+        <attribute name="action">win.forward-conversation</attribute>
+        <attribute name="accel">&lt;Control&gt;l</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">Mark as _Read</attribute>
+        <attribute name="action">win.mark-conversation-read</attribute>
+        <attribute name="accel">&lt;Control&gt;&lt;Shift&gt;u</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Mark as _Unread</attribute>
+        <attribute name="action">win.mark-conversation-unread</attribute>
+        <attribute name="accel">&lt;Control&gt;u</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Star</attribute>
+        <attribute name="action">win.mark-conversation-starred</attribute>
+        <attribute name="accel">&lt;Control&gt;d</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">U_nstar</attribute>
+        <attribute name="action">win.mark-conversation-unstarred</attribute>
+        <attribute name="accel">&lt;Control&gt;&lt;Shift&gt;d</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">Toggle as _Junk</attribute>
+        <attribute name="action">win.toggle-conversation-junk</attribute>
+        <attribute name="accel">&lt;Control&gt;j</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <!-- Translators: Menu item, shows the bar for finding text in the current conversation -->
+        <attribute name="label" translatable="yes">F_ind in Conversation…</attribute>
+        <attribute name="action">win.find-in-conversation</attribute>
+        <attribute name="accel">&lt;Control&gt;f</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+    </section>
   </menu>
 </interface>

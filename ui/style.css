@@ -6,12 +6,6 @@
  * (version 2.1 or later). See the COPYING file in this distribution.
  */
 
-/* MainWindow */
-
-geary-conversation-list revealer {
-  margin: 6px;
-}
-
 .geary-overlay {
   background-color: @theme_base_color;
   padding: 2px 6px;
@@ -25,44 +19,42 @@ geary-conversation-list revealer {
   border-right: 0;
 }
 
-.app-notification {
-  border-radius: 30px;
-  padding-left: 18px;
+/* InfoBar (inset card style) */
+
+geary-info-bar {
+  --info-bar-color: var(--accent-bg-color);
 }
 
-/* InfoBar (Inset card style) */
+geary-info-bar.warning {
+  --info-bar-color: var(--warning-bg-color);
+}
+
+geary-info-bar.error {
+  --info-bar-color: var(--error-bg-color);
+}
+
+/* The background says enough about the type, and the text must be readable */
+geary-info-bar, geary-info-bar.warning, geary-info-bar.error {
+  color: var(--window-fg-color);
+}
 
 geary-info-bar > revealer > box {
-  margin: 8px 12px;
-  padding: 10px 14px;
-  border-radius: 12px;
+  margin: 6px 12px;
+  padding: 9px 12px;
+  border-radius: var(--card-radius, 12px);
+  background-color: color-mix(in srgb, var(--info-bar-color) 16%, var(--card-bg-color));
+  border: 1px solid color-mix(in srgb, var(--info-bar-color) 30%, transparent);
 }
 
-geary-info-bar.info > revealer > box,
-geary-info-bar.question > revealer > box {
-  background-color: color-mix(in srgb, var(--accent-bg-color) 16%, var(--card-bg-color));
-  border: 1px solid color-mix(in srgb, var(--accent-bg-color) 30%, transparent);
-}
+/* Main window */
 
-geary-info-bar.warning > revealer > box {
-  background-color: color-mix(in srgb, var(--warning-bg-color) 16%, var(--card-bg-color));
-  border: 1px solid color-mix(in srgb, var(--warning-bg-color) 30%, transparent);
-}
-
-geary-info-bar.error > revealer > box {
-  background-color: color-mix(in srgb, var(--error-bg-color) 16%, var(--card-bg-color));
-  border: 1px solid color-mix(in srgb, var(--error-bg-color) 30%, transparent);
+toastoverlay.narrow toast {
+  margin-bottom: 60px;
 }
 
 /* Conversation List */
 row.conversation-list {
   padding: 8px 10px;
-}
-
-row.conversation-list.drag-n-drop {
-  background: @view_bg_color;
-  opacity: 0.7;
-  box-shadow: none;
 }
 
 row.conversation-list .tertiary {
@@ -97,27 +89,6 @@ row.conversation-list check {
   border-radius: 50%;
   padding: 2px;
   margin: 4px;
-}
-
-/* FolderPopover */
-
-.geary-folder-popover-list {
-    border: 1px solid @borders;
-    border-radius: 3px;
-    padding: 0px;
-}
-
-row.geary-folder-popover-list-row {
-  padding: 6px;
-  border-bottom: 1px solid @borders;
-}
-
-row.geary-folder-popover-list-row:last-child {
-  border-bottom: none;
-}
-
-row.geary-folder-popover-list-row > label {
-  color: @theme_text_color;
 }
 
 /* ConversationListBox */
@@ -354,15 +325,6 @@ geary-composer-widget-header-row label {
   color: @warning_color;
 }
 
-/* PlaceholderPane  */
-
-.geary-placeholder-pane.geary-has-text > image {
-  margin-bottom: 12px;
-}
-.geary-placeholder-pane > .title {
-  font-weight: bold;
-}
-
 /* GtkListboxRows with padded labels */
 
 row.geary-labelled-row {
@@ -394,19 +356,6 @@ row.geary-labelled-row > box > box > switch {
 
 /* Accounts.Editor */
 
-grid.geary-account-view image:dir(ltr) {
-  margin-right: 6px;
-}
-grid.geary-account-view image:dir(rtl) {
-  margin-left: 6px;
-}
-
-label.geary-settings-heading {
-  font-weight: bold;
-  margin-top: 24px;
-  margin-bottom: 12px;
-}
-
 row.geary-settings entry {
   border-width: 0px;
   background-color: transparent;
@@ -422,53 +371,12 @@ row.geary-settings.geary-drag-icon {
   border: 1px solid @borders;
 }
 
-/* dir pseudo-class used here for required additional specificity */
-row.geary-settings > grid > grid.geary-drag-handle:dir(ltr),
-row.geary-settings > grid > grid.geary-drag-handle:dir(rtl) {
-  margin: 0;
-}
-
-row.geary-settings > grid > grid.geary-drag-handle image:dir(ltr) {
-  padding: 12px;
-  padding-right: 6px;
-}
-
-row.geary-settings > grid > grid.geary-drag-handle image:dir(rtl) {
-  padding: 12px;
-  padding-left: 6px;
-}
-
 .geary-settings .geary-signature {
   min-height: 5em;
   padding: 0.2em;
 }
 
-buttonbox.geary-settings  {
-  margin-top: 36px;
-}
-
-popover.geary-editor > grid {
-  margin: 12px;
-}
-
-popover.geary-editor > grid > button.geary-setting-remove {
-  margin-top: 12px;
-}
-
-dialog.geary-remove-confirm .dialog-vbox {
-    margin: 12px;
-}
-
-dialog.geary-remove-confirm .dialog-action-box {
-    margin: 6px;
-}
-
 /* FolderList.Tree / Sidebar */
-
-listview.geary-sidebar .sidebar-header {
-  opacity: 0.7;
-  font-size: 0.9em;
-}
 
 listview.geary-sidebar .sidebar-emphasized {
   font-weight: bold;
@@ -486,17 +394,7 @@ listview.geary-sidebar .count-badge {
 
 /* Inspector */
 
-.geary-inspector-log-viewer .sidebar row > grid {
-  padding: 0 6px;
-}
-
-.geary-inspector-log-viewer .sidebar row > grid * {
-  margin: 4px;
-}
-
-/* Misc */
-
-.thin-button {
-  padding-left: 4px;
-  padding-right: 4px;
+.geary-inspector-log-viewer .sidebar row > box {
+  border-spacing: 12px;
+  padding: 3px 6px;
 }

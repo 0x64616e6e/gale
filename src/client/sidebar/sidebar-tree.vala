@@ -47,6 +47,11 @@ public class Sidebar.Tree : Adw.Bin {
         public Gtk.Label label;
         public Gtk.Label count_badge;
 
+        /** The entry being displayed, if any. */
+        public Sidebar.Entry? entry {
+            get { return this.bound_node != null ? this.bound_node.entry : null; }
+        }
+
         public signal void clicked(Gtk.TreeListRow row, TreeNode node);
 
         private TreeNode? bound_node = null;
@@ -129,9 +134,11 @@ public class Sidebar.Tree : Adw.Bin {
             bool is_header = (entry is Sidebar.Header);
 
             if (is_header) {
-                add_css_class("sidebar-header");
+                this.label.add_css_class("caption-heading");
+                this.label.add_css_class("dimmed");
             } else {
-                remove_css_class("sidebar-header");
+                this.label.remove_css_class("caption-heading");
+                this.label.remove_css_class("dimmed");
             }
 
             string? icon_name = is_header ? null : entry.get_sidebar_icon();
@@ -150,7 +157,7 @@ public class Sidebar.Tree : Adw.Bin {
             if (emphasizable != null) {
                 emphasized = emphasizable.is_emphasized();
             }
-            if (emphasized || is_header) {
+            if (emphasized && !is_header) {
                 this.label.add_css_class("sidebar-emphasized");
             } else {
                 this.label.remove_css_class("sidebar-emphasized");
@@ -187,6 +194,9 @@ public class Sidebar.Tree : Adw.Bin {
     private Gee.HashMap<Sidebar.Entry, TreeNode> entry_map =
         new Gee.HashMap<Sidebar.Entry, TreeNode>();
 
+    private GLib.Type drop_type;
+    private Gdk.DragAction drop_actions;
+
     private bool mask_entry_selected_signal = false;
 
     public signal void entry_selected(Sidebar.SelectableEntry selectable);
@@ -201,7 +211,16 @@ public class Sidebar.Tree : Adw.Bin {
 
     public signal void branch_shown(Sidebar.Branch branch, bool shown);
 
-    public Tree(Gdk.ContentFormats formats, Gdk.DragAction actions, Gtk.IconTheme? theme = null) {
+    /**
+     * Constructs a new tree.
+     *
+     * @param drop_type the type of values that can be dropped on
+     * entries, see {@link accepts_drop} and {@link drop_received}
+     * @param drop_actions the actions supported for drops
+     */
+    public Tree(GLib.Type drop_type, Gdk.DragAction drop_actions) {
+        this.drop_type = drop_type;
+        this.drop_actions = drop_actions;
         this.root_model = new GLib.ListStore(typeof(TreeNode));
         this.tree_model = new Gtk.TreeListModel(
             this.root_model,
@@ -233,6 +252,16 @@ public class Sidebar.Tree : Adw.Bin {
 
     public virtual bool accept_cursor_changed() {
         return true;
+    }
+
+    /** Determines if a value can be dropped on the given entry. */
+    protected virtual bool accepts_drop(Sidebar.Entry entry) {
+        return false;
+    }
+
+    /** Called when a value was dropped on the given entry. */
+    protected virtual void drop_received(Sidebar.Entry entry,
+                                         Gdk.DragAction action) {
     }
 
     public bool has_branch(Sidebar.Branch branch) {
@@ -332,6 +361,12 @@ public class Sidebar.Tree : Adw.Bin {
         Gtk.ListItem list_item = (Gtk.ListItem) obj;
         var widget = new RowWidget();
         widget.clicked.connect(on_row_clicked);
+
+        var drop = new Gtk.DropTarget(this.drop_type, this.drop_actions);
+        drop.accept.connect(on_drop_accept);
+        drop.drop.connect(on_drop);
+        widget.add_controller(drop);
+
         list_item.child = widget;
     }
 
@@ -342,6 +377,26 @@ public class Sidebar.Tree : Adw.Bin {
         } else if (node.children.get_n_items() > 0) {
             row.expanded = !row.expanded;
         }
+    }
+
+    private bool on_drop_accept(Gtk.DropTarget target, Gdk.Drop drop) {
+        unowned var entry = ((RowWidget) target.widget).entry;
+        return (
+            drop.formats.contain_gtype(this.drop_type) &&
+            entry != null &&
+            accepts_drop(entry)
+        );
+    }
+
+    private bool on_drop(Gtk.DropTarget target, GLib.Value value, double x, double y) {
+        unowned var entry = ((RowWidget) target.widget).entry;
+        if (entry == null) {
+            return false;
+        }
+        // Both actions are offered unless modifier keys are used
+        var actions = target.current_drop.actions;
+        drop_received(entry, MOVE in actions ? Gdk.DragAction.MOVE : Gdk.DragAction.COPY);
+        return true;
     }
 
     private void on_factory_bind(GLib.Object obj) {

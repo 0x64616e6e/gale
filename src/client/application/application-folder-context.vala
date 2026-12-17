@@ -78,7 +78,7 @@ public class Application.FolderContext : Geary.BaseObject,
             break;
 
         case IMPORTANT:
-            this.icon_name = "task-due-symbolic";
+            this.icon_name = "emoji-flags-symbolic";
             break;
 
         case ALL_MAIL:
