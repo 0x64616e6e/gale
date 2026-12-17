@@ -30,7 +30,7 @@ Hi there!
         add_test("folders_for_labels", folders_for_labels);
         add_test("flags_for_labels", flags_for_labels);
         add_test("labels_for_flag_change", labels_for_flag_change_test);
-        add_test("label_change_apply_inverse", label_change_apply_inverse);
+        add_test("label_change_apply", label_change_apply);
         add_test("move_change", move_change);
         add_test("message_from_json", message_from_json);
         add_test("message_to_email", message_to_email);
@@ -213,21 +213,21 @@ Hi there!
         assert_true(Label.UNREAD in remove);
     }
 
-    public void label_change_apply_inverse() throws GLib.Error {
+    public void label_change_apply() throws GLib.Error {
         var labels = new Gee.ArrayList<string>.wrap({ "INBOX", "UNREAD" });
         var archive = new LabelChange.add_remove(null, Label.INBOX);
         var archived = archive.apply(labels);
         assert_false(Label.INBOX in archived);
         assert_true(Label.UNREAD in archived);
-        var restored = archive.inverse().apply(archived);
-        assert_true(Label.INBOX in restored);
 
         var trash = new LabelChange();
         trash.trash = true;
         var trashed = trash.apply(labels);
         assert_true(Label.TRASH in trashed);
-        assert_true(trash.inverse().untrash);
-        assert_false(Label.TRASH in trash.inverse().apply(trashed));
+
+        var untrash = new LabelChange();
+        untrash.untrash = true;
+        assert_false(Label.TRASH in untrash.apply(trashed));
     }
 
     public void move_change() throws GLib.Error {

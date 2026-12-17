@@ -38,16 +38,6 @@ internal class Geary.GmailApi.LabelChange : BaseObject {
         }
     }
 
-    /** Returns the change that undoes this one. */
-    public LabelChange inverse() {
-        var inverse = new LabelChange();
-        inverse.to_add.add_all(this.to_remove);
-        inverse.to_remove.add_all(this.to_add);
-        inverse.trash = this.untrash;
-        inverse.untrash = this.trash;
-        return inverse;
-    }
-
     /** Returns a message's labels after applying this change. */
     public Gee.Set<string> apply(Gee.Collection<string> labels) {
         var result = new Gee.HashSet<string>();
