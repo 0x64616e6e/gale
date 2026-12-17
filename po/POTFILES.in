@@ -48,6 +48,11 @@ src/client/components/components-in-app-notification.vala
 src/client/components/components-info-bar-stack.vala
 src/client/components/components-info-bar.vala
 src/client/components/components-inspector.vala
+src/client/components/components-label-chip.vala
+src/client/components/components-label-color-popover.vala
+src/client/components/components-label-dot.vala
+src/client/components/components-label-popover.vala
+src/client/components/components-label-strip.vala
 src/client/components/components-placeholder-pane.vala
 src/client/components/components-preferences-window.vala
 src/client/components/components-problem-report-info-bar.vala
@@ -141,6 +146,7 @@ src/client/util/util-gio.vala
 src/client/util/util-gtk.vala
 src/client/util/util-i18n.vala
 src/client/util/util-js.vala
+src/client/util/util-label.vala
 src/client/util/util-migrate.vala
 src/client/web-process/web-process-extension.vala
 src/console/main.vala
@@ -471,6 +477,7 @@ ui/components-info-bar.ui
 ui/components-inspector-error-view.ui
 ui/components-inspector-log-view.ui
 ui/components-inspector.ui
+ui/components-label-popover.ui
 ui/components-menu-application.ui
 ui/components-menu-conversation.ui
 ui/components-placeholder-pane.ui

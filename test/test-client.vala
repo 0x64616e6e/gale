@@ -60,6 +60,7 @@ int main(string[] args) {
     client.add_suite(new Util.Cache.Test().steal_suite());
     client.add_suite(new Util.Email.Test().steal_suite());
     client.add_suite(new Util.JS.Test().steal_suite());
+    client.add_suite(new Util.Label.Test().steal_suite());
 
     /*
      * Run the tests

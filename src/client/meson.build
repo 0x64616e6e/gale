@@ -61,6 +61,11 @@ client_vala_sources = files(
   'components/components-inspector-error-view.vala',
   'components/components-inspector-log-view.vala',
   'components/components-inspector-system-view.vala',
+  'components/components-label-chip.vala',
+  'components/components-label-color-popover.vala',
+  'components/components-label-dot.vala',
+  'components/components-label-popover.vala',
+  'components/components-label-strip.vala',
   'components/components-placeholder-pane.vala',
   'components/components-preferences-dialog.vala',
   'components/components-problem-report-info-bar.vala',
@@ -145,6 +150,7 @@ client_vala_sources = files(
   'util/util-gtk.vala',
   'util/util-i18n.vala',
   'util/util-js.vala',
+  'util/util-label.vala',
   'util/util-migrate.vala',
 )
 

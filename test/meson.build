@@ -98,6 +98,7 @@ test_client_sources = [
   'client/util/util-cache-test.vala',
   'client/util/util-email-test.vala',
   'client/util/util-js-test.vala',
+  'client/util/util-label-test.vala',
 
   'js/components-page-state-test.vala',
   'js/composer-page-state-test.vala',
