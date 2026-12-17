@@ -52,6 +52,29 @@ toastoverlay.narrow toast {
   margin-bottom: 60px;
 }
 
+/* Search filters */
+
+.geary-search-filters button {
+  border-radius: 9999px;
+  min-height: 20px;
+  padding: 4px 12px;
+}
+
+.geary-search-filters button,
+.geary-search-filters button label {
+  font-weight: normal;
+}
+
+.geary-search-filters button.active,
+.geary-search-filters .active > button {
+  color: var(--accent-color);
+  background-color: color-mix(in srgb, var(--accent-bg-color) 20%, transparent);
+}
+
+.geary-search-filters popover button {
+  border-radius: 6px;
+}
+
 /* Conversation List */
 row.conversation-list {
   padding: 8px 10px;

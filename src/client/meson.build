@@ -65,6 +65,7 @@ client_vala_sources = files(
   'components/components-preferences-dialog.vala',
   'components/components-problem-report-info-bar.vala',
   'components/components-search-bar.vala',
+  'components/components-search-filters.vala',
   'components/components-validator.vala',
   'components/components-validator-group.vala',
   'components/components-web-view.vala',
