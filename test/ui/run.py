@@ -45,7 +45,7 @@ status=enabled
 [Account]
 ordinal={ordinal}
 label={label}
-prefetch_days=-1
+prefetch_days={days}
 save_drafts=true
 save_sent=false
 use_gmail_api=true
@@ -83,6 +83,8 @@ def main():
     p.add_argument("--accounts", type=int, default=1, help="0, 1 or 2 accounts")
     p.add_argument("--setting", action="append", default=[], metavar="KEY=VALUE",
                    help="a GSettings key of the app, VALUE in GVariant text format")
+    p.add_argument("--days", type=int, default=-1,
+                   help="days of mail to download, default is everything")
     p.add_argument("--settle", type=float, default=6, help="seconds to wait for the first sync")
     p.add_argument("steps", nargs="*")
     a = p.parse_args()
@@ -158,7 +160,7 @@ def run(a, out, home, procs):
         d = config / ("account_%02d" % (i + 1))
         d.mkdir()
         (d / "geary.ini").write_text(ACCOUNT.format(
-            ordinal=i, label=["Work", "Home"][i], name=name, address=address))
+            ordinal=i, days=a.days, label=["Work", "Home"][i], name=name, address=address))
     settings = home / "config" / "glib-2.0" / "settings"
     settings.mkdir(parents=True)
     (settings / "keyfile").write_text(

@@ -9,6 +9,8 @@ Besides the Gmail API it serves:
   GET  /_test/state      all accounts' messages and labels, as JSON
   POST /_test/deliver    adds a message: {"account", "from", "subject",
                          "body", "labels": [...], "headers": {...}}
+  POST /_test/modify     changes labels as if done elsewhere: {"account",
+                         "subject", "add": [...], "remove": [...]}
 """
 import base64, email.message, email.policy, email.utils, itertools, json, re
 import sys, threading, time, urllib.parse
@@ -257,6 +259,14 @@ class Handler(BaseHTTPRequestHandler):
                               body.get("headers")),
                       body.get("labels", ["INBOX", "UNREAD", "CATEGORY_PERSONAL"]))
             return self.reply(a.view(m, "minimal"))
+        if path == "/_test/modify":
+            body = json.loads(data)
+            a = ACCOUNTS[body["account"]]
+            for m in list(a.messages.values()):
+                parsed = email.message_from_bytes(m["_raw"], policy=email.policy.default)
+                if parsed["Subject"] == body["subject"]:
+                    a.modify(m["id"], body.get("add", []), body.get("remove", []))
+            return self.reply({})
 
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
         if not token.startswith("access:"):
@@ -280,6 +290,8 @@ class Handler(BaseHTTPRequestHandler):
             case ("GET", ["labels"]):
                 self.reply({"labels": list(a.labels.values())})
             case ("POST", ["labels"]):
+                if body["name"] in [l["name"] for l in a.labels.values()]:
+                    return self.error(409, "Label name exists or conflicts")
                 self.reply(a.add_label(**{k: v for k, v in body.items()
                                           if k not in ("id", "type")}))
             case ("GET", ["labels", id]):
@@ -292,6 +304,7 @@ class Handler(BaseHTTPRequestHandler):
                     threadsUnread=len({m["threadId"] for m in unread})))
             case ("PATCH" | "PUT", ["labels", id]):
                 a.labels[id].update(body)
+                a.labels[id] = {k: v for k, v in a.labels[id].items() if v is not None}
                 self.reply(a.labels[id])
             case ("DELETE", ["labels", id]):
                 del a.labels[id]
