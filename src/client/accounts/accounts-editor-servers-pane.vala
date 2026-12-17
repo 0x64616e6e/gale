@@ -36,6 +36,11 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         get; protected set; default = new GLib.Cancellable();
     }
 
+    /** {@inheritDoc} */
+    internal override bool has_unapplied_changes {
+        get { return have_switches_changed() || have_services_changed(); }
+    }
+
     // Like the services, these are only copied to the account when
     // applying changes, but are properties so they can be undone
     public bool save_drafts { get; set; }
@@ -46,8 +51,12 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     // Only generic, local accounts have editable services
     private bool is_editable;
 
+    private bool is_confirming = false;
+    private bool close_when_saved = false;
+
 
     [GtkChild] private unowned Adw.WindowTitle window_title;
+    [GtkChild] private unowned Gtk.Button back_button;
     [GtkChild] private unowned Gtk.Button cancel_button;
     [GtkChild] private unowned Gtk.Button apply_button;
     [GtkChild] private unowned Adw.Spinner apply_spinner;
@@ -120,6 +129,20 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
 
         connect_account_signals();
         connect_command_signals();
+
+        // Those of the navigation view don't work if there are changes
+        var shortcuts = new Gtk.ShortcutController();
+        foreach (string trigger in new string[] {
+                "Escape",
+                get_direction() == RTL ? "<Alt>Right" : "<Alt>Left" }) {
+            shortcuts.add_shortcut(
+                new Gtk.Shortcut(
+                    Gtk.ShortcutTrigger.parse_string(trigger),
+                    new Gtk.CallbackAction(on_back_shortcut)
+                )
+            );
+        }
+        add_controller(shortcuts);
     }
 
     ~EditorServersPane() {
@@ -151,7 +174,52 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     /** {@inheritDoc} */
     protected void command_executed() {
         this.editor.update_command_actions();
-        update_apply_button();
+        update_changed();
+    }
+
+    /** {@inheritDoc} */
+    internal override async void confirm_leaving(bool close_editor) {
+        if (this.is_confirming) {
+            return;
+        }
+        if (this.is_operation_running) {
+            cancel_operation();
+        }
+        // Translators: Dialog title when leaving the server settings of
+        // an account without having applied changes
+        var dialog = new Adw.AlertDialog(
+            _("Apply Changes?"),
+            // Translators: Dialog text when leaving the server settings
+            // of an account without having applied changes
+            _("The server settings were changed, but the changes have not been applied yet.")
+        );
+        dialog.add_response("cancel", _("_Cancel"));
+        dialog.add_response("discard", _("_Discard"));
+        dialog.add_response("apply", _("_Apply"));
+        dialog.set_response_appearance("discard", DESTRUCTIVE);
+        dialog.set_response_appearance("apply", SUGGESTED);
+        dialog.set_response_enabled("apply", can_apply());
+        dialog.default_response = can_apply() ? "apply" : "cancel";
+        dialog.close_response = "cancel";
+
+        this.is_confirming = true;
+        string response = yield dialog.choose(this, null);
+        this.is_confirming = false;
+
+        switch (response) {
+        case "discard":
+            if (close_editor) {
+                this.editor.force_close();
+            } else {
+                this.editor.pop_pane();
+            }
+            break;
+
+        case "apply":
+            this.close_when_saved = close_editor;
+            this.save.begin();
+            break;
+        }
     }
 
     private bool have_switches_changed() {
@@ -168,18 +236,26 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         );
     }
 
-    private void update_apply_button() {
+    private bool can_apply() {
         // The services may also be invalid if not changed, e.g. if the
         // password was not remembered
-        bool can_apply = (
+        return (
             have_services_changed()
             ? (this.receiving_service_widget.is_valid &&
                this.sending_service_widget.is_valid)
             : have_switches_changed()
         );
+    }
+
+    private void update_changed() {
+        bool is_changed = this.has_unapplied_changes;
         this.apply_button.sensitive = (
-            !this.is_operation_running && can_apply
+            !this.is_operation_running && can_apply()
         );
+        // The navigation view can't ask, so it must not go back itself
+        this.can_pop = !this.is_operation_running && !is_changed;
+        this.back_button.visible = !this.is_operation_running && is_changed;
+        this.editor.update_can_close();
     }
 
     private void update_switches() {
@@ -224,7 +300,11 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         if (has_changed) {
             this.account.changed();
         }
-        this.editor.pop_pane();
+        if (this.close_when_saved) {
+            this.editor.force_close();
+        } else {
+            this.editor.pop_pane();
+        }
     }
 
     private async bool validate(GLib.Cancellable cancellable) {
@@ -368,7 +448,6 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
     private void update_operation_ui(bool is_running) {
         this._is_operation_running = is_running;
 
-        this.can_pop = !is_running;
         this.apply_spinner.visible = is_running;
         this.cancel_button.visible = is_running;
         if (is_running) {
@@ -380,7 +459,7 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         if (!is_running) {
             this.save_drafts_row.grab_focus();
         }
-        update_apply_button();
+        update_changed();
     }
 
     private void on_untrusted_host(Geary.AccountInformation account,
@@ -432,21 +511,36 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
 
     [GtkCallback]
     private void on_service_changed() {
-        update_apply_button();
+        update_changed();
+    }
+
+    private bool on_back_shortcut() {
+        if (!this.has_unapplied_changes || this.is_operation_running) {
+            return Gdk.EVENT_PROPAGATE;
+        }
+        this.confirm_leaving.begin(false);
+        return Gdk.EVENT_STOP;
+    }
+
+    [GtkCallback]
+    private void on_back_button_clicked() {
+        this.confirm_leaving.begin(false);
     }
 
     [GtkCallback]
     private void on_service_activated() {
         this.receiving_service_widget.commit();
         this.sending_service_widget.commit();
-        update_apply_button();
+        update_changed();
         if (this.apply_button.sensitive) {
+            this.close_when_saved = false;
             this.save.begin();
         }
     }
 
     [GtkCallback]
     private void on_apply_button_clicked() {
+        this.close_when_saved = false;
         this.save.begin();
     }
 
