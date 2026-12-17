@@ -12,7 +12,6 @@
 public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
 
 
-    private const string ACTION_SEARCH_TOGGLE = "toggle-search";
     private const string ACTION_SEARCH_ACTIVATE = "activate-search";
 
     private const ActionEntry[] EDIT_ACTIONS = {
@@ -20,7 +19,6 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
     };
 
     private const ActionEntry[] WINDOW_ACTIONS = {
-        { ACTION_SEARCH_TOGGLE, on_logs_search_toggled, null, "false" },
         { ACTION_SEARCH_ACTIVATE, on_logs_search_activated },
     };
 
@@ -29,7 +27,7 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
     }
 
 
-    [GtkChild] private unowned Gtk.Stack stack;
+    [GtkChild] private unowned Adw.ViewStack stack;
 
     [GtkChild] private unowned Gtk.Button copy_button;
 
@@ -81,12 +79,22 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
 
         /// Translators: Title for problem report dialog error
         /// information pane
-        this.stack.add_titled(this.error_pane, "error_pane", _("Details"));
+        this.stack.add_titled_with_icon(
+            this.error_pane, "error_pane", _("Details"),
+            "dialog-error-symbolic"
+        );
         /// Translators: Title for problem report dialog logs pane
-        this.stack.add_titled(this.log_pane, "log_pane", _("Logs"));
+        this.stack.add_titled_with_icon(
+            this.log_pane, "log_pane", _("Logs"),
+            "view-list-symbolic"
+        );
         /// Translators: Title for problem report system information
         /// pane
-        this.stack.add_titled(this.system_pane, "system_pane", _("System"));
+        this.stack.add_titled_with_icon(
+            this.system_pane, "system_pane", _("System"),
+            "computer-symbolic"
+        );
+        update_ui();
     }
 
     [GtkCallback]
@@ -94,37 +102,19 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
                                 uint keyval,
                                 uint keycode,
                                 Gdk.ModifierType state) {
-        bool ret = Gdk.EVENT_PROPAGATE;
-
         if (this.log_pane.search_mode_enabled &&
             keyval == Gdk.Key.Escape) {
-            // Manually deactivate search so the button stays in sync
-            this.search_button.set_active(false);
-            ret = Gdk.EVENT_STOP;
+            // Only close the search, not the dialog
+            this.search_button.active = false;
+            return Gdk.EVENT_STOP;
         }
 
-        if (ret == Gdk.EVENT_PROPAGATE &&
-            this.log_pane.search_mode_enabled) {
-            // Ensure <Space> and others are passed to the search
-            // entry before getting used as an accelerator.
-            ret = controller.forward(this.log_pane);
-        }
-
-        //XXX GTK4 not sure how to handle this
-        // if (ret == Gdk.EVENT_PROPAGATE) {
-        //     ret = base.key_press_event(event);
-        // }
-
-        if (ret == Gdk.EVENT_PROPAGATE &&
-            !this.log_pane.search_mode_enabled) {
-            // Nothing has handled the event yet, and search is not
-            // active, so see if we want to activate it now.
-            ret = controller.forward(this.log_pane);
-            if (ret == Gdk.EVENT_STOP) {
-                this.search_button.set_active(true);
-            }
-        }
-
+        // Start searching when typing anywhere in the dialog. This does
+        // nothing if the logs are not visible, or the search entry
+        // already has the focus.
+        bool ret = controller.forward(this.log_pane);
+        // Keep the button in sync if that started the search
+        this.search_button.active = this.log_pane.search_mode_enabled;
         return ret;
     }
 
@@ -211,7 +201,7 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
     private async void save_as() {
         var dialog = new Gtk.FileDialog();
         dialog.title = _("Save As");
-        dialog.accept_label = _("Save As");
+        dialog.accept_label = _("_Save");
         dialog.initial_name = new DateTime.now_local().format(
             "Geary Problem Report - %F %T.txt"
         );
@@ -220,6 +210,8 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
             File? file = yield dialog.save(get_root() as Gtk.Window, null);
             if (file != null)
                 yield this.save(file, null);
+        } catch (Gtk.DialogError.DISMISSED err) {
+            // All good, the user changed their mind
         } catch (Error err) {
             warning("Failed to save problem report data: %s", err.message);
         }
@@ -229,14 +221,14 @@ public class Dialogs.ProblemDetailsDialog : Adw.Dialog {
         update_ui();
     }
 
-    private void on_logs_search_toggled(GLib.SimpleAction action,
-                                        GLib.Variant? param) {
-        bool enabled = !((bool) action.state);
-        this.log_pane.search_mode_enabled = enabled;
-        action.set_state(enabled);
+    [GtkCallback]
+    private void on_search_button_toggled() {
+        this.log_pane.search_mode_enabled = this.search_button.active;
     }
 
     private void on_logs_search_activated() {
-        this.search_button.set_active(true);
+        this.stack.visible_child = this.log_pane;
+        this.search_button.active = true;
     }
+
 }

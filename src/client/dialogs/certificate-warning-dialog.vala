@@ -13,52 +13,39 @@ public class CertificateWarningDialog : Adw.AlertDialog {
         ALWAYS_TRUST
     }
 
-    private const string BULLET = "&#8226; ";
+    private const string BULLET = "• ";
 
-    [GtkChild] private unowned Gtk.Label top_label;
     [GtkChild] private unowned Gtk.Label warnings_label;
     [GtkChild] private unowned Gtk.Label trust_label;
     [GtkChild] private unowned Gtk.Label dont_trust_label;
-    [GtkChild] private unowned Gtk.Label contact_label;
 
     public CertificateWarningDialog(Geary.AccountInformation account,
                                     Geary.ServiceInformation service,
                                     Geary.Endpoint endpoint,
                                     bool is_validation) {
-        this.title = _("Untrusted Connection: %s").printf(account.display_name);
+        this.heading = _("Untrusted Connection: %s").printf(account.display_name);
 
-        this.top_label.label = _("The identity of the %s mail server at %s:%u could not be verified.").printf(
-            service.protocol.to_value(), service.host, service.port);
+        this.body = _("The identity of the %s mail server at %s:%u could not be verified.").printf(
+            service.protocol.to_value().up(), service.host, service.port);
 
         this.warnings_label.label = generate_warning_list(
             endpoint.tls_validation_warnings
         );
-        this.warnings_label.use_markup = true;
 
         this.trust_label.label =
-            "<b>"
-            +_("Selecting “Trust This Server” or “Always Trust This Server” may cause your username and password to be transmitted insecurely.")
-            + "</b>";
-        this.trust_label.use_markup = true;
+            _("Selecting “Trust This Server” or “Always Trust This Server” may cause your username and password to be transmitted insecurely.");
 
         if (is_validation) {
             // could be a new or existing account
             this.dont_trust_label.label =
-                "<b>"
-                + _("Selecting “Don’t Trust This Server” will cause Geary not to access this server.")
-                + "</b> "
+                _("Selecting “Don’t Trust This Server” will cause Geary not to access this server.")
+                + " "
                 + _("Geary will not add or update this email account.");
         } else {
             // a registered account
             this.dont_trust_label.label =
-                "<b>"
-                + _("Selecting “Don’t Trust This Server” will cause Geary to stop accessing this account.")
-                + "</b> ";
+                _("Selecting “Don’t Trust This Server” will cause Geary to stop accessing this account.");
         }
-        this.dont_trust_label.use_markup = true;
-
-        this.contact_label.label =
-            _("Contact your system administrator or email service provider if you have any question about these issues.");
     }
 
     private static string generate_warning_list(TlsCertificateFlags warnings) {
@@ -85,7 +72,7 @@ public class CertificateWarningDialog : Adw.AlertDialog {
         if ((warnings & TlsCertificateFlags.GENERIC_ERROR) != 0)
             builder.append(BULLET + _("An error has occurred processing the server’s certificate") + "\n");
 
-        return builder.str;
+        return builder.str.chomp();
     }
 
     public async Result run(Gtk.Window? parent) {

@@ -1325,6 +1325,25 @@ internal class Application.Controller :
 
         context.tls_validation_prompting = false;
         update_account_status();
+
+        if (!context.tls_validation_failed) {
+            // The service gave up when validation failed, so it needs
+            // to be told to try again
+            Geary.ClientService client = (
+                (service.protocol == Geary.Protocol.IMAP)
+                ? context.account.incoming
+                : context.account.outgoing
+            );
+            try {
+                yield client.restart(context.cancellable);
+            } catch (GLib.Error err) {
+                report_problem(
+                    new Geary.ServiceProblemReport(
+                        context.account.information, service, err
+                    )
+                );
+            }
+        }
     }
 
     // Returns true if the caller should try opening the account again

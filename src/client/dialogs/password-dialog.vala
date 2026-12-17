@@ -21,7 +21,9 @@ public class PasswordDialog : Adw.AlertDialog {
                           Geary.ServiceInformation service,
                           Geary.Credentials? credentials) {
         if (credentials != null) {
-            this.username_row.subtitle = credentials.user;
+            this.username_row.subtitle = GLib.Markup.escape_text(
+                credentials.user
+            );
             this.password_row.text = credentials.token ?? "";
         }
         this.remember_password_row.active = service.remember_password;
@@ -32,6 +34,32 @@ public class PasswordDialog : Adw.AlertDialog {
 
         refresh_ok_button_sensitivity();
         this.password_row.changed.connect(refresh_ok_button_sensitivity);
+
+        this.map.connect(on_map);
+        this.unmap.connect(on_unmap);
+    }
+
+    private void on_map() {
+        this.root.notify["focus-widget"].connect(on_focus_changed);
+    }
+
+    private void on_unmap() {
+        this.root.notify["focus-widget"].disconnect(on_focus_changed);
+    }
+
+    private void on_focus_changed() {
+        // When alert dialogs change their layout, which also happens
+        // just after being shown in small windows, they end up with the
+        // focus on some container. It should always be possible to just
+        // enter the password, though.
+        GLib.Idle.add(() => {
+            Gtk.Widget? focus = (this.root != null) ? this.root.get_focus() : null;
+            if (this.get_mapped() &&
+                (focus == null || this.password_row.is_ancestor(focus))) {
+                this.password_row.grab_focus();
+            }
+            return GLib.Source.REMOVE;
+        });
     }
 
     private void refresh_ok_button_sensitivity() {
@@ -43,15 +71,13 @@ public class PasswordDialog : Adw.AlertDialog {
                                       out bool remember_password) {
         string response = yield choose(parent, null);
 
-        if (response == "cancel") {
+        if (response != "authenticate") {
             remember_password = false;
             return null;
         }
 
         remember_password = this.remember_password_row.active;
-        string password = this.password_row.text;
-        close();
-        return password;
+        return this.password_row.text;
     }
 }
 
