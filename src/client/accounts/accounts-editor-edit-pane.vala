@@ -653,6 +653,7 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
     private string old_value;
     private bool old_enabled;
+    private bool old_service_enabled;
 
     private string new_value;
     private bool new_enabled;
@@ -666,6 +667,7 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
         this.old_value = Geary.HTML.smart_escape(account.signature);
         this.old_enabled = account.use_signature;
+        this.old_service_enabled = account.use_service_signature;
 
         this.new_value = new_value;
         this.new_enabled = !Geary.String.is_empty_or_whitespace(
@@ -680,22 +682,29 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
     public async override void execute(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        update_account_signature(this.new_value, this.new_enabled);
+        // After removing the signature there should be none, rather than
+        // the one from the service
+        update_account_signature(this.new_value, this.new_enabled, false);
     }
 
     public async override void undo(GLib.Cancellable? cancellable) {
         this.signature_view.load_html(this.old_value);
-        update_account_signature(this.old_value, this.old_enabled);
+        update_account_signature(
+            this.old_value, this.old_enabled, this.old_service_enabled
+        );
     }
 
     public async override void redo(GLib.Cancellable? cancellable) {
         this.signature_view.load_html(this.new_value);
-        update_account_signature(this.new_value, this.new_enabled);
+        update_account_signature(this.new_value, this.new_enabled, false);
     }
 
-    private inline void update_account_signature(string sig, bool enabled) {
+    private inline void update_account_signature(string sig,
+                                                 bool enabled,
+                                                 bool service_enabled) {
         this.account.signature = sig;
         this.account.use_signature = enabled;
+        this.account.use_service_signature = service_enabled;
         this.account.changed();
     }
 
