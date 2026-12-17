@@ -152,6 +152,16 @@ test_engine_bin = executable('test-engine',
   c_args: geary_c_args,
 )
 
+# Uses real Gmail accounts, so is only built and run by hand. See
+# live/run-live.sh
+executable('gmail-live-test',
+  'live/gmail-live-test.vala',
+  dependencies: test_engine_dependencies,
+  vala_args: test_engine_vala_args,
+  c_args: geary_c_args,
+  build_by_default: false,
+)
+
 # Client tests
 
 test_client_dependencies = [

@@ -32,7 +32,7 @@ internal class Geary.GmailApi.Account : Geary.Account,
 
     private ClientService api;
     private SendService sender;
-    private Store store;
+    internal Store store { get; private set; }
     /** The REST client used to access the API. */
     internal RestClient client { get; private set; }
     private bool open = false;

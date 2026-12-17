@@ -333,7 +333,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply()
             case ("POST", ["messages", "send"]):
                 raw = upload or unb64(body["raw"])
-                self.reply(a.view(a.add(raw, ["SENT"]), "minimal"))
+                sent = a.add(raw, ["SENT"])
+                recipients = email.message_from_bytes(
+                    raw, policy=email.policy.default)["To"]
+                for address in recipients.addresses if recipients else ():
+                    other = ACCOUNTS.get(address.addr_spec)
+                    if other is not None and other is not a:
+                        other.add(raw, ["INBOX", "UNREAD", "CATEGORY_PERSONAL"])
+                self.reply(a.view(sent, "minimal"))
             case ("GET", ["messages", id]):
                 self.reply(a.view(a.messages[id], fmt))
             case ("DELETE", ["messages", id]):
