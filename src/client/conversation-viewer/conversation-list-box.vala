@@ -601,6 +601,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     // The id of the draft referred to by the current composer.
     private Geary.EmailIdentifier? draft_id = null;
 
+    // Set when nobody asked for the conversation to be shown, until
+    // the user does something with it
     private bool suppress_mark_timer;
     private Geary.TimeoutManager mark_read_timer;
 
@@ -673,26 +675,23 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                 // no-op
                 break;
             }
-            unpin_row();
             adj.set_value(value);
-            this.mark_read_timer.start();
+            on_user_navigated();
         }
     }
 
     /** Keyboard action to shift focus to the next message, if any. */
     [Signal (action=true)]
     public virtual signal void focus_next() {
-        unpin_row();
+        on_user_navigated();
         focus_row(1);
-        this.mark_read_timer.start();
     }
 
     /** Keyboard action to shift focus to the prev message, if any. */
     [Signal (action=true)]
     public virtual signal void focus_prev() {
-        unpin_row();
+        on_user_navigated();
         focus_row(-1);
-        this.mark_read_timer.start();
     }
 
     /** Fired when an email is fully loaded in the list box. */
@@ -983,10 +982,13 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         pin_row(row);
         this.pin_timer.start();
 
-        embed.composer.notify["saved-id"].connect(
-            (id) => { this.draft_id = embed.composer.saved_id; }
-        );
-        embed.vanished.connect(() => {
+        embed.composer.notify["saved-id"].connect(on_draft_saved);
+        ulong vanished_id = 0;
+        vanished_id = embed.vanished.connect(() => {
+                // These would otherwise keep each other, and this
+                // list, alive
+                embed.disconnect(vanished_id);
+                embed.composer.notify["saved-id"].disconnect(on_draft_saved);
                 this.current_composer = null;
                 this.draft_id = null;
                 unpin_row();
@@ -1003,6 +1005,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
      * Marks all email with a visible body read.
      */
     public void mark_visible_read() {
+        this.suppress_mark_timer = false;
         this.mark_read_timer.start();
     }
 
@@ -1353,14 +1356,14 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         var scroll = new Gtk.EventControllerScroll(VERTICAL);
         scroll.propagation_phase = CAPTURE;
         scroll.scroll.connect((dx, dy) => {
-                unpin_row();
+                on_user_navigated();
                 return Gdk.EVENT_PROPAGATE;
             });
         add_controller(scroll);
 
         var click = new Gtk.GestureClick();
         click.propagation_phase = CAPTURE;
-        click.pressed.connect((n_press, x, y) => { unpin_row(); });
+        click.pressed.connect((n_press, x, y) => { on_user_navigated(); });
         add_controller(click);
     }
 
@@ -1538,14 +1541,13 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             if (!this.suppress_mark_timer) {
                 this.mark_read_timer.start();
             }
-            this.suppress_mark_timer = false;
         }
     }
 
     private void on_row_activated(Gtk.ListBoxRow widget) {
         EmailRow? row = widget as EmailRow;
         if (row != null && !row.is_expanded) {
-            unpin_row();
+            on_user_navigated();
             row.expand.begin();
         }
     }
@@ -1616,12 +1618,25 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         }
     }
 
+    private void on_user_navigated() {
+        // Don't fight the user over what is being displayed, and
+        // assume they are reading it from now on
+        unpin_row();
+        mark_visible_read();
+    }
+
+    private void on_draft_saved(GLib.Object composer, GLib.ParamSpec param) {
+        this.draft_id = ((Composer.Widget) composer).saved_id;
+    }
+
     private void on_adjustment_value_changed() {
-        // Scrolling by any means, including the keyboard and dragging
-        // the scrollbar, may have made unread messages visible. Don't
-        // do this when still being kept in place however, since then
-        // it is not the user who is scrolling.
-        if (this.pinned_row == null && !this.is_adjusting_scroll) {
+        // Scrolling by any means, including dragging the scrollbar,
+        // may have made unread messages visible. Don't do this when
+        // still being kept in place however, since then it is not the
+        // user who is scrolling.
+        if (this.pinned_row == null &&
+            !this.is_adjusting_scroll &&
+            !this.suppress_mark_timer) {
             this.mark_read_timer.start();
         }
     }
