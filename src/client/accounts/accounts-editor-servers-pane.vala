@@ -189,9 +189,14 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         // an account without having applied changes
         var dialog = new Adw.AlertDialog(
             _("Apply Changes?"),
+            can_apply()
             // Translators: Dialog text when leaving the server settings
             // of an account without having applied changes
-            _("The server settings were changed, but the changes have not been applied yet.")
+            ? _("The server settings were changed, but the changes have not been applied yet.")
+            // Translators: Dialog text when leaving the server settings
+            // of an account without having applied changes, when that
+            // is not possible, e.g. since a password is needed
+            : _("The server settings were changed, but the changes can’t be applied since some details are missing or not valid.")
         );
         dialog.add_response("cancel", _("_Cancel"));
         dialog.add_response("discard", _("_Discard"));
