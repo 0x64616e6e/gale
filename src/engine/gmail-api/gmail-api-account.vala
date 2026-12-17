@@ -516,6 +516,21 @@ internal class Geary.GmailApi.Account : Geary.Account,
     }
 
     /** {@inheritDoc} */
+    public Geary.Folder? get_label_folder(EmailLabel label) {
+        return this.label_folders.get(label.id);
+    }
+
+    /** {@inheritDoc} */
+    public EmailLabel? get_folder_label(Geary.Folder folder) {
+        var api_folder = folder as Folder;
+        return (
+            api_folder != null && api_folder.label_id != null
+            ? this.email_labels.get(api_folder.label_id)
+            : null
+        );
+    }
+
+    /** {@inheritDoc} */
     public Gee.List<EmailLabel.Color> list_label_colors() {
         return Labels.palette();
     }

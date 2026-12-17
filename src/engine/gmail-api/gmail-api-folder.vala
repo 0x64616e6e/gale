@@ -670,12 +670,15 @@ internal class Geary.GmailApi.RestoreLabelsRevokable : Geary.Revokable {
     private weak Synchronizer? synchronizer;
     private Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels;
     private LabelChange change;
+    private bool is_committed;
 
 
     public RestoreLabelsRevokable(Synchronizer synchronizer,
                                   Gee.Map<EmailIdentifier,Gee.Set<string>> old_labels,
-                                  LabelChange change) {
-        base(LabelRevokable.COMMIT_TIMEOUT_SEC);
+                                  LabelChange change,
+                                  bool is_committed = false) {
+        base(is_committed ? 0 : LabelRevokable.COMMIT_TIMEOUT_SEC);
+        this.is_committed = is_committed;
         this.synchronizer = synchronizer;
         this.old_labels = old_labels;
         this.change = change;
@@ -696,9 +699,17 @@ internal class Geary.GmailApi.RestoreLabelsRevokable : Geary.Revokable {
 
     protected override async void internal_commit_async(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        // Already applied
+        // Already applied, but as for LabelRevokable it must still be
+        // possible to undo it after the client has committed it
         set_invalid();
-        notify_committed(null);
+        Synchronizer? synchronizer = this.synchronizer;
+        notify_committed(
+            synchronizer != null && !this.is_committed
+            ? new RestoreLabelsRevokable(
+                synchronizer, this.old_labels, this.change, true
+            )
+            : null
+        );
     }
 
 }
