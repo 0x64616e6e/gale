@@ -483,7 +483,8 @@ internal class Geary.FtsSearchQuery : Geary.SearchQuery {
      *
      * The tokeniser leaves out words ending with a digit, so looking
      * for "jane.2@" would also find "jane@", and looking for "2024"
-     * nothing at all. It also has no notion of an address being more than two words.
+     * nothing at all. It also has no notion of an address being more
+     * than two words.
      */
     private static bool can_use_index(SearchQuery.EmailTextTerm term,
                                       string value) {
@@ -551,6 +552,12 @@ internal class Geary.FtsSearchQuery : Geary.SearchQuery {
             } else if (c.isspace()) {
                 // Might be a line break
                 glob.append_c('?');
+            } else if (c > 127 && c.toupper() != c) {
+                // SQLite's lower() only does this for ASCII
+                glob.append_c('[');
+                glob.append_unichar(c);
+                glob.append_unichar(c.toupper());
+                glob.append_c(']');
             } else {
                 glob.append_unichar(c);
             }

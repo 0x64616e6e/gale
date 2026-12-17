@@ -288,6 +288,13 @@ public class Geary.FtsSearchQueryTest : TestCase {
                 { new Geary.SearchQuery.EmailTextTerm(ALL, EXACT, value) }, { 3 }
             );
         }
+
+        add_email(4, "Übersicht 2023", "jane@example.com", "ОТЧЕТ 7");
+        foreach (string value in new string[] { "übersicht 2023", "Отчет 7" }) {
+            assert_found(
+                { new Geary.SearchQuery.EmailTextTerm(ALL, EXACT, value) }, { 4 }
+            );
+        }
     }
 
     public void find_subjects() throws GLib.Error {
