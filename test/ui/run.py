@@ -221,10 +221,6 @@ def run(a, out, home, procs):
     (settings / "keyfile").write_text(
         "[org/gnome/Geary]\n" + "".join(s + "\n" for s in a.setting))
 
-    # Not found otherwise since the app is not installed
-    (home / "data").mkdir()
-    (home / "data" / "icons").symlink_to(ROOT / "icons")
-
     secrets = subprocess.Popen([sys.executable, str(HERE / "fake_secrets.py")],
                                env=env, stdout=subprocess.PIPE, text=True)
     procs.append(secrets)
