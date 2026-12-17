@@ -64,6 +64,11 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     // mark it as read
     private const int MARK_READ_PADDING = 50;
 
+    // Amount of time after loading has finished to keep the row that
+    // was scrolled to in place. Message bodies are still being laid
+    // out by their web views at that point.
+    private const int PIN_TIMEOUT_MSEC = 1000;
+
     private const string ACTION_TARGET_TYPE = (
         Geary.EmailIdentifier.BASE_VARIANT_TYPE
     );
@@ -101,6 +106,9 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         // Total number of search matches found
         private uint matches_found = 0;
 
+        // Index of the match most recently shown by the user
+        private int current_match = -1;
+
         // Cancellable used when highlighting search matches
         private GLib.Cancellable highlight_cancellable = new GLib.Cancellable();
 
@@ -118,8 +126,10 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
         /**
          * Loads search term matches for this list's emails.
+         *
+         * Returns true if there were any matching emails.
          */
-        public async void highlight_matching_email(Geary.SearchQuery query,
+        public async bool highlight_matching_email(Geary.SearchQuery query,
                                                    bool enable_scroll)
             throws GLib.Error {
             cancel();
@@ -156,6 +166,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
                     // Scroll to the first matching row first
                     EmailRow? first = null;
+                    this.list.unpin_row();
                     foreach (Geary.EmailIdentifier id in matching) {
                         EmailRow? row = this.list.get_email_row_by_id(id);
                         if (row != null &&
@@ -177,6 +188,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                     }
                 }
             }
+            return matching != null && !matching.is_empty;
         }
 
         /**
@@ -194,11 +206,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         public void unmark_terms() {
             cancel();
 
-            for (int i = 0; true; i++) {
-                unowned var row = this.list.listbox.get_row_at_index(i) as EmailRow;
-                if (row == null)
-                    break;
-
+            foreach (var row in this.list.get_email_rows()) {
                 if (row.is_search_match) {
                     row.is_search_match = false;
                     foreach (ConversationMessage msg_view in row.view) {
@@ -213,7 +221,64 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             this.highlight_cancellable = new Cancellable();
             this.terms = null;
             this.matches_found = 0;
+            this.current_match = -1;
             notify_matches_updated();
+        }
+
+        /** Scrolls to the next match in the conversation, if any. */
+        public async void show_next_match() {
+            yield show_match(1);
+        }
+
+        /** Scrolls to the previous match in the conversation, if any. */
+        public async void show_previous_match() {
+            yield show_match(-1);
+        }
+
+        private async void show_match(int step) {
+            // Matches are counted per message, and messages that only
+            // have matches in their headers count as having one.
+            int total = 0;
+            var rows = new Gee.LinkedList<EmailRow>();
+            foreach (var row in this.list.get_email_rows()) {
+                if (row.is_search_match) {
+                    rows.add(row);
+                    total += row.get_match_count();
+                }
+            }
+            if (total == 0) {
+                return;
+            }
+
+            int target = this.current_match + step;
+            if (target < 0) {
+                target = total - 1;
+            } else if (target >= total) {
+                target = 0;
+            }
+            this.current_match = target;
+
+            GLib.Cancellable cancellable = this.highlight_cancellable;
+            foreach (var row in rows) {
+                int count = row.get_match_count();
+                if (target >= count) {
+                    target -= count;
+                    continue;
+                }
+                foreach (ConversationMessage view in row.view) {
+                    int body_count = (int) view.body_match_count;
+                    if (target < body_count) {
+                        int y = yield view.show_body_match(target);
+                        if (!cancellable.is_cancelled() && y >= 0) {
+                            this.list.scroll_to_match(row, view, y);
+                        }
+                        return;
+                    }
+                    target -= body_count;
+                }
+                this.list.scroll_to_row(row);
+                return;
+            }
         }
 
         private void apply_terms(EmailRow row,
@@ -224,10 +289,14 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                     row, terms, cancellable, apply_terms_impl_finished
                 );
             } else {
-                row.view.notify["message-body-state"].connect(() => {
-                        this.apply_terms_impl.begin(
-                            row, terms, cancellable, apply_terms_impl_finished
-                        );
+                ulong handler = 0;
+                handler = row.view.notify["message-body-state"].connect(() => {
+                        if (row.view.message_body_state == COMPLETED) {
+                            row.view.disconnect(handler);
+                            this.apply_terms_impl.begin(
+                                row, terms, cancellable, apply_terms_impl_finished
+                            );
+                        }
                     });
             }
         }
@@ -291,11 +360,6 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         private bool _is_expanded = false;
 
 
-        // We can only scroll to a specific row once it has been
-        // allocated space. This signal allows the viewer to hook up
-        // to appropriate times to try to do that scroll.
-        public signal void should_scroll();
-
         // Emitted when an email is loaded for the first time
         public signal void email_loaded(Geary.Email email);
 
@@ -303,6 +367,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         protected ConversationRow(Geary.Email? email) {
             base_ref();
             this.email = email;
+            // Web views would otherwise draw over the rounded corners
+            this.overflow = HIDDEN;
             notify["is-expanded"].connect(update_css_class);
             show();
         }
@@ -322,30 +388,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             // Not supported by default
         }
 
-        // Enables firing the should_scroll signal when this row is
-        // allocated a size
-        public void enable_should_scroll() {
-            //XXX GTK4 - once we work with models, we won't need this
-            // this.size_allocate.connect(on_size_allocate);
-        }
-
         private void update_css_class() {
-            if (this.is_expanded)
-                add_css_class(EXPANDED_CLASS);
-            else
-                remove_css_class(EXPANDED_CLASS);
-
-            update_previous_sibling_css_class();
-        }
-
-        private void update_previous_sibling_css_class() {
-            var previous_sibling = get_prev_sibling();
-            if (previous_sibling != null) {
-                if (this.is_expanded)
-                    previous_sibling.add_css_class("geary-expanded-previous-sibling");
-                else
-                    previous_sibling.remove_css_class("geary-expanded-previous-sibling");
-            }
+            set_style_context_class(EXPANDED_CLASS, this.is_expanded);
         }
 
         protected inline void set_style_context_class(string class_name, bool value) {
@@ -356,15 +400,6 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             }
         }
 
-        //XXX GTK4 - once we work with models, we won't need this
-#if 0
-        protected void on_size_allocate() {
-            // Disable should_scroll so we don't keep on scrolling
-            // later, like when the window has been resized.
-            this.size_allocate.disconnect(on_size_allocate);
-            should_scroll();
-        }
-#endif
     }
 
 
@@ -393,10 +428,38 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         public ConversationEmail view { get; private set; }
 
 
+        /** Emitted when the user asks for an expanded row to be collapsed. */
+        public signal void collapse_requested();
+
+
         public EmailRow(ConversationEmail view) {
             base(view.email);
             this.view = view;
             this.child = view;
+
+            // An expanded row isn't activatable since clicks on the
+            // message body must not collapse it, only those on the
+            // header do.
+            var click = new Gtk.GestureClick();
+            click.released.connect((n_press, x, y) => {
+                    if (n_press == 1 && this.is_expanded) {
+                        collapse_requested();
+                    }
+                });
+            view.primary_message.summary.add_controller(click);
+
+            var key = new Gtk.EventControllerKey();
+            key.key_pressed.connect(on_key_pressed);
+            add_controller(key);
+        }
+
+        /** Returns the number of search matches that can be navigated to. */
+        public int get_match_count() {
+            int count = 0;
+            foreach (ConversationMessage message in this.view) {
+                count += (int) message.body_match_count;
+            }
+            return int.max(count, 1);
         }
 
         public override async void expand()
@@ -415,7 +478,23 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             update_row_expansion();
         }
 
+        private bool on_key_pressed(uint keyval,
+                                    uint keycode,
+                                    Gdk.ModifierType state) {
+            bool handled = false;
+            // Only when the row itself is focused, not a child
+            if (this.is_expanded && this.is_focus() && (
+                    keyval == Gdk.Key.Return ||
+                    keyval == Gdk.Key.KP_Enter ||
+                    keyval == Gdk.Key.ISO_Enter)) {
+                collapse_requested();
+                handled = true;
+            }
+            return handled;
+        }
+
         private inline void update_row_expansion() {
+            this.activatable = !this.is_expanded;
             if (this.is_expanded || this.is_pinned) {
                 this.view.expand_email();
             } else {
@@ -436,10 +515,14 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         public LoadingRow() {
             base(null);
             add_css_class(LOADING_CLASS);
+            this.activatable = false;
+            this.selectable = false;
+            this.focusable = false;
 
-            Gtk.Spinner spinner = new Gtk.Spinner();
-            spinner.height_request = 16;
-            spinner.width_request = 16;
+            var spinner = new Adw.Spinner();
+            spinner.height_request = 24;
+            spinner.width_request = 24;
+            spinner.halign = CENTER;
             this.child = spinner;
         }
 
@@ -459,46 +542,12 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             this.is_expanded = true;
             this.child = this.view;
 
+            this.activatable = false;
             this.focus_on_click = false;
         }
 
     }
 
-
-    static construct {
-        add_shortcut(new Gtk.Shortcut(Gtk.ShortcutTrigger.parse_string("Space"),
-                     new Gtk.NamedAction("focus-next")));
-        add_shortcut(new Gtk.Shortcut(Gtk.ShortcutTrigger.parse_string("<Shift>Space"),
-                     new Gtk.NamedAction("focus-prev")));
-
-        //XXX GTK4
-#if 0
-        Gtk.BindingEntry.add_signal(
-            bindings, Gdk.Key.Up, 0, "scroll", 1,
-            typeof(Gtk.ScrollType), Gtk.ScrollType.STEP_UP
-        );
-        Gtk.BindingEntry.add_signal(
-            bindings, Gdk.Key.Down, 0, "scroll", 1,
-            typeof(Gtk.ScrollType), Gtk.ScrollType.STEP_DOWN
-        );
-        Gtk.BindingEntry.add_signal(
-            bindings, Gdk.Key.Page_Up, 0, "scroll", 1,
-            typeof(Gtk.ScrollType), Gtk.ScrollType.PAGE_UP
-        );
-        Gtk.BindingEntry.add_signal(
-            bindings, Gdk.Key.Page_Down, 0, "scroll", 1,
-            typeof(Gtk.ScrollType), Gtk.ScrollType.PAGE_DOWN
-        );
-        Gtk.BindingEntry.add_signal(
-            bindings, Gdk.Key.Home, 0, "scroll", 1,
-            typeof(Gtk.ScrollType), Gtk.ScrollType.START
-        );
-        Gtk.BindingEntry.add_signal(
-            bindings, Gdk.Key.End, 0, "scroll", 1,
-            typeof(Gtk.ScrollType), Gtk.ScrollType.END
-        );
-#endif
-    }
 
     private static int on_sort(Gtk.ListBoxRow row1, Gtk.ListBoxRow row2) {
         Geary.Email? email1 = ((ConversationRow) row1).email;
@@ -554,6 +603,13 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
     private bool suppress_mark_timer;
     private Geary.TimeoutManager mark_read_timer;
+
+    // Row to keep scrolled to while the list's contents are still
+    // changing size, if any.
+    private ConversationRow? pinned_row = null;
+    private uint pin_tick_id = 0;
+    private bool is_adjusting_scroll = false;
+    private Geary.TimeoutManager pin_timer;
 
     private GLib.SimpleActionGroup email_actions = new GLib.SimpleActionGroup();
 
@@ -617,6 +673,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
                 // no-op
                 break;
             }
+            unpin_row();
             adj.set_value(value);
             this.mark_read_timer.start();
         }
@@ -625,14 +682,16 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     /** Keyboard action to shift focus to the next message, if any. */
     [Signal (action=true)]
     public virtual signal void focus_next() {
-        this.listbox.move_cursor(Gtk.MovementStep.DISPLAY_LINES, 1, false, false);
+        unpin_row();
+        focus_row(1);
         this.mark_read_timer.start();
     }
 
     /** Keyboard action to shift focus to the prev message, if any. */
     [Signal (action=true)]
     public virtual signal void focus_prev() {
-        this.listbox.move_cursor(Gtk.MovementStep.DISPLAY_LINES, -1, false, false);
+        unpin_row();
+        focus_row(-1);
         this.mark_read_timer.start();
     }
 
@@ -682,14 +741,29 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             MARK_READ_TIMEOUT_MSEC, this.check_mark_read
         );
 
+        this.pin_timer = new Geary.TimeoutManager.milliseconds(
+            PIN_TIMEOUT_MSEC, this.unpin_row
+        );
+
         this.child = this.listbox;
         this.listbox.selection_mode = NONE;
         this.listbox.valign = Gtk.Align.START;
 
-        this.listbox.add_css_class("content");
+        // Each message is its own card
+        this.listbox.add_css_class("boxed-list-separate");
         this.listbox.add_css_class("conversation-listbox");
 
+        // Adding this to the list rather than this widget means it is
+        // used instead of the list's own key bindings.
+        var key = new Gtk.EventControllerKey();
+        key.key_pressed.connect(on_key_pressed);
+        this.listbox.add_controller(key);
+
+        add_unpin_controllers();
+
         this.listbox.set_adjustment(adjustment);
+        adjustment.changed.connect(on_adjustment_changed);
+        adjustment.value_changed.connect(on_adjustment_value_changed);
         this.listbox.set_sort_func(ConversationListBox.on_sort);
 
         this.email_actions.add_action_entries(email_action_entries, this);
@@ -711,42 +785,9 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         this.cancellable.cancel();
         this.email_rows.clear();
         this.mark_read_timer.reset();
+        unpin_row();
+        this.pin_timer.reset();
         base.dispose();
-    }
-
-    public void append(Gtk.Widget child) {
-      this.listbox.append(child);
-      update_previous_sibling_css_class();
-    }
-
-    public new void remove(Gtk.Widget child) {
-      this.listbox.remove(child);
-      update_previous_sibling_css_class();
-    }
-
-    public new void insert(Gtk.Widget child, int position) {
-      this.listbox.insert(child, position);
-      update_previous_sibling_css_class();
-    }
-
-    // This is mostly taken form libhandy HdyExpanderRow
-    private void update_previous_sibling_css_class() {
-        unowned var child = get_first_child() as ConversationRow;
-        if (child == null)
-            return;
-
-        unowned var next = child.get_next_sibling() as ConversationRow;
-        while (next != null) {
-
-            child = next;
-            next = child.get_next_sibling() as ConversationRow;
-
-            if (next.is_expanded) {
-                child.add_css_class("geary-expanded-previous-sibling");
-            } else {
-                child.remove_css_class("geary-expanded-previous-sibling");
-            }
-        }
     }
 
     public async void load_conversation(Gee.Collection<Geary.EmailIdentifier> scroll_to,
@@ -812,12 +853,13 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             first_interesting = uninteresting.remove_at(0);
         }
         EmailRow interesting_row = add_email(first_interesting);
+        pin_row(interesting_row);
 
         // If we have at least one uninteresting and one
         // post-interesting to load afterwards, show a spinner above
         // the interesting row to act as a placeholder.
         if (!uninteresting.is_empty && !post_interesting.is_empty) {
-            insert(new LoadingRow(), 0);
+            this.listbox.insert(new LoadingRow(), 0);
         }
 
         // Load the interesting row completely up front, and load the
@@ -831,6 +873,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
     /** Cancels loading the current conversation, if still in progress */
     public void cancel_conversation_load() {
+        unpin_row();
+        this.mark_read_timer.reset();
         this.cancellable.cancel();
     }
 
@@ -892,10 +936,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         ConversationEmail? view = get_selection_view();
         if (view == null) {
             EmailRow? last = null;
-            for (int i = 0; true; i++) {
-                unowned var row = this.listbox.get_row_at_index(i) as EmailRow;
-                if (row == null)
-                    break;
+            foreach (var row in get_email_rows()) {
                 last = row;
             }
 
@@ -937,12 +978,10 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         }
 
         ComposerRow row = new ComposerRow(embed);
-        row.enable_should_scroll();
-        // Use row param rather than row var from closure to avoid a
-        // circular ref.
-        row.should_scroll.connect((row) => { scroll_to_row(row); });
-        append(row);
+        this.listbox.append(row);
         this.current_composer = row;
+        pin_row(row);
+        this.pin_timer.start();
 
         embed.composer.notify["saved-id"].connect(
             (id) => { this.draft_id = embed.composer.saved_id; }
@@ -950,7 +989,8 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         embed.vanished.connect(() => {
                 this.current_composer = null;
                 this.draft_id = null;
-                remove(row);
+                unpin_row();
+                this.listbox.remove(row);
                 if (is_draft &&
                     row.email != null &&
                     !this.cancellable.is_cancelled()) {
@@ -1046,36 +1086,25 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             yield throttle_loading();
         }
 
-        // Since first rows may have extra margin, remove that from
-        // the height of rows when adjusting scrolling.
-        Gtk.ListBoxRow initial_row = this.listbox.get_row_at_index(0);
-        int loading_height = 0;
+        Gtk.ListBoxRow? initial_row = this.listbox.get_row_at_index(0);
         if (initial_row is LoadingRow) {
-            loading_height = Util.Gtk.get_border_box_height(initial_row);
-            remove(initial_row);
-            // Adjust for the changed margin of the first row
-            var first_row = this.listbox.get_row_at_index(0);
-            var margin = first_row.get_style_context().get_margin();;
-            loading_height -= margin.top;
+            int height = measure_height();
+            this.listbox.remove(initial_row);
+            adjust_scroll(measure_height() - height);
         }
 
         // None of these will be interesting, so just add them all,
         // but keep the scrollbar adjusted so that the first
         // interesting message remains visible.
-        Gtk.Adjustment listbox_adj = this.listbox.get_adjustment();
         int i_mail_loaded = 0;
         foreach (Geary.Email email in to_insert) {
-            EmailRow row = add_email(email, false);
             // Since uninteresting rows are inserted above the
             // first expanded, adjust the scrollbar as they are
             // inserted so as to keep the list scrolled to the
             // same place.
-            row.enable_should_scroll();
-            row.should_scroll.connect(() => {
-                    listbox_adj.value += (Util.Gtk.get_border_box_height(row) - loading_height);
-                    // Only adjust for the loading row going away once
-                    loading_height = 0;
-                });
+            int height = measure_height();
+            EmailRow row = add_email(email, false);
+            adjust_scroll(measure_height() - height);
 
             yield row.view.load_contacts();
             if (i_mail_loaded % 10 == 0)
@@ -1084,6 +1113,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         }
 
         this.listbox.set_sort_func(on_sort);
+        this.pin_timer.start();
 
         if (query != null) {
             // XXX this sucks for large conversations because it can take
@@ -1181,25 +1211,15 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             on_message_body_state_notify
         );
 
-        ConversationMessage conversation_message = view.primary_message;
-        // XXX GTK4 - I think we can do this separately
-#if 0
-        conversation_message.body_container.button_release_event.connect_after((event) => {
-                // Consume all non-consumed clicks so the row is not
-                // inadvertently activated after clicking on the
-                // email body.
-                return true;
-            });
-#endif
-
         EmailRow row = new EmailRow(view);
         row.email_loaded.connect((e) => { email_loaded(e); });
+        row.collapse_requested.connect(on_collapse_requested);
         this.email_rows.set(email.id, row);
 
         if (append_row) {
-            append(row);
+            this.listbox.append(row);
         } else {
-            insert(row, 0);
+            this.listbox.insert(row, 0);
         }
 
         return row;
@@ -1209,16 +1229,32 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     private void remove_email(Geary.Email email) {
         EmailRow? row = null;
         if (this.email_rows.unset(email.id, out row)) {
-            remove(row);
+            if (this.pinned_row == row) {
+                unpin_row();
+            }
+            this.listbox.remove(row);
         }
+    }
+
+    /** Returns all rows displaying an email, in display order. */
+    private Gee.List<EmailRow> get_email_rows() {
+        // The list may also contain loading and composer rows
+        var rows = new Gee.ArrayList<EmailRow>();
+        Gtk.ListBoxRow? row = null;
+        for (int i = 0; (row = this.listbox.get_row_at_index(i)) != null; i++) {
+            if (row is EmailRow) {
+                rows.add((EmailRow) row);
+            }
+        }
+        return rows;
     }
 
     private void scroll_to_row(ConversationRow row) {
         Graphene.Rect bounds;
-        int y = 0;
-        if (row.compute_bounds(this.listbox, out bounds) &&
+        double y = 0;
+        if (row.compute_bounds(this, out bounds) &&
             bounds.origin.y > EMAIL_TOP_OFFSET) {
-            y = (int) bounds.origin.y - EMAIL_TOP_OFFSET;
+            y = bounds.origin.y - EMAIL_TOP_OFFSET;
         }
 
         // Use set_value rather than clamp_value since we want to
@@ -1227,14 +1263,129 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
     }
 
     private void scroll_to_anchor(EmailRow row, int anchor_y) {
-        Graphene.Rect bounds;
-        double row_y = row.compute_bounds(this.listbox, out bounds) ? bounds.origin.y : 0;
-
         double x = 0, y = 0;
-        row.view.primary_message.web_view_translate_coordinates(row, 0, anchor_y, out x, out y);
+        row.view.primary_message.web_view_translate_coordinates(
+            this, 0, anchor_y, out x, out y
+        );
+        unpin_row();
+        this.listbox.get_adjustment().set_value(y);
+    }
 
+    private void scroll_to_match(EmailRow row,
+                                 ConversationMessage message,
+                                 int match_y) {
+        double x = 0, y = 0;
+        message.web_view_translate_coordinates(
+            this, 0, match_y, out x, out y
+        );
+        unpin_row();
+        // Leave it where it is if already in view
         Gtk.Adjustment adj = this.listbox.get_adjustment();
-        adj.set_value(row_y + y);
+        double top = adj.value + EMAIL_TOP_OFFSET;
+        double bottom = adj.value + adj.page_size - EMAIL_TOP_OFFSET * 2;
+        if (y < top || y > bottom) {
+            adj.set_value(y - adj.page_size / 3);
+        }
+    }
+
+    // Keeps the given row at the top of the viewport until the user
+    // scrolls, or until a short time after the pin timer was started.
+    // This is needed since rows don't have a size until after they
+    // have been allocated, and bodies change size as they are loaded.
+    private void pin_row(ConversationRow row) {
+        this.pin_timer.reset();
+        this.pinned_row = row;
+        queue_scroll_to_pinned();
+    }
+
+    private void unpin_row() {
+        this.pinned_row = null;
+        if (this.pin_tick_id != 0) {
+            remove_tick_callback(this.pin_tick_id);
+            this.pin_tick_id = 0;
+        }
+    }
+
+    private void queue_scroll_to_pinned() {
+        // The adjustment is updated while the viewport is being
+        // allocated, and it can't be allocated again until that has
+        // finished, so do this just before the next frame is laid out.
+        if (this.pinned_row != null && this.pin_tick_id == 0) {
+            this.pin_tick_id = add_tick_callback(() => {
+                    this.pin_tick_id = 0;
+                    if (this.pinned_row != null &&
+                        this.pinned_row.get_height() > 0) {
+                        scroll_to_row(this.pinned_row);
+                    }
+                    return GLib.Source.REMOVE;
+                });
+        }
+    }
+
+    private int measure_height() {
+        int height = 0;
+        int width = get_width();
+        if (width > 0) {
+            measure(VERTICAL, width, null, out height, null, null);
+        }
+        return height;
+    }
+
+    // Moves the viewport before it is next allocated, so that rows
+    // being added or removed above it do not cause a visible jump.
+    private void adjust_scroll(int delta) {
+        Gtk.Adjustment adj = this.listbox.get_adjustment();
+        if (delta != 0 && adj.upper > adj.page_size) {
+            this.is_adjusting_scroll = true;
+            adj.configure(
+                double.max(adj.value + delta, 0),
+                adj.lower,
+                adj.upper + delta,
+                adj.step_increment,
+                adj.page_increment,
+                adj.page_size
+            );
+            this.is_adjusting_scroll = false;
+        }
+    }
+
+    private void add_unpin_controllers() {
+        var scroll = new Gtk.EventControllerScroll(VERTICAL);
+        scroll.propagation_phase = CAPTURE;
+        scroll.scroll.connect((dx, dy) => {
+                unpin_row();
+                return Gdk.EVENT_PROPAGATE;
+            });
+        add_controller(scroll);
+
+        var click = new Gtk.GestureClick();
+        click.propagation_phase = CAPTURE;
+        click.pressed.connect((n_press, x, y) => { unpin_row(); });
+        add_controller(click);
+    }
+
+    // Moves focus to the row after or before the focused one
+    private void focus_row(int step) {
+        Gtk.Widget? focused = this.listbox.get_focus_child();
+        var current = focused as Gtk.ListBoxRow;
+        int index = (current != null) ? current.get_index() + step : 0;
+        Gtk.ListBoxRow? next = this.listbox.get_row_at_index(index);
+        while (next != null && !next.focusable) {
+            index += step;
+            next = this.listbox.get_row_at_index(index);
+        }
+        if (index >= 0 && next != null) {
+            next.grab_focus();
+            Graphene.Rect bounds;
+            Gtk.Adjustment adj = this.listbox.get_adjustment();
+            if (next.compute_bounds(this, out bounds) &&
+                (bounds.origin.y < adj.value ||
+                 bounds.origin.y + bounds.size.height > adj.value + adj.page_size)) {
+                scroll_to_row((ConversationRow) next);
+            }
+        } else {
+            this.listbox.error_bell();
+        }
     }
 
     /**
@@ -1247,11 +1398,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
         int top_bound = (int) adj.value;
         int bottom_bound = top_bound + (int) adj.page_size;
 
-        for (int i = 0; true; i++) {
-            unowned var row = this.listbox.get_row_at_index(i) as EmailRow;
-            if (row == null)
-                break;
-
+        foreach (var row in get_email_rows()) {
             // Don't bother with not-yet-loaded emails since the
             // size of the body will be off, affecting the visibility
             // of emails further down the conversation.
@@ -1397,19 +1544,90 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
 
     private void on_row_activated(Gtk.ListBoxRow widget) {
         EmailRow? row = widget as EmailRow;
-        if (row != null) {
-            // Allow non-last rows to be expanded/collapsed, but also let
-            // the last row to be expanded since appended sent emails will
-            // be appended last. Finally, don't let rows with active
-            // composers be collapsed.
-            if (row.is_expanded) {
-                if (this.listbox.get_row_at_index(row.get_index() + 1) != null) {
-                    row.collapse();
-                }
-            } else {
-                row.expand.begin();
-            }
+        if (row != null && !row.is_expanded) {
+            unpin_row();
+            row.expand.begin();
         }
+    }
+
+    private bool on_key_pressed(uint keyval,
+                                uint keycode,
+                                Gdk.ModifierType state) {
+        Gdk.ModifierType modifiers = (
+            state & Gtk.accelerator_get_default_mod_mask()
+        );
+        bool handled = true;
+        if (modifiers == SHIFT_MASK) {
+            switch (keyval) {
+            case Gdk.Key.space:
+            case Gdk.Key.KP_Space:
+                focus_prev();
+                break;
+            default:
+                handled = false;
+                break;
+            }
+        } else if (modifiers == 0) {
+            switch (keyval) {
+            case Gdk.Key.space:
+            case Gdk.Key.KP_Space:
+                focus_next();
+                break;
+            case Gdk.Key.Up:
+            case Gdk.Key.KP_Up:
+                scroll(STEP_UP);
+                break;
+            case Gdk.Key.Down:
+            case Gdk.Key.KP_Down:
+                scroll(STEP_DOWN);
+                break;
+            case Gdk.Key.Page_Up:
+            case Gdk.Key.KP_Page_Up:
+                scroll(PAGE_UP);
+                break;
+            case Gdk.Key.Page_Down:
+            case Gdk.Key.KP_Page_Down:
+                scroll(PAGE_DOWN);
+                break;
+            case Gdk.Key.Home:
+            case Gdk.Key.KP_Home:
+                scroll(START);
+                break;
+            case Gdk.Key.End:
+            case Gdk.Key.KP_End:
+                scroll(END);
+                break;
+            default:
+                handled = false;
+                break;
+            }
+        } else {
+            handled = false;
+        }
+        return handled;
+    }
+
+    private void on_collapse_requested(EmailRow row) {
+        // Let the last row be expanded but not collapsed, since
+        // sent emails will be appended last.
+        if (this.listbox.get_row_at_index(row.get_index() + 1) != null) {
+            unpin_row();
+            row.collapse();
+        }
+    }
+
+    private void on_adjustment_value_changed() {
+        // Scrolling by any means, including the keyboard and dragging
+        // the scrollbar, may have made unread messages visible. Don't
+        // do this when still being kept in place however, since then
+        // it is not the user who is scrolling.
+        if (this.pinned_row == null && !this.is_adjusting_scroll) {
+            this.mark_read_timer.start();
+        }
+    }
+
+    private void on_adjustment_changed() {
+        queue_scroll_to_pinned();
     }
 
     private void on_internal_link_activated(ConversationEmail email, int y) {
@@ -1483,11 +1701,7 @@ public class ConversationListBox : Adw.Bin, Geary.BaseInterface {
             Geary.Email email = view.email;
             var ids = new Gee.LinkedList<Geary.EmailIdentifier>();
             ids.add(email.id);
-            for (int i = 0; true; i++) {
-                unowned var row = this.listbox.get_row_at_index(i) as EmailRow;
-                if (row == null)
-                    break;
-
+            foreach (var row in get_email_rows()) {
                 if (row.visible) {
                     Geary.Email other = row.view.email;
                     if (Geary.Email.compare_sent_date_ascending(

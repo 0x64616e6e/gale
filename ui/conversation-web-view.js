@@ -30,8 +30,9 @@ ConversationPageState.prototype = {
 
         let state = this;
         document.addEventListener("click", function(e) {
-            if (e.target.tagName == "A" &&
-                state.linkClicked(e.target)) {
+            // The link's text may well be in a nested element
+            let link = e.target.closest("a");
+            if (link != null && link.href && state.linkClicked(link)) {
                 e.preventDefault();
             }
         }, true);
@@ -255,6 +256,17 @@ ConversationPageState.prototype = {
             }
         }
         return value;
+    },
+    /**
+     * Returns the vertical position of the selection, or -1 if none.
+     */
+    getSelectionY: function() {
+        let selection = window.getSelection();
+        if (selection.rangeCount == 0) {
+            return -1;
+        }
+        return selection.getRangeAt(0).getBoundingClientRect().top +
+            document.documentElement.scrollTop;
     },
     getAnchorTargetY: function(anchor) {
         let target = document.getElementById(anchor);

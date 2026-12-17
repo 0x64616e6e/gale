@@ -101,9 +101,6 @@ public class Conversation.ContactPopover : Gtk.Popover {
         update();
     }
 
-    /**
-     * Starts loading the avatar for the message's sender.
-     */
     public override void dispose() {
         this.contact.changed.disconnect(this.on_contact_changed);
         this.load_cancellable.cancel();
@@ -118,13 +115,8 @@ public class Conversation.ContactPopover : Gtk.Popover {
             string display_name = this.contact.display_name;
             this.contact_name.set_text(display_name);
 
-            if (!this.contact.display_name_is_email) {
-                this.contact_address.set_text(this.mailbox.address);
-            } else {
-                this.contact_name.vexpand = true;
-                this.contact_name.valign = FILL;
-                this.contact_address.hide();
-            }
+            this.contact_address.set_text(this.mailbox.address);
+            this.contact_address.visible = !this.contact.display_name_is_email;
 
             bool is_desktop = this.contact.is_desktop_contact;
 
@@ -180,6 +172,9 @@ public class Conversation.ContactPopover : Gtk.Popover {
         }
     }
 
+    /**
+     * Starts loading the avatar for the message's sender.
+     */
     private async void load_avatar() {
         if (this.contact.avatar == null) {
             this.avatar.custom_image = null;
@@ -193,7 +188,7 @@ public class Conversation.ContactPopover : Gtk.Popover {
             var pixbuf = yield new Gdk.Pixbuf.from_stream_at_scale_async(
                 stream, avatar.size, avatar.size, true, load_cancellable
             );
-            this.avatar.custom_image = Gdk.Texture.for_pixbuf(pixbuf);
+            this.avatar.custom_image = Util.Gtk.to_texture(pixbuf);
         } catch (GLib.Error err) {
             debug("Couldn't load avatar for contact: %s", err.message);
             this.avatar.custom_image = null;
@@ -277,14 +272,6 @@ public class Conversation.ContactPopover : Gtk.Popover {
 
     private void on_unstar() {
         this.set_favourite.begin(false);
-    }
-
-    [GtkCallback]
-    private void after_closed() {
-        GLib.Idle.add(() => {
-                this.destroy();
-                return GLib.Source.REMOVE;
-            } );
     }
 
 }

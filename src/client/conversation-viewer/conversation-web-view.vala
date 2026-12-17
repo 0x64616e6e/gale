@@ -11,18 +11,23 @@ public class ConversationWebView : Components.WebView {
 
     private const string DECEPTIVE_LINK_CLICKED = "deceptive_link_clicked";
 
-    // Key codes we don't forward on to the super class on key press
-    // since we want to override them elsewhere, especially
-    // ConversationListBox.
-    private const uint[] BLACKLISTED_KEY_CODES = {
+    // Keys that WebKit would otherwise use for scrolling, but which
+    // are used for navigating around in ConversationListBox instead.
+    private const uint[] NAVIGATION_KEYVALS = {
         Gdk.Key.space,
         Gdk.Key.KP_Space,
         Gdk.Key.Up,
+        Gdk.Key.KP_Up,
         Gdk.Key.Down,
+        Gdk.Key.KP_Down,
         Gdk.Key.Page_Up,
+        Gdk.Key.KP_Page_Up,
         Gdk.Key.Page_Down,
+        Gdk.Key.KP_Page_Down,
         Gdk.Key.Home,
-        Gdk.Key.End
+        Gdk.Key.KP_Home,
+        Gdk.Key.End,
+        Gdk.Key.KP_End
     };
 
     /** Specifies the type of deceptive link text when clicked. */
@@ -35,6 +40,8 @@ public class ConversationWebView : Components.WebView {
         /** The domain of the link's text did not match the HREF. */
         DECEPTIVE_DOMAIN = 2;
     }
+
+    private const uint MAX_FIND_MATCHES = 128;
 
     private static WebKit.UserStyleSheet? app_stylesheet = null;
     private static WebKit.UserScript? app_script = null;
@@ -49,6 +56,11 @@ public class ConversationWebView : Components.WebView {
         );
     }
 
+
+    /** The number of highlighted search matches. */
+    public uint match_count { get; private set; default = 0; }
+
+    private int current_match = 0;
 
     /** Emitted when the user clicks on a link with deceptive text. */
     public signal void deceptive_link_clicked(
@@ -79,7 +91,6 @@ public class ConversationWebView : Components.WebView {
      */
     internal ConversationWebView.with_related_view(
         Application.Configuration config,
-        GLib.File? cache_dir,
         ConversationWebView related
     ) {
         base.with_related_view(config, related);
@@ -109,9 +120,10 @@ public class ConversationWebView : Components.WebView {
      */
     public async int? get_anchor_target_y(string anchor_body)
         throws GLib.Error {
-        return yield call_returning<int?>(
+        int? y = yield call_returning<int?>(
             Util.JS.callable("getAnchorTargetY").string(anchor_body), null
         );
+        return (y != null && y >= 0) ? to_widget_pixels(y) : y;
     }
 
     /**
@@ -125,7 +137,7 @@ public class ConversationWebView : Components.WebView {
         WebKit.FindController controller = get_find_controller();
 
         // Remove existing highlights
-        controller.search_finish();
+        unmark_search_terms();
 
         // XXX WK2 doesn't deal with the multiple highlighting
         // required by search folder matches, only single highlighting
@@ -160,7 +172,7 @@ public class ConversationWebView : Components.WebView {
             Geary.Collection.first(terms),
             WebKit.FindOptions.CASE_INSENSITIVE |
             WebKit.FindOptions.WRAP_AROUND,
-            128
+            MAX_FIND_MATCHES
         );
 
         yield;
@@ -176,13 +188,44 @@ public class ConversationWebView : Components.WebView {
             );
         }
 
+        // WebKit returns uint.MAX if there are more matches than the
+        // specified maximum
+        found = uint.min(found, MAX_FIND_MATCHES);
+        this.match_count = found;
+        this.current_match = 0;
         return found;
+    }
+
+    /**
+     * Selects the given highlighted search match.
+     *
+     * Returns the position of the top of the match in the view, or
+     * -1 if it is not known.
+     */
+    public async int show_match(int index) throws GLib.Error {
+        // WebKit only lets us step through matches, so work out how
+        // far away the match is from the current one.
+        WebKit.FindController controller = get_find_controller();
+        while (this.current_match < index) {
+            controller.search_next();
+            this.current_match++;
+        }
+        while (this.current_match > index) {
+            controller.search_previous();
+            this.current_match--;
+        }
+        int? y = yield call_returning<int?>(
+            Util.JS.callable("getSelectionY"), null
+        );
+        return (y != null && y >= 0) ? to_widget_pixels(y) : -1;
     }
 
     /**
      * Unmarks any search terms highlighted in the message view.
      */
     public void unmark_search_terms() {
+        this.match_count = 0;
+        this.current_match = 0;
         get_find_controller().search_finish();
     }
 
@@ -190,14 +233,19 @@ public class ConversationWebView : Components.WebView {
                                 uint keyval,
                                 uint keycode,
                                 Gdk.ModifierType state) {
-        //XXX GTK4 not sure what to do here
-        // WebView consumes a number of key presses for scrolling
-        // itself internally, but we want them to navigate around in
-        // ConversationListBox, so don't forward any on.
+        // Pass these on to the list directly, since neither stopping
+        // nor propagating the event would let the list have them.
         bool ret = Gdk.EVENT_PROPAGATE;
-        // if (!(((int) keyval) in BLACKLISTED_KEY_CODES)) {
-        //     ret = base.key_press_event(event);
-        // }
+        Gdk.ModifierType modifiers = (
+            state & Gtk.accelerator_get_default_mod_mask()
+        );
+        if ((modifiers == 0 || modifiers == SHIFT_MASK) &&
+            keyval in NAVIGATION_KEYVALS) {
+            var list = get_ancestor(typeof(Gtk.ListBox));
+            if (list != null) {
+                ret = controller.forward(list);
+            }
+        }
         return ret;
     }
 
@@ -236,6 +284,7 @@ public class ConversationWebView : Components.WebView {
         this.notify["preferred-height"].connect(() => queue_resize());
 
         Gtk.EventControllerKey controller = new Gtk.EventControllerKey();
+        controller.propagation_phase = CAPTURE;
         controller.key_pressed.connect(on_key_pressed);
         add_controller(controller);
     }
@@ -258,18 +307,26 @@ public class ConversationWebView : Components.WebView {
         var location_dict = new GLib.VariantDict(
             dict.lookup_value("location", GLib.VariantType.VARDICT)
         );
-        location.x = (int) location_dict.lookup_value(
-            "x", GLib.VariantType.DOUBLE
-        ).get_double();
-        location.y = (int) location_dict.lookup_value(
-            "y", GLib.VariantType.DOUBLE
-        ).get_double();
-        location.width = (int) location_dict.lookup_value(
-            "width", GLib.VariantType.DOUBLE
-        ).get_double();
-        location.height = (int) location_dict.lookup_value(
-            "height", GLib.VariantType.DOUBLE
-        ).get_double();
+        location.x = to_widget_pixels(
+            location_dict.lookup_value(
+                "x", GLib.VariantType.DOUBLE
+            ).get_double()
+        );
+        location.y = to_widget_pixels(
+            location_dict.lookup_value(
+                "y", GLib.VariantType.DOUBLE
+            ).get_double()
+        );
+        location.width = to_widget_pixels(
+            location_dict.lookup_value(
+                "width", GLib.VariantType.DOUBLE
+            ).get_double()
+        );
+        location.height = to_widget_pixels(
+            location_dict.lookup_value(
+                "height", GLib.VariantType.DOUBLE
+            ).get_double()
+        );
 
         deceptive_link_clicked(
             (DeceptiveText) reason, text, href, location

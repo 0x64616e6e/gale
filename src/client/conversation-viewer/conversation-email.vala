@@ -237,6 +237,8 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
     // window, for updating email menu trash/delete actions.
     private bool shift_handler_installed = false;
 
+    private GLib.Menu email_menu = new GLib.Menu();
+
     [GtkChild] private unowned Gtk.Box actions;
 
     [GtkChild] private unowned Gtk.Button attachments_button;
@@ -309,6 +311,19 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
         this.body_loading_timeout = new Geary.TimeoutManager.milliseconds(
             BODY_LOAD_TIMEOUT_MSEC, this.on_body_loading_timeout
         );
+
+        // Build the menu on demand, since that is comparatively
+        // expensive and there may be a lot of these
+        this.email_menubutton.menu_model = this.email_menu;
+        this.email_menubutton.set_create_popup_func((button) => {
+                // Don't use `this`, it would be kept alive by the button
+                var view = button.get_ancestor(
+                    typeof(ConversationEmail)
+                ) as ConversationEmail;
+                if (view != null) {
+                    view.update_email_menu();
+                }
+            });
 
         append(this.primary_message);
         update_email_state();
@@ -405,9 +420,7 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
         this.is_collapsed = false;
         update_email_state();
         this.attachments_button.set_sensitive(true);
-        // Needs at least some menu set otherwise it won't be enabled,
-        // also has the side effect of making it sensitive
-        this.email_menubutton.set_menu_model(new GLib.Menu());
+        this.email_menubutton.set_sensitive(true);
 
         // Set targets to enable the actions
         GLib.Variant email_target = email.id.to_variant();
@@ -739,76 +752,82 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
             this.unstar_button.hide();
         }
 
-        update_email_menu();
+        if (this.email_menubutton.active) {
+            update_email_menu();
+        }
     }
 
     private void update_email_menu() {
-        if (this.email_menubutton.active) {
-            bool in_base_folder = this.conversation.is_in_base_folder(
-                this.email.id
-            );
-            bool supports_trash = (
-                in_base_folder &&
-                Application.Controller.does_folder_support_trash(
-                    this.conversation.base_folder
-                )
-            );
-            bool supports_delete = (
-                in_base_folder &&
-                this.conversation.base_folder is Geary.FolderSupport.Remove
-            );
-            bool is_shift_down = false;
-            var main = get_root() as Application.MainWindow;
-            if (main != null) {
-                is_shift_down = main.is_shift_down;
+        bool in_base_folder = this.conversation.is_in_base_folder(
+            this.email.id
+        );
+        bool supports_trash = (
+            in_base_folder &&
+            Application.Controller.does_folder_support_trash(
+                this.conversation.base_folder
+            )
+        );
+        bool supports_delete = (
+            in_base_folder &&
+            this.conversation.base_folder is Geary.FolderSupport.Remove
+        );
+        bool is_shift_down = false;
+        var main = get_root() as Application.MainWindow;
+        if (main != null) {
+            is_shift_down = main.is_shift_down;
 
-                if (!this.shift_handler_installed) {
-                    this.shift_handler_installed = true;
-                    main.notify["is-shift-down"].connect(on_shift_changed);
-                }
+            if (!this.shift_handler_installed) {
+                this.shift_handler_installed = true;
+                main.notify["is-shift-down"].connect(on_shift_changed);
             }
+        }
 
-            string[] blacklist = {};
-            if (this.is_unread) {
-                blacklist += (
-                    ConversationListBox.EMAIL_ACTION_GROUP_NAME + "." +
-                    ConversationListBox.ACTION_MARK_UNREAD
-                );
-                blacklist += (
-                    ConversationListBox.EMAIL_ACTION_GROUP_NAME + "." +
-                    ConversationListBox.ACTION_MARK_UNREAD_DOWN
-                );
-            } else {
-                blacklist += (
-                    ConversationListBox.EMAIL_ACTION_GROUP_NAME + "." +
-                    ConversationListBox.ACTION_MARK_READ
-                );
-            }
-
-            bool show_trash = !is_shift_down && supports_trash;
-            bool show_delete = !show_trash && supports_delete;
-            GLib.Variant email_target = email.id.to_variant();
-            GLib.Menu new_model = Util.Gtk.construct_menu(
-                email_menu_template,
-                (menu, submenu, action, item) => {
-                    bool accept = true;
-                    if (submenu == email_menu_trash_section && !show_trash) {
-                        accept = false;
-                    }
-                    if (submenu == email_menu_delete_section && !show_delete) {
-                        accept = false;
-                    }
-                    if (action != null && !(action in blacklist)) {
-                        item.set_action_and_target_value(
-                            action, email_target
-                        );
-                    }
-                    return accept;
-                }
+        string[] blacklist = {};
+        if (this.is_unread) {
+            blacklist += (
+                ConversationListBox.EMAIL_ACTION_GROUP_NAME + "." +
+                ConversationListBox.ACTION_MARK_UNREAD
             );
+            blacklist += (
+                ConversationListBox.EMAIL_ACTION_GROUP_NAME + "." +
+                ConversationListBox.ACTION_MARK_UNREAD_DOWN
+            );
+        } else {
+            blacklist += (
+                ConversationListBox.EMAIL_ACTION_GROUP_NAME + "." +
+                ConversationListBox.ACTION_MARK_READ
+            );
+        }
 
-            this.email_menubutton.menu_model = new_model;
-            this.email_menubutton.popover.grab_focus();
+        bool show_trash = !is_shift_down && supports_trash;
+        bool show_delete = !show_trash && supports_delete;
+        GLib.Variant email_target = email.id.to_variant();
+        GLib.Menu new_model = Util.Gtk.construct_menu(
+            email_menu_template,
+            (menu, submenu, action, item) => {
+                bool accept = true;
+                if (submenu == email_menu_trash_section && !show_trash) {
+                    accept = false;
+                }
+                if (submenu == email_menu_delete_section && !show_delete) {
+                    accept = false;
+                }
+                if (action != null && !(action in blacklist)) {
+                    item.set_action_and_target_value(
+                        action, email_target
+                    );
+                }
+                return accept;
+            }
+        );
+
+        // Update the menu in place so that this also works when it is
+        // being shown, e.g. when Shift is pressed
+        this.email_menu.remove_all();
+        for (int i = 0; i < new_model.get_n_items(); i++) {
+            this.email_menu.append_item(
+                new GLib.MenuItem.from_model(new_model, i)
+            );
         }
     }
 
@@ -887,18 +906,14 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
     }
 
     private void activate_email_action(string name) {
-        //XXX GTK4 check if this works still
         string action_name = ConversationListBox.EMAIL_ACTION_GROUP_NAME + "." + name;
         activate_action_variant(action_name, this.email.id.to_variant());
     }
 
-    [GtkCallback]
-    private void on_email_menu(Gtk.MenuButton email_menubutton) {
-        update_email_menu();
-    }
-
     private void on_shift_changed() {
-        update_email_menu();
+        if (this.email_menubutton.active) {
+            update_email_menu();
+        }
     }
 
     private void on_body_loading_timeout() {

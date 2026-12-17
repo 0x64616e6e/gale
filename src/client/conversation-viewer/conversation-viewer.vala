@@ -223,14 +223,9 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
         this.conversation_find_prev.set_sensitive(false);
         new_list.search.matches_updated.connect((count) => {
                 bool found = count > 0;
-                //XXX GTK4 - Gtk.SearchEntry doesn't have a icon API anymore
-#if 0
-                this.conversation_find_entry.set_icon_from_icon_name(
-                    Gtk.EntryIconPosition.PRIMARY,
-                    found || Geary.String.is_empty(this.conversation_find_entry.text)
-                    ? "edit-find-symbolic" : "computer-fail-symbolic"
-                );
-#endif
+                if (found) {
+                    this.conversation_find_entry.remove_css_class("error");
+                }
                 this.conversation_find_next.sensitive = found;
                 this.conversation_find_prev.sensitive = found;
             });
@@ -325,8 +320,15 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
                     list.conversation.base_folder.account
                 );
                 if (query != null) {
-                    yield list.search.highlight_matching_email(query, true);
+                    bool found = yield list.search.highlight_matching_email(
+                        query, true
+                    );
+                    if (!found) {
+                        this.conversation_find_entry.add_css_class("error");
+                    }
                 }
+            } catch (GLib.IOError.CANCELLED err) {
+                // All good, the text was changed again
             } catch (GLib.Error err) {
                 warning("Error updating find results: %s", err.message);
             }
@@ -396,31 +398,25 @@ public class ConversationViewer : Adw.Bin, Geary.BaseInterface {
     private void on_find_text_changed(Gtk.SearchEntry entry) {
         this.conversation_find_next.set_sensitive(false);
         this.conversation_find_prev.set_sensitive(false);
+        this.conversation_find_entry.remove_css_class("error");
+        if (this.current_list != null) {
+            this.current_list.search.unmark_terms();
+        }
         this.update_find_results.begin();
     }
 
     [GtkCallback]
-    private void on_find_next(Gtk.Widget entry) {
+    private void on_find_next(Gtk.Widget source) {
          if (this.current_list != null) {
-             //this.current_list.show_prev_search_term();
+             this.current_list.search.show_next_match.begin();
          }
     }
 
     [GtkCallback]
-    private void on_find_prev(Gtk.Widget entry) {
+    private void on_find_prev(Gtk.Widget source) {
         if (this.current_list != null) {
-            //this.current_list.show_next_search_term();
+            this.current_list.search.show_previous_match.begin();
         }
-    }
-
-    [GtkCallback]
-    private bool on_conversation_scroll(Gtk.EventControllerScroll controller,
-                                        double dx,
-                                        double dy) {
-        if (this.current_list != null) {
-            this.current_list.mark_visible_read();
-        }
-        return Gdk.EVENT_PROPAGATE;
     }
 
     private void on_composer_closed() {

@@ -73,12 +73,6 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             this.address_type = address_type;
             this.search_value = source.to_searchable_string().casefold();
 
-            // Update prelight state when mouse-overed.
-            Gtk.EventControllerMotion controller = new Gtk.EventControllerMotion();
-            controller.enter.connect(on_prelight_enter);
-            controller.leave.connect(on_prelight_leave);
-            add_controller(controller);
-
             set_halign(Gtk.Align.START);
 
             this.contact.changed.connect(on_contact_changed);
@@ -94,8 +88,6 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             bool found = term in this.search_value;
             if (found) {
                 add_css_class(MATCH_CLASS);
-            } else {
-                remove_css_class(MATCH_CLASS);
             }
             return found;
         }
@@ -109,9 +101,11 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             // distinct parts so we can dim the secondary part, if
             // any. Ideally, it would be just one label instance in
             // both cases, but we can't yet include CSS classes in
-            // Pango markup. See Bug 766763.
+            // Pango markup. See Bug 766763. This also lets the
+            // address go below the name if there isn't enough space.
 
-            var address_parts = new Gtk.Box(Gtk.Orientation.HORIZONTAL, 0);
+            var address_parts = new Adw.WrapBox();
+            address_parts.child_spacing = 6;
 
             bool is_spoofed = this.source.is_spoofed();
             if (is_spoofed) {
@@ -162,7 +156,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
                 Gtk.Label secondary = new Gtk.Label(null);
                 secondary.ellipsize = Pango.EllipsizeMode.END;
                 secondary.set_halign(Gtk.Align.START);
-                secondary.add_css_class("dim-label");
+                secondary.add_css_class("dimmed");
                 secondary.set_text(display_address);
                 address_parts.append(secondary);
             }
@@ -172,14 +166,6 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
 
         private void on_contact_changed() {
             update();
-        }
-
-        private void on_prelight_enter(Gtk.EventControllerMotion controller, double x, double y) {
-            set_state_flags(Gtk.StateFlags.PRELIGHT, false);
-        }
-
-        private void on_prelight_leave(Gtk.EventControllerMotion controller) {
-            unset_state_flags(Gtk.StateFlags.PRELIGHT);
         }
 
     }
@@ -208,7 +194,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
 
         construct {
             this.child = this.flowbox;
-            this.flowbox.column_spacing = 2;
+            this.flowbox.column_spacing = 6;
             this.flowbox.max_children_per_line = 4;
             this.flowbox.selection_mode = Gtk.SelectionMode.NONE;
             this.flowbox.child_activated.connect((f, c) => { child_activated(c); });
@@ -235,7 +221,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
 
         public void add(Gtk.Widget child) {
             // insert before the show_more and show_less labels
-            this.flowbox.insert(child, n_children() - 2);
+            this.flowbox.insert(child, this.children);
 
             this.children ++;
 
@@ -250,16 +236,6 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
                 // number of extra email to be shown.
                 ngettext("%d more…", "%d more…", this.children - SHORT_RESULTS).printf(this.children - SHORT_RESULTS)
             );
-        }
-
-        private int n_children() {
-            int ret = 0;
-            unowned var child = this.flowbox.get_first_child();
-            while (child != null) {
-                ret++;
-                child = child.get_next_sibling();
-            }
-            return ret;
         }
 
         private Gtk.Label create_label() {
@@ -323,6 +299,11 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
 
     /** HTML view that displays the message body. */
     private ConversationWebView? web_view { get; private set; }
+
+    /** The number of highlighted search matches in the body. */
+    internal uint body_match_count {
+        get { return this.web_view != null ? this.web_view.match_count : 0; }
+    }
 
     // The message headers represented by this view
     private Geary.EmailHeaderSet headers;
@@ -585,17 +566,22 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
 
     private void initialize_web_view() {
         var viewer = get_ancestor(typeof(ConversationViewer)) as ConversationViewer;
+        var main = get_root() as Application.MainWindow;
 
         // Ensure we share the same WebProcess with the last one
         // constructed if possible.
         if (viewer != null && viewer.previous_web_view != null) {
             this.web_view = new ConversationWebView.with_related_view(
                 this.config,
-                null, /// XXX GTK4 is null okay here? I honestly think not ...
                 viewer.previous_web_view
             );
         } else {
-            this.web_view = new ConversationWebView(this.config, null); /// XXX GTK4 is null okay here? I honestly think not ...
+            this.web_view = new ConversationWebView(
+                this.config,
+                main != null
+                ? main.application.controller.get_web_cache_dir()
+                : null
+            );
         }
         if (viewer != null) {
             viewer.previous_web_view = this.web_view;
@@ -857,7 +843,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
                     if (this.primary_contact.avatar != null) {
                         var icon_stream = yield this.primary_contact.avatar.load_async(48, null);
                         var pixbuf = yield new Gdk.Pixbuf.from_stream_at_scale_async(icon_stream, 48, 48, true);
-                        this.avatar.custom_image = Gdk.Texture.for_pixbuf(pixbuf);
+                        this.avatar.custom_image = Util.Gtk.to_texture(pixbuf);
                     } else {
                         this.avatar.custom_image = null;
                     }
@@ -931,6 +917,24 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
     }
 
     /**
+     * Selects one of the highlighted search matches in the body.
+     *
+     * Returns the position of the match in the web view, or -1 if it
+     * is not known.
+     */
+    internal async int show_body_match(int index) {
+        int y = -1;
+        if (this.web_view != null) {
+            try {
+                y = yield this.web_view.show_match(index);
+            } catch (GLib.Error err) {
+                debug("Failed to get match position: %s", err.message);
+            }
+        }
+        return y;
+    }
+
+    /**
      * Highlights user search terms in the message view.
      *
      * Highlighting includes both in the message headers, and the
@@ -940,14 +944,13 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
                                              GLib.Cancellable cancellable)
         throws GLib.IOError.CANCELLED {
         uint headers_found = 0;
+        unmark_header_search_terms();
         foreach(string raw_match in search_matches) {
             string match = raw_match.casefold();
 
             if (this.subject_searchable.contains(match)) {
                 this.subject.add_css_class(MATCH_CLASS);
                 ++headers_found;
-            } else {
-                this.subject.remove_css_class(MATCH_CLASS);
             }
 
             foreach (ContactFlowBoxChild address in this.searchable_addresses) {
@@ -969,12 +972,16 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
      * Disables highlighting of any search terms in the message view.
      */
     public void unmark_search_terms() {
+        unmark_header_search_terms();
+        if (this.web_view != null)
+            this.web_view.unmark_search_terms();
+    }
+
+    private void unmark_header_search_terms() {
+        this.subject.remove_css_class(MATCH_CLASS);
         foreach (ContactFlowBoxChild address in this.searchable_addresses) {
             address.unmark_search_terms();
         }
-
-        if (this.web_view != null)
-            this.web_view.unmark_search_terms();
     }
 
     /**
@@ -1282,13 +1289,9 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
                                                 Gtk.FlowBoxChild child) {
         ContactFlowBoxChild address_child = child as ContactFlowBoxChild;
         if (address_child != null) {
-            address_child.set_state_flags(Gtk.StateFlags.ACTIVE, false);
+            address_child.set_state_flags(Gtk.StateFlags.CHECKED, false);
 
             Geary.RFC822.MailboxAddress address = address_child.displayed;
-
-            Gee.Map<string,GLib.Variant> values =
-                new Gee.HashMap<string,GLib.Variant>();
-            values[ACTION_COPY_EMAIL] = address.to_full_display();
 
             Conversation.ContactPopover popover = new Conversation.ContactPopover(
                 address_child,
@@ -1298,13 +1301,14 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
             );
             popover.set_position(Gtk.PositionType.BOTTOM);
             popover.load_remote_resources_changed.connect((enabled) => {
-                    if (this.primary_contact.equal_to(address_child.contact) &&
-                        enabled) {
+                    if (enabled &&
+                        this.primary_contact != null &&
+                        this.primary_contact.equal_to(address_child.contact)) {
                         show_images(false);
                     }
                 });
             popover.closed.connect(() => {
-                    address_child.unset_state_flags(Gtk.StateFlags.ACTIVE);
+                    address_child.unset_state_flags(Gtk.StateFlags.CHECKED);
                     GLib.Idle.add(() => {
                         if (popover.get_parent() != null) {
                             popover.unparent();
@@ -1324,7 +1328,7 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
         }
 
         // Build a new context menu every time the user clicks because
-        // at the moment under GTK+3.20 it's far easier to selectively
+        // it's far easier to selectively
         // build a new menu model from pieces as we do here, then to
         // have a single menu model and disable the parts we don't
         // need.
@@ -1384,11 +1388,25 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
         });
         var event = context_menu.get_event();
         double x = 0, y = 0;
-        if (event != null && event.get_position(out x, out y)) {
-            Gdk.Rectangle rect = { (int) x, (int) y, 1, 1 };
-            this.context_menu.set_pointing_to(rect);
+        Gtk.Native? native = get_native();
+        if (event != null && native != null && event.get_position(out x, out y)) {
+            // The event's position is relative to the window's surface
+            double native_x = 0, native_y = 0;
+            native.get_surface_transform(out native_x, out native_y);
+            Graphene.Point position;
+            if (((Gtk.Widget) native).compute_point(
+                    this,
+                    { (float) (x - native_x), (float) (y - native_y) },
+                    out position)) {
+                Gdk.Rectangle rect = {
+                    (int) position.x, (int) position.y, 1, 1
+                };
+                menu.set_pointing_to(rect);
+            }
         }
-        this.context_menu.popup();
+        menu.halign = START;
+        menu.has_arrow = false;
+        menu.popup();
 
         return true;
     }

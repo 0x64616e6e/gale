@@ -102,6 +102,10 @@ public class Components.EntryUndo : Geary.BaseObject {
     /** The entry being managed */
     public Gtk.Editable target { get; private set; }
 
+    // The widget that actually emits editing signals, for widgets
+    // such as Gtk.Entry and Adw.EntryRow this is an internal one.
+    private Gtk.Editable editable;
+
     private Application.CommandStack commands;
     private EditType last_edit = NONE;
     private int edit_start = 0;
@@ -113,14 +117,17 @@ public class Components.EntryUndo : Geary.BaseObject {
     private GLib.SimpleActionGroup edit_actions = new GLib.SimpleActionGroup();
 
 
-    // XXX GTK4 maybe rename this to EditableUndo?
     public EntryUndo(Gtk.Editable target) {
         this.edit_actions.add_action_entries(EDIT_ACTIONS, this);
 
         this.target = target;
         this.target.insert_action_group(Action.Edit.GROUP_NAME, this.edit_actions);
-        this.target.insert_text.connect(on_inserted);
-        this.target.delete_text.connect(on_deleted);
+
+        this.editable = target.get_delegate() ?? target;
+        // Otherwise GTK would also undo and redo changes by itself
+        this.editable.enable_undo = false;
+        this.editable.insert_text.connect(on_inserted);
+        this.editable.delete_text.connect(on_deleted);
 
         this.commands = new Application.CommandStack();
         this.commands.executed.connect(this.update_command_actions);
@@ -129,8 +136,8 @@ public class Components.EntryUndo : Geary.BaseObject {
     }
 
     ~EntryUndo() {
-        this.target.insert_text.disconnect(on_inserted);
-        this.target.delete_text.disconnect(on_deleted);
+        this.editable.insert_text.disconnect(on_inserted);
+        this.editable.delete_text.disconnect(on_deleted);
     }
 
     /** Resets the editing stack for the target entry. */

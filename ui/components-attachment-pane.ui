@@ -4,43 +4,10 @@
     <property name="orientation">vertical</property>
     <property name="name">box</property>
     <style>
-      <class name="view"/>
       <class name="geary-attachment-pane"/>
     </style>
-
     <child>
-      <object class="GtkShortcutController">
-        <property name="scope">global</property>
-        <child>
-          <object class="GtkShortcut">
-            <property name="trigger">&lt;Control&gt;o</property>
-            <property name="action">action(open-attachments)</property>
-          </object>
-        </child>
-        <child>
-          <object class="GtkShortcut">
-            <property name="trigger">&lt;Control&gt;s</property>
-            <property name="action">action(save-attachments)</property>
-          </object>
-        </child>
-        <child>
-          <object class="GtkShortcut">
-            <property name="trigger">BackSpace</property>
-            <property name="action">action(remove-attachments)</property>
-          </object>
-        </child>
-        <child>
-          <object class="GtkShortcut">
-            <property name="trigger">Delete</property>
-            <property name="action">action(remove-attachments)</property>
-          </object>
-        </child>
-      </object>
-    </child>
-
-    <child>
-      <object class="GtkSeparator">
-      </object>
+      <object class="GtkSeparator"/>
     </child>
     <child>
       <object class="GtkBox" id="attachments_container">
@@ -48,11 +15,11 @@
       </object>
     </child>
     <child>
-      <object class="GtkActionBar" id="attachments_actions">
+      <object class="GtkBox" id="attachments_actions">
+        <property name="halign">end</property>
         <style>
-          <class name="background"/>
+          <class name="toolbar"/>
         </style>
-
         <child>
           <object class="GtkButton" id="select_all_button">
             <property name="tooltip_text" translatable="yes">Select all attachments</property>
@@ -62,7 +29,7 @@
         </child>
         <child>
           <object class="GtkButton" id="remove_button">
-            <property name="tooltip_text" translatable="yes">Select all attachments</property>
+            <property name="tooltip_text" translatable="yes">Remove selected attachments</property>
             <property name="icon_name">list-remove-symbolic</property>
             <property name="action_name">cap.remove-selected</property>
           </object>

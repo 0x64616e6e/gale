@@ -50,6 +50,11 @@ public abstract class Components.WebView : WebKit.WebView, Geary.BaseInterface {
 
     private static WebKit.WebContext? default_context = null;
 
+    // Sessions by their cache directory. Views using the same
+    // directory must share a session since each has its own network
+    // process storage, and would otherwise overwrite each other's.
+    private static Gee.Map<string,WebKit.NetworkSession>? sessions = null;
+
     private static GenericArray<WebKit.UserStyleSheet> styles = null;
 
     private static GenericArray<WebKit.UserScript> scripts = null;
@@ -175,7 +180,6 @@ public abstract class Components.WebView : WebKit.WebView, Geary.BaseInterface {
     }
 
     private static inline uint to_wk2_font_size(Pango.FontDescription font) {
-        // XXX GTK4 I have no idea what to do here
         double size = font.get_size();
         if (!font.get_size_is_absolute()) {
             size = size / Pango.SCALE;
@@ -189,6 +193,24 @@ public abstract class Components.WebView : WebKit.WebView, Geary.BaseInterface {
             return 1.0;
         }
         return dpi / 96.0 / 1024.0;
+    }
+
+    private static WebKit.NetworkSession get_session(GLib.File? cache_dir) {
+        if (cache_dir == null) {
+            return new WebKit.NetworkSession.ephemeral();
+        }
+        if (WebView.sessions == null) {
+            WebView.sessions = new Gee.HashMap<string,WebKit.NetworkSession>();
+        }
+        // Use cache dir for both cache & data since a) emails shouldn't be
+        // storing data anyway, and b) so WK doesn't use the default, shared datadir
+        string path = cache_dir.get_path();
+        WebKit.NetworkSession? session = WebView.sessions[path];
+        if (session == null) {
+            session = new WebKit.NetworkSession(path, path);
+            WebView.sessions[path] = session;
+        }
+        return session;
     }
 
     /**
@@ -324,6 +346,9 @@ public abstract class Components.WebView : WebKit.WebView, Geary.BaseInterface {
         setts.allow_modal_dialogs = false;
         setts.default_charset = "UTF-8";
         setts.enable_developer_extras = config.enable_inspector;
+        // Extensions can't hook in to the console any more, and all
+        // other web process logging goes to stdout as well
+        setts.enable_write_console_messages_to_stdout = config.enable_debug;
         setts.enable_fullscreen = false;
         setts.enable_html5_database = false;
         setts.enable_html5_local_storage = false;
@@ -346,23 +371,11 @@ public abstract class Components.WebView : WebKit.WebView, Geary.BaseInterface {
             WebView.styles.foreach(style => content_manager.add_style_sheet(style));
         }
 
-        // Use cache dir for both cache & data since a) emails shouldn't be
-        // storing data anyway, and b) so WK doesn't use the default, shared datadir
-        WebKit.NetworkSession nw_session;
-        if (cache_dir != null) {
-            nw_session = new WebKit.NetworkSession(
-                cache_dir.get_path(),
-                cache_dir.get_path()
-            );
-        } else {
-            nw_session = new WebKit.NetworkSession.ephemeral();
-        }
-
         Object(
             settings: setts,
             user_content_manager: content_manager,
             web_context: WebView.default_context,
-            network_session: nw_session
+            network_session: get_session(cache_dir)
         );
         base_ref();
         init(config);
@@ -613,6 +626,13 @@ public abstract class Components.WebView : WebKit.WebView, Geary.BaseInterface {
     protected void register_message_callback(string name,
                                              MessageCallback handler) {
         this.message_handlers.set(name, new MessageCallable(handler));
+    }
+
+    /** Converts a distance in the document to one in the widget. */
+    protected int to_widget_pixels(double document_pixels) {
+        return (int) GLib.Math.round(
+            document_pixels * get_text_scale() * this.zoom_level
+        );
     }
 
     private void init(Application.Configuration config) {
