@@ -308,6 +308,7 @@ public class Application.MainWindow :
         group.add_window(this);
 
         load_config(application.config);
+        Util.Gtk.keep_alert_dialog_focus(this);
 
         if (Config.PROFILE != Client.PROFILE_RELEASE) {
             add_css_class("devel");
