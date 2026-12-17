@@ -19,6 +19,8 @@
  */
 namespace Live {
 
+    private bool is_clean_up_only = false;
+    private const int TRASH_ROUNDS = 8;
     private const int TIMEOUT_SEC = 120;
 
     private int failures = 0;
@@ -263,6 +265,21 @@ namespace Live {
             return node.get_object();
         }
 
+        /** Returns the Gmail ids of messages found by the server. */
+        public async Gee.Set<string> search(string query) throws GLib.Error {
+            var ids = new Gee.HashSet<string>();
+            var root = yield this.account.client.call(
+                "GET", "messages", { "q", query, "maxResults", "50" }, null, null
+            );
+            if (root != null && root.get_object().has_member("messages")) {
+                foreach (var node in root.get_object()
+                         .get_array_member("messages").get_elements()) {
+                    ids.add(node.get_object().get_string_member("id"));
+                }
+            }
+            return ids;
+        }
+
         /** Moves all of this run's messages to the trash. */
         public async int trash_run_messages() throws GLib.Error {
             var root = yield this.account.client.call(
@@ -352,7 +369,8 @@ namespace Live {
 
         // Labels
 
-        string label_name = "gale-live-test/" + run_token;
+        // With a space and a parent, since these are hard to search for
+        string label_name = "gale-live-test/big " + run_token;
         var colors = b.account.list_label_colors();
         var label = yield b.account.create_label(label_name, colors[0], null);
         try {
@@ -445,6 +463,17 @@ namespace Live {
             );
             yield b.account.change_email_labels(ids, labels, null, null);
 
+            // The form that the search folder uses
+            bool is_found = false;
+            string received_id = yield gmail_id(b, received);
+            for (int i = 0; i < 10 && !is_found; i++) {
+                yield sleep(2000);
+                is_found = received_id in (
+                    yield b.search("label:\"%s\"".printf(label_name))
+                );
+            }
+            check(is_found, "Gmail finds it by its label's quoted name");
+
             var inbox = b.inbox;
             yield inbox.open_async(NONE, null);
             try {
@@ -467,6 +496,43 @@ namespace Live {
                 check(
                     "INBOX" in (yield b.remote_labels(received)),
                     "undo puts it back in the inbox"
+                );
+
+                // Several times and without pauses, since a sync that is
+                // already running must not get in the way
+                int lost = 0;
+                for (int i = 0; i < TRASH_ROUNDS; i++) {
+                    var trash = yield ((Geary.FolderSupport.Move) inbox)
+                        .move_email_async(
+                            ids, b.account.get_special_folder(TRASH).path, null
+                        );
+                    if (trash == null) {
+                        lost++;
+                        note("round %d: already in the trash locally".printf(i));
+                        break;
+                    }
+                    var trashed = yield b.remote_labels(received);
+                    if (i == 0) {
+                        check("TRASH" in trashed, "trashing it reaches Gmail");
+                        note("Gmail %s the inbox label".printf(
+                            "INBOX" in trashed ? "keeps" : "removes"
+                        ));
+                    }
+                    yield trash.revoke_async(null);
+                    var restored = yield b.remote_labels(received);
+                    if (!("INBOX" in restored) || "TRASH" in restored ||
+                        !(label.id in restored)) {
+                        lost++;
+                        note("round %d: %s, after undo: %s".printf(
+                            i,
+                            string.joinv(" ", trashed.to_array()),
+                            string.joinv(" ", restored.to_array())
+                        ));
+                    }
+                }
+                check(
+                    lost == 0,
+                    "undo puts it back in the inbox, with its label"
                 );
             } finally {
                 yield close(inbox);
@@ -519,7 +585,19 @@ namespace Live {
 
     private async void run_and_clean_up(Box a, Box b) {
         try {
-            yield run(a, b);
+            if (is_clean_up_only) {
+                yield a.account.open_async(null);
+                yield b.account.open_async(null);
+                yield b.sync();
+                foreach (var label in b.account.list_labels()) {
+                    if (label.name.has_prefix("gale-live-test/") &&
+                        label.name.has_suffix(run_token)) {
+                        yield delete_label(b, label.id);
+                    }
+                }
+            } else {
+                yield run(a, b);
+            }
         } catch (GLib.Error err) {
             check(false, "stopped by an error: " + err.message);
         }
@@ -552,6 +630,16 @@ namespace Live {
         run_token = "gt%08x%08x".printf(
             GLib.Random.next_int(), GLib.Random.next_int()
         );
+        // To remove what is left of a run that crashed
+        string? old_token = GLib.Environment.get_variable("GALE_LIVE_CLEAN_UP");
+        if (old_token != null) {
+            if (!GLib.Regex.match_simple("^gt[0-9a-f]{16}$", old_token)) {
+                stderr.printf("Not the id of a run: %s\n", old_token);
+                return 2;
+            }
+            run_token = old_token;
+            is_clean_up_only = true;
+        }
         var dir = GLib.File.new_for_path(args[1]);
         var a = new Box("A", args[2], args[3], dir.get_child("a"));
         var b = new Box("B", args[4], args[5], dir.get_child("b"));
