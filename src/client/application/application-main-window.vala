@@ -2315,7 +2315,9 @@ public class Application.MainWindow :
             context,
             quote ?? ""
         );
-        this.controller.present_composer(composer);
+        if (composer != null) {
+            this.controller.present_composer(composer);
+        }
     }
 
     private async void create_composer_from_viewer(Composer.Widget.ContextType type) {
