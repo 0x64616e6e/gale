@@ -391,7 +391,10 @@ public class Composer.Editor : Adw.Bin, Geary.BaseInterface {
                     });
             });
         popover.link_activate.connect(() => {
-                this.body.insert_link(popover.link_uri, selection_id);
+                string? uri = popover.link_uri;
+                if (uri != null) {
+                    this.body.insert_link(uri, selection_id);
+                }
             });
         popover.link_delete.connect(() => {
                 this.body.delete_link(selection_id);

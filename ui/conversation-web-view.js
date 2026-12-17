@@ -41,6 +41,16 @@ ConversationPageState.prototype = {
                 e.preventDefault();
             }
         }, true);
+
+        document.addEventListener("copy", function(e) {
+            if (state.unsetHtmlColorsApplied) {
+                // The current colours are copied too, but dark ones
+                // would be wrong in an email, for example. WebKit
+                // copies the selection right after this.
+                state.setUnsetHtmlColors(false);
+                window.setTimeout(() => state.setUnsetHtmlColors(true), 0);
+            }
+        });
     },
     /**
      * Add email headers for printing
@@ -244,6 +254,8 @@ ConversationPageState.prototype = {
                 let blockquote = div.querySelector("blockquote");
                 div.parentNode.replaceChild(blockquote, div);
             }
+
+            PageState.removeDarkColors(dummy);
 
             quote = includeDummy ? dummy.outerHTML : dummy.innerHTML;
         }

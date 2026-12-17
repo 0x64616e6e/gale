@@ -24,6 +24,8 @@ public class Composer.WebViewTest : Components.WebViewTestCase<Composer.WebView>
         add_test("get_text_with_url_link", get_text_with_named_link);
         add_test("get_text_with_surrounding_nbsps", get_text_with_surrounding_nbsps);
         add_test("update_signature", update_signature);
+        add_test("update_signature_edited", update_signature_edited);
+        add_test("dark_colors_not_sent", dark_colors_not_sent);
 
         try {
             WebView.load_resources();
@@ -240,6 +242,60 @@ at least. Really long, long, long, long, long long, long long, long long, long.<
         assert_true(BODY in html, "Body not present");
         assert_false(SIG1 in html, "Signature 1 still present");
         assert_false(SIG2 in html, "Signature 2 still present");
+    }
+
+    public void update_signature_edited() throws GLib.Error {
+        load_body_fixture("<p>para</p>");
+        this.test_view.update_signature("see https://example.com/ for more");
+        // Same as before when switching back and forth
+        this.test_view.update_signature("<div>other &amp; <br></div>");
+        this.test_view.update_signature("see https://example.com/ for more");
+        assert_string(get_current_html()).contains("href=\"https://example.com/\"");
+
+        run_javascript(
+            "document.getElementById('geary-signature').append(' edited')"
+        );
+        this.test_view.update_signature("replaced");
+        assert_string(get_current_html()).contains("edited");
+
+        run_javascript(
+            "document.getElementById('geary-signature').innerHTML = ''"
+        );
+        this.test_view.update_signature("replaced");
+        assert_false("replaced" in get_current_html());
+
+        // A saved draft that has a different one
+        this.test_view.load_html_headless(
+            "<div id=\"geary-body\">para</div>" +
+            "<div id=\"geary-signature\">saved</div>",
+            "", false, true
+        );
+        unowned GLib.MainContext? main_context = GLib.MainContext.get_thread_default();
+        while (this.test_view.is_loading) {
+            main_context.iteration(true);
+        }
+        this.test_view.update_signature("replaced");
+        assert_string(get_current_html()).contains("saved");
+        this.test_view.update_signature("saved");
+        this.test_view.update_signature("replaced");
+        assert_string(get_current_html()).contains("replaced");
+    }
+
+    public void dark_colors_not_sent() throws GLib.Error {
+        load_body_fixture(
+            "<p style=\"color: red; --darkreader-inline-color: #ff1a1a;\"" +
+            " data-darkreader-inline-color=\"\">para</p>"
+        );
+        string plain = get_current_html();
+        assert_false("darkreader" in plain);
+        assert_string(plain).contains("color: red");
+        run_javascript("geary.setUnsetHtmlColors(true)");
+        assert_equal(get_current_html(), plain);
+    }
+
+    private string get_current_html() throws GLib.Error {
+        this.test_view.get_html.begin(this.async_completion);
+        return this.test_view.get_html.end(async_result());
     }
 
     protected override Composer.WebView set_up_test_view(GLib.File cache_dir) {

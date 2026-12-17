@@ -15,9 +15,12 @@
  */
 public class Composer.Embed : Adw.Bin, Container {
 
-    // The body grows along with its content from this height, until
-    // the composer fills the whole conversation viewer
-    private const int MIN_BODY_HEIGHT = 200;
+    // The body is never smaller than this, even if the composer doesn't
+    // fit in the conversation viewer then
+    private const int MIN_BODY_HEIGHT = 120;
+
+    // The space the conversation has above and below its last item
+    private const int OUTER_MARGINS = 24;
 
 
     static construct {
@@ -38,6 +41,10 @@ public class Composer.Embed : Adw.Bin, Container {
 
     private Gtk.ScrolledWindow outer_scroller;
     private Gtk.EventControllerScroll body_scroll;
+
+    // The height of the conversation viewer that is being used
+    private int available_height = 0;
+    private uint resize_tick_id = 0;
 
 
     /** Emitted when the container is closed. */
@@ -67,13 +74,16 @@ public class Composer.Embed : Adw.Bin, Container {
         this.vexpand_set = true;
 
         this.child = composer;
+        // This determines the height itself, see measure
+        this.layout_manager = null;
 
         WebView body = composer.editor.body;
         body.height_request = MIN_BODY_HEIGHT;
-        body.notify["preferred-height"].connect(update_body_height);
+        body.notify["preferred-height"].connect(queue_update_height);
         outer_scroller.vadjustment.notify["page-size"].connect(
-            update_body_height
+            queue_update_height
         );
+        update_available_height();
 
         this.body_scroll = new Gtk.EventControllerScroll(VERTICAL);
         this.body_scroll.propagation_phase = CAPTURE;
@@ -85,12 +95,16 @@ public class Composer.Embed : Adw.Bin, Container {
     public void close() {
         // The composer may be about to be moved to a window
         WebView body = this.composer.editor.body;
-        body.notify["preferred-height"].disconnect(update_body_height);
+        body.notify["preferred-height"].disconnect(queue_update_height);
         body.remove_controller(this.body_scroll);
         body.height_request = -1;
         this.outer_scroller.vadjustment.notify["page-size"].disconnect(
-            update_body_height
+            queue_update_height
         );
+        if (this.resize_tick_id != 0) {
+            remove_tick_callback(this.resize_tick_id);
+            this.resize_tick_id = 0;
+        }
         this.composer.free_header();
         this.child = null;
 
@@ -99,16 +113,67 @@ public class Composer.Embed : Adw.Bin, Container {
         vanished();
     }
 
-    private void update_body_height() {
-        WebView body = this.composer.editor.body;
-        int max = MIN_BODY_HEIGHT;
-        if (body.get_height() > 0) {
-            int others = get_height() - body.get_height();
-            max = (int) this.outer_scroller.vadjustment.page_size - others;
+    /** {@inheritDoc} */
+    public override Gtk.SizeRequestMode get_request_mode() {
+        return HEIGHT_FOR_WIDTH;
+    }
+
+    /** {@inheritDoc} */
+    public override void measure(Gtk.Orientation orientation,
+                                 int for_size,
+                                 out int minimum,
+                                 out int natural,
+                                 out int minimum_baseline,
+                                 out int natural_baseline) {
+        minimum = natural = 0;
+        minimum_baseline = natural_baseline = -1;
+        if (this.child == null) {
+            return;
         }
-        body.height_request = int.max(
-            MIN_BODY_HEIGHT, int.min(body.preferred_height, max)
+
+        this.child.measure(
+            orientation, for_size, out minimum, out natural, null, null
         );
+        if (orientation == VERTICAL) {
+            // Grow along with the content until this fills the whole
+            // conversation viewer. Since this is done here, it also
+            // works when e.g. an attachment or a toolbar is added.
+            int others = minimum - MIN_BODY_HEIGHT;
+            int wanted = int.max(
+                others + this.composer.editor.body.preferred_height,
+                this.available_height * 2 / 3
+            );
+            minimum = int.max(
+                minimum, int.min(wanted, this.available_height)
+            );
+            natural = minimum;
+        }
+    }
+
+    /** {@inheritDoc} */
+    public override void size_allocate(int width, int height, int baseline) {
+        if (this.child != null) {
+            this.child.allocate(width, height, baseline, null);
+        }
+    }
+
+    private void update_available_height() {
+        this.available_height = (
+            (int) this.outer_scroller.vadjustment.page_size - OUTER_MARGINS
+        );
+    }
+
+    private void queue_update_height() {
+        // The page size changes while the scroller is being allocated,
+        // when this can't be resized yet
+        if (this.resize_tick_id == 0) {
+            this.resize_tick_id = add_tick_callback(() => {
+                    this.resize_tick_id = 0;
+                    update_available_height();
+                    queue_resize();
+                    return GLib.Source.REMOVE;
+                });
+        }
     }
 
     // Diverts scroll events destined for the body to the

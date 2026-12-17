@@ -25,7 +25,7 @@ public class Composer.LinkPopover : Gtk.Popover {
         "aim", "apt", "bitcoin", "cvs", "ed2k", "ftp", "file", "finger",
         "git", "gtalk", "irc", "ircs", "irc6", "lastfm", "ldap", "ldaps",
         "magnet", "news", "nntp", "rsync", "sftp", "skype", "smb", "sms",
-        "svn", "telnet", "tftp", "ssh", "webcal", "xmpp"
+        "svn", "tel", "telnet", "tftp", "ssh", "webcal", "xmpp"
     };
 
     /** Determines which version of the UI is presented to the user. */
@@ -37,8 +37,15 @@ public class Composer.LinkPopover : Gtk.Popover {
         EXISTING_LINK,
     }
 
-    /** The URL displayed in the popover */
-    public string link_uri { get { return this.url.get_text(); } }
+    /**
+     * The URL to use for the link.
+     *
+     * This has a scheme even if none was entered. It is null if what
+     * was entered can't be used for a link.
+     */
+    public string? link_uri {
+        owned get { return to_link_uri(this.url.get_text()); }
+    }
 
     [GtkChild] private unowned Gtk.Entry url;
 
@@ -51,14 +58,61 @@ public class Composer.LinkPopover : Gtk.Popover {
     private Geary.TimeoutManager validation_timeout;
 
 
-    /** Emitted when the link URL has changed. */
-    public signal void link_changed(GLib.Uri? uri, bool is_valid);
-
     /** Emitted when the link URL was activated. */
     public signal void link_activate();
 
     /** Emitted when the delete button was activated. */
     public signal void link_delete();
+
+
+    /**
+     * Returns the URL for a link from what a person has entered.
+     *
+     * Returns null if it is not valid.
+     */
+    internal static string? to_link_uri(string entered) {
+        string text = entered.strip();
+        if (text == "" || GLib.Regex.match_simple("[\\s[:cntrl:]]", text)) {
+            return null;
+        }
+
+        // Something like "example.com:8080" has a port, not a scheme
+        string? scheme = GLib.Uri.parse_scheme(text);
+        if (scheme != null && GLib.Regex.match_simple(
+                "^[^:/]+:[0-9]+([/?#]|$)", text
+            ) && !(scheme.down() in OTHER_SCHEMES)) {
+            scheme = null;
+        }
+        if (scheme == null) {
+            if (text.has_prefix("//")) {
+                text = "https:" + text;
+            } else if (Geary.RFC822.MailboxAddress.is_valid_address(text)) {
+                text = "mailto:" + text;
+            } else {
+                text = "https://" + text;
+            }
+        }
+
+        try {
+            var uri = GLib.Uri.parse(text, PARSE_RELAXED);
+            scheme = uri.get_scheme();
+            string path = uri.get_path();
+            bool is_valid = false;
+            if (scheme in HTTP_SCHEMES) {
+                is_valid = (
+                    uri.get_host() != null &&
+                    Geary.Inet.is_valid_display_host(uri.get_host())
+                );
+            } else if (scheme == "mailto") {
+                is_valid = Geary.RFC822.MailboxAddress.is_valid_address(path);
+            } else if (scheme in OTHER_SCHEMES) {
+                is_valid = (path != "" || uri.get_host() != null);
+            }
+            return is_valid ? text : null;
+        } catch (GLib.UriError err) {
+            return null;
+        }
+    }
 
 
     public LinkPopover(Type type) {
@@ -89,67 +143,44 @@ public class Composer.LinkPopover : Gtk.Popover {
     public void set_link_url(string url) {
         this.url.set_text(url);
         this.validation_timeout.reset(); // Don't update on manual set
+        update_sensitivity();
     }
 
     private void validate() {
-        string? text = this.url.get_text().strip();
-        bool is_empty = Geary.String.is_empty(text);
-        bool is_valid = false;
-        bool is_nominal = false;
-        bool is_mailto = false;
-        GLib.Uri? url = null;
-        if (!is_empty) {
-            try {
-                url = GLib.Uri.parse(text, PARSE_RELAXED);
-            } catch (GLib.UriError err) {
-                debug("Invalid link URI: %s", err.message);
-            }
-            if (url != null) {
-                is_valid = true;
-
-                string? scheme = url.get_scheme();
-                string? path = url.get_path();
-                if (scheme in HTTP_SCHEMES) {
-                    is_nominal = Geary.Inet.is_valid_display_host(url.get_host());
-                } else if (scheme == "mailto") {
-                    is_mailto = true;
-                    is_nominal = (
-                        !Geary.String.is_empty(path) &&
-                        Geary.RFC822.MailboxAddress.is_valid_address(path)
-                    );
-                } else if (scheme in OTHER_SCHEMES) {
-                    is_nominal = !Geary.String.is_empty(path);
-                }
-            } else if (text == "http:/" || text == "https:/") {
-                // Don't let the URL entry switch to invalid and back
-                // between "http:" and "http://"
-                is_valid = true;
-            }
-        }
+        string text = this.url.get_text().strip();
+        bool is_valid = update_sensitivity();
+        // Don't complain about something that is still being entered
+        bool is_incomplete = (
+            "https://".has_prefix(text) || "http://".has_prefix(text)
+        );
 
         Gtk.EntryIconPosition pos = Gtk.EntryIconPosition.SECONDARY;
-        if (!is_valid) {
-            this.url.add_css_class("error");
-            this.url.remove_css_class("warning");
-            this.url.set_icon_from_icon_name(pos, "dialog-error-symbolic");
-            this.url.set_tooltip_text(
-                _("Link URL is not correctly formatted, e.g. http://example.com")
-            );
-        } else if (!is_nominal) {
+        if (is_valid || is_incomplete) {
             this.url.remove_css_class("error");
-            this.url.add_css_class("warning");
-            this.url.set_icon_from_icon_name(pos, "dialog-warning-symbolic");
-            this.url.set_tooltip_text(
-                !is_mailto ? _("Invalid link URL") : _("Invalid email address")
-            );
-        } else {
-            this.url.remove_css_class("error");
-            this.url.remove_css_class("warning");
             this.url.set_icon_from_icon_name(pos, null);
             this.url.set_tooltip_text(null);
+        } else {
+            this.url.add_css_class("error");
+            this.url.set_icon_from_icon_name(pos, "dialog-error-symbolic");
+            this.url.set_tooltip_text(
+                text.down().has_prefix("mailto:")
+                ? _("Invalid email address")
+                : _("Link URL is not correctly formatted, e.g. http://example.com")
+            );
         }
+        this.url.update_state(
+            Gtk.AccessibleState.INVALID,
+            is_valid || is_incomplete
+            ? Gtk.AccessibleInvalidState.FALSE
+            : Gtk.AccessibleInvalidState.TRUE
+        );
+    }
 
-        link_changed(url, is_valid && is_nominal);
+    private bool update_sensitivity() {
+        bool is_valid = (this.link_uri != null);
+        this.insert.sensitive = is_valid;
+        this.update.sensitive = is_valid;
+        return is_valid;
     }
 
     [GtkCallback]
@@ -159,8 +190,13 @@ public class Composer.LinkPopover : Gtk.Popover {
 
     [GtkCallback]
     private void on_activate_popover() {
-        link_activate();
-        popdown();
+        if (this.link_uri != null) {
+            link_activate();
+            popdown();
+        } else {
+            // Show what is wrong right away
+            validate();
+        }
     }
 
     [GtkCallback]

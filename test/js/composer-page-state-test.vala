@@ -22,6 +22,8 @@ class Composer.PageStateTest : Components.WebViewTestCase<Composer.WebView> {
         add_test("html_to_text_with_quote", html_to_text_with_quote);
         add_test("html_to_text_with_nested_quote", html_to_text_with_nested_quote);
         add_test("html_to_text_with_blacklist", html_to_text_with_blacklist);
+        add_test("html_to_text_with_lists", html_to_text_with_lists);
+        add_test("html_to_text_with_table", html_to_text_with_table);
         add_test("edit_context_font", edit_context_font);
         add_test("edit_context_link", edit_context_link);
         add_test("indent_line", indent_line);
@@ -117,6 +119,36 @@ class Composer.PageStateTest : Components.WebViewTestCase<Composer.WebView> {
             print("WKError: %s\n", err.message);
             assert_not_reached();
         }
+    }
+
+    public void html_to_text_with_lists() throws GLib.Error {
+        load_body_fixture(
+            "<ul><li>one</li><li>two</li></ul>" +
+            "<ol start=\"3\"><li>three</li> <li>four</li></ol>"
+        );
+        assert_equal(
+            Util.JS.to_string(
+                run_javascript(
+                    "ComposerPageState.htmlToText(window.document.body)"
+                )
+            ),
+            "- one\n- two\n3. three\n4. four\n\n\n"
+        );
+    }
+
+    public void html_to_text_with_table() throws GLib.Error {
+        load_body_fixture(
+            "<table>\n<tr>\n<td><img alt=\"Logo\"></td>\n<td>Example</td>\n</tr>\n" +
+            "<tr><td>Phone</td><td>123</td></tr>\n</table><hr>End"
+        );
+        assert_equal(
+            Util.JS.to_string(
+                run_javascript(
+                    "ComposerPageState.htmlToText(window.document.body)"
+                )
+            ),
+            "Logo Example\nPhone 123\n---\nEnd\n\n\n"
+        );
     }
 
     public void edit_context_link() throws Error {
