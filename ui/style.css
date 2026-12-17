@@ -33,6 +33,11 @@ geary-info-bar.error {
   --info-bar-color: var(--error-bg-color);
 }
 
+/* The background says enough about the type, and the text must be readable */
+geary-info-bar, geary-info-bar.warning, geary-info-bar.error {
+  color: var(--window-fg-color);
+}
+
 geary-info-bar > revealer > box {
   margin: 6px 12px;
   padding: 9px 12px;
