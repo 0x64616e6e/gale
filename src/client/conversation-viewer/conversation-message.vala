@@ -291,6 +291,8 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
     }
 
 
+    private bool are_contacts_loading = false;
+
     /** Contact for the primary originator, if any. */
     internal Application.Contact? primary_contact {
         get; private set;
@@ -841,7 +843,13 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
     public async void load_contacts(GLib.Cancellable cancellable)
         throws GLib.Error {
         var main = this.get_root() as Application.MainWindow;
-        if (main != null && !cancellable.is_cancelled()) {
+        // Both the initial load of a conversation and an email being
+        // added to it may ask for this, but that would list everyone
+        // twice
+        if (main != null &&
+            !cancellable.is_cancelled() &&
+            !this.are_contacts_loading) {
+            this.are_contacts_loading = true;
             // Load the primary contact and avatar
             if (this.primary_originator != null) {
                 this.primary_contact = yield this.contacts.load(
