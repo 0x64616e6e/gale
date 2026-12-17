@@ -34,6 +34,13 @@ Hi there!
         add_test("move_change", move_change);
         add_test("message_from_json", message_from_json);
         add_test("message_to_email", message_to_email);
+        add_test("message_without_body", message_without_body);
+        add_test("label_from_json", label_from_json);
+        add_test("label_names", label_names);
+        add_test("category_for", category_for_test);
+        add_test("palette", palette);
+        add_test("parse_send_as", parse_send_as);
+        add_test("is_loopback_url", is_loopback_url);
     }
 
     public void base64url_large() throws GLib.Error {
@@ -256,6 +263,148 @@ Hi there!
         var not_spam = Folder.move_change(Label.SPAM, Label.INBOX);
         assert_true(Label.INBOX in not_spam.to_add);
         assert_true(Label.SPAM in not_spam.to_remove);
+    }
+
+    public void message_without_body() throws GLib.Error {
+        string raw = RAW.replace("Hi there!", "");
+        var message = new Message.from_json(Json.from_string(
+            """{"id": "abc", "labelIds": [], "raw": "%s"}""".printf(
+                base64url_encode(raw.data)
+            )
+        ).get_object());
+        var email = message.to_email(
+            new ImapDB.EmailIdentifier.no_message_id(new Imap.UID(1))
+        );
+        // Otherwise it would never be shown
+        assert_true(email.fields.fulfills(Email.Field.ALL));
+        assert_equal(email.get_preview_as_string(), "");
+    }
+
+    public void label_from_json() throws GLib.Error {
+        var full = new Label.from_json(Json.from_string("""{
+            "id": "Label_1", "name": "Work", "type": "user",
+            "labelListVisibility": "labelShowIfUnread",
+            "messageListVisibility": "hide",
+            "color": {"backgroundColor": "#4A86E8", "textColor": "#ffffff"}
+        }""").get_object());
+        assert_false(full.is_system);
+        assert_false(full.is_hidden);
+        assert_false(full.is_shown_on_email);
+        assert_equal(full.color.background, "#4a86e8");
+        assert_equal(full.color.text, "#ffffff");
+
+        foreach (string color in new string[] {
+                "", """, "color": null""", """, "color": {"textColor": "#ffffff"}"""
+            }) {
+            var plain = new Label.from_json(Json.from_string(
+                """{"id": "Label_1", "name": "Work"%s}""".printf(color)
+            ).get_object());
+            assert_null(plain.color);
+            assert_true(plain.is_shown_on_email);
+        }
+    }
+
+    public void label_names() throws GLib.Error {
+        assert_equal(new EmailLabel("1", "Work", true).display_name, "Work");
+        assert_equal(new EmailLabel("1", "Work/Big/ACME", true).display_name, "ACME");
+        assert_equal(new EmailLabel("1", "Work/", true).display_name, "Work");
+        assert_equal(new EmailLabel("1", "/", true).display_name, "/");
+
+        // Sorted by name ignoring case, but never equal
+        var a = new EmailLabel("1", "alpha", true);
+        var b = new EmailLabel("2", "Beta", true);
+        assert_true(a.compare_to(b) < 0);
+        assert_true(b.compare_to(a) > 0);
+        assert_true(a.compare_to(a) == 0);
+        assert_true(a.compare_to(new EmailLabel("3", "Alpha", true)) != 0);
+    }
+
+    public void category_for_test() throws GLib.Error {
+        assert_true(category_of({}) == InboxCategory.PRIMARY);
+        assert_true(category_of({ "INBOX", "UNREAD" }) == InboxCategory.PRIMARY);
+        assert_true(category_of({ "CATEGORY_PERSONAL" }) == InboxCategory.PRIMARY);
+        assert_true(category_of({ "CATEGORY_SOCIAL" }) == InboxCategory.SOCIAL);
+        assert_true(category_of({ "CATEGORY_PROMOTIONS" }) == InboxCategory.PROMOTIONS);
+        assert_true(category_of({ "CATEGORY_UPDATES" }) == InboxCategory.UPDATES);
+        assert_true(category_of({ "CATEGORY_FORUMS" }) == InboxCategory.FORUMS);
+        // Should not happen, but a message must be in only one
+        assert_true(
+            category_of({ "CATEGORY_FORUMS", "CATEGORY_SOCIAL" }) == InboxCategory.SOCIAL
+        );
+    }
+
+    private InboxCategory category_of(string[] labels) {
+        return Labels.category_for(new Gee.ArrayList<string>.wrap(labels));
+    }
+
+    public void palette() throws GLib.Error {
+        var colors = Labels.palette();
+        assert_equal<int?>(colors.size, 24);
+        foreach (var color in colors) {
+            assert_true(GLib.Regex.match_simple("^#[0-9a-f]{6}$", color.background));
+            assert_true(GLib.Regex.match_simple("^#[0-9a-f]{6}$", color.text));
+            assert_false(color.background == color.text);
+        }
+    }
+
+    public void parse_send_as() throws GLib.Error {
+        var addresses = Synchronizer.parse_send_as(Json.from_string("""{"sendAs": [
+            {"sendAsEmail": "a@example.com", "displayName": " A ", "signature": "<b>A</b>",
+             "verificationStatus": "accepted", "isDefault": true},
+            {"sendAsEmail": "b@example.com", "verificationStatus": "pending"},
+            {"sendAsEmail": "c@example.com", "displayName": "", "signature": " "},
+            {"displayName": "No address"},
+            {"sendAsEmail": "p@example.com", "isPrimary": true}
+        ]}"""));
+        assert_equal<int?>(addresses.size, 3);
+        assert_equal(addresses[0].mailbox.address, "p@example.com");
+        assert_true(addresses[0].is_primary);
+        assert_false(addresses[0].is_default);
+        assert_equal(addresses[1].mailbox.address, "a@example.com");
+        assert_equal(addresses[1].mailbox.name, "A");
+        assert_equal(addresses[1].signature, "<b>A</b>");
+        assert_true(addresses[1].is_default);
+        assert_equal(addresses[2].mailbox.address, "c@example.com");
+        assert_null(addresses[2].mailbox.name);
+        assert_null(addresses[2].signature);
+
+        assert_true(Synchronizer.parse_send_as(null).is_empty);
+        assert_true(Synchronizer.parse_send_as(Json.from_string("{}")).is_empty);
+        assert_true(Synchronizer.parse_send_as(Json.from_string("[]")).is_empty);
+    }
+
+    public void is_loopback_url() throws GLib.Error {
+        // Access tokens are sent to this, so be strict
+        foreach (string url in new string[] {
+                "http://127.0.0.1/",
+                "http://127.0.0.1:8080/",
+                "http://127.0.0.1:8080/path/"
+            }) {
+            assert_true(RestClient.is_loopback_url(url), url);
+        }
+        foreach (string url in new string[] {
+                "",
+                "/",
+                "127.0.0.1:8080/",
+                "http://127.0.0.1:8080",
+                "http://127.0.0.1:8080/path",
+                "https://127.0.0.1:8080/",
+                "ftp://127.0.0.1/",
+                "http://localhost:8080/",
+                "http://[::1]:8080/",
+                "http://127.0.0.2/",
+                "http://0.0.0.0/",
+                "http://gmail.googleapis.com/",
+                "http://127.0.0.1.example.com/",
+                "http://user@127.0.0.1:8080/",
+                "http://user:password@127.0.0.1:8080/",
+                "http://127.0.0.1:8080@example.com/",
+                "http://example.com/http://127.0.0.1/",
+                "http://example.com?http://127.0.0.1/",
+                "http://example.com#@127.0.0.1/"
+            }) {
+            assert_false(RestClient.is_loopback_url(url), url);
+        }
     }
 
     public void message_from_json() throws GLib.Error {
