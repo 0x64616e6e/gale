@@ -904,7 +904,7 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
         this.unsubscriber = new ConversationUnsubscriber(
             target, account, this.email
         );
-        this.unsubscriber.unsubscribed.connect(on_unsubscribed);
+        this.unsubscriber.notify["is-busy"].connect(update_unsubscribe_button);
         this.primary_message.unsubscribe_button.clicked.connect(
             on_unsubscribe_clicked
         );
@@ -933,13 +933,23 @@ public class ConversationEmail : Gtk.Box, Geary.BaseInterface {
         }
     }
 
-    private void on_unsubscribed() {
+    private void update_unsubscribe_button() {
         Gtk.Button button = this.primary_message.unsubscribe_button;
-        button.sensitive = false;
-        button.tooltip_text = null;
-        // Translators: Label replacing the Unsubscribe button of an email
-        // after using it
-        button.label = _("Unsubscribed");
+        if (this.unsubscriber.is_busy) {
+            // Translators: Label replacing the Unsubscribe button of an
+            // email while waiting for the mailing list's server
+            button.label = _("Unsubscribing…");
+        } else if (this.unsubscriber.is_unsubscribed) {
+            // Translators: Label replacing the Unsubscribe button of an
+            // email after using it
+            button.label = _("Unsubscribed");
+            button.tooltip_text = null;
+        } else {
+            button.label = _("Unsubscribe");
+        }
+        button.sensitive = (
+            !this.unsubscriber.is_busy && !this.unsubscriber.is_unsubscribed
+        );
     }
 
     private void update_displayed_attachments() {

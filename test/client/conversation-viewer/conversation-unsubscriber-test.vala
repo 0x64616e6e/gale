@@ -8,11 +8,57 @@
 public class ConversationUnsubscribeRequestTest : TestCase {
 
 
+    /** Looks up every name as the same address. */
+    private class FakeResolver : GLib.Resolver {
+
+
+        public int lookups = 0;
+
+        private GLib.InetAddress address;
+
+
+        public FakeResolver(string address) {
+            this.address = new GLib.InetAddress.from_string(address);
+        }
+
+        public override GLib.List<GLib.InetAddress>
+            lookup_by_name(string hostname,
+                           GLib.Cancellable? cancellable = null)
+            throws GLib.Error {
+            return new_result();
+        }
+
+        public override async GLib.List<GLib.InetAddress>
+            lookup_by_name_async(string hostname,
+                                 GLib.Cancellable? cancellable = null)
+            throws GLib.Error {
+            return new_result();
+        }
+
+        public override async GLib.List<GLib.InetAddress>
+            lookup_by_name_with_flags_async(string hostname,
+                                            GLib.ResolverNameLookupFlags flags,
+                                            GLib.Cancellable? cancellable = null)
+            throws GLib.Error {
+            return new_result();
+        }
+
+        private GLib.List<GLib.InetAddress> new_result() {
+            this.lookups++;
+            var result = new GLib.List<GLib.InetAddress>();
+            result.append(this.address);
+            return result;
+        }
+
+    }
+
+
     public ConversationUnsubscribeRequestTest() {
         base("ConversationUnsubscribeRequestTest");
         add_test("redirect", redirect);
         add_test("redirect_unsafe", redirect_unsafe);
         add_test("unsafe_address", unsafe_address);
+        add_test("local_address_lookup", local_address_lookup);
     }
 
     public void redirect() throws GLib.Error {
@@ -52,6 +98,29 @@ public class ConversationUnsubscribeRequestTest : TestCase {
             assert_not_reached();
         } catch (GLib.IOError.PERMISSION_DENIED err) {
             // As expected
+        }
+    }
+
+    public void local_address_lookup() throws GLib.Error {
+        // The name is fine, but it is for something in the local network
+        GLib.Resolver old = GLib.Resolver.get_default();
+        string[] addresses = { "127.0.0.1", "192.168.1.1", "::1", "fd00::1" };
+        foreach (string address in addresses) {
+            var resolver = new FakeResolver(address);
+            resolver.set_default();
+            var request = new ConversationUnsubscribeRequest(
+                GLib.Uri.parse("https://news.example/", NONE)
+            );
+            request.send.begin(null, this.async_completion);
+            try {
+                request.send.end(async_result());
+                assert_not_reached();
+            } catch (GLib.IOError.PERMISSION_DENIED err) {
+                // As expected
+            } finally {
+                old.set_default();
+            }
+            assert_true(resolver.lookups > 0, address);
         }
     }
 

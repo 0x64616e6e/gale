@@ -24,8 +24,11 @@ internal class ConversationUnsubscriber : Geary.BaseObject {
     }
 
 
-    /** Fired when a request to be unsubscribed has been sent. */
-    public signal void unsubscribed();
+    /** Determines if a request is being sent. */
+    public bool is_busy { get; private set; default = false; }
+
+    /** Determines if a request has been sent successfully. */
+    public bool is_unsubscribed { get; private set; default = false; }
 
     private Geary.RFC822.ListUnsubscribe target;
     private Geary.Account account;
@@ -65,7 +68,12 @@ internal class ConversationUnsubscriber : Geary.BaseObject {
         if (!(yield confirm(method, parent))) {
             return;
         }
+        // May also be started from the notification about a failure
+        if (this.is_busy || this.is_unsubscribed) {
+            return;
+        }
 
+        this.is_busy = true;
         try {
             switch (method) {
             case ONE_CLICK:
@@ -88,9 +96,9 @@ internal class ConversationUnsubscriber : Geary.BaseObject {
                     this.target.web_uri.to_string()
                 );
                 // Whether this worked is only known by the user
-                return;
+                break;
             }
-            unsubscribed();
+            this.is_unsubscribed = (method != WEB);
         } catch (GLib.Error err) {
             // Don't log the details since these may identify the user
             debug(
@@ -98,6 +106,7 @@ internal class ConversationUnsubscriber : Geary.BaseObject {
             );
             show_failure(method, parent);
         }
+        this.is_busy = false;
     }
 
     private void show_failure(Method failed, Application.MainWindow parent) {
