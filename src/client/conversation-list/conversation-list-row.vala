@@ -664,7 +664,10 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
                 is_outgoing
                 ? message.to
                 : message.from;
-            addresses = addresses.merge_list(addrs);
+            // May be missing, e.g. if only sent to undisclosed recipients
+            if (addrs != null) {
+                addresses = addresses.merge_list(addrs);
+            }
         }
 
         Gee.List<Geary.RFC822.MailboxAddress> list = Geary.traverse(
