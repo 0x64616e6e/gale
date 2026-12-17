@@ -254,6 +254,7 @@ public class Components.InboxCategoryBar : Gtk.Widget {
     public override void dispose() {
         show_folder(null);
         foreach (var group in this.groups) {
+            remove_toggles(group);
             group.unparent();
         }
         this.groups = {};
@@ -424,7 +425,7 @@ public class Components.InboxCategoryBar : Gtk.Widget {
             );
             this.shown = updated;
             for (int i = 0; i < this.groups.length; i++) {
-                this.groups[i].remove_all();
+                remove_toggles(this.groups[i]);
                 foreach (var folder in updated) {
                     var tab = new Tab(folder, (Detail) i);
                     var toggle = new Adw.Toggle();
@@ -451,6 +452,14 @@ public class Components.InboxCategoryBar : Gtk.Widget {
             }
         }
         this.is_updating = false;
+    }
+
+    private void remove_toggles(Adw.ToggleGroup group) {
+        // Adwaita doesn't release the children of toggles by itself
+        for (uint i = 0; i < group.n_toggles; i++) {
+            group.get_toggle(i).child = null;
+        }
+        group.remove_all();
     }
 
     private void focus_current() {

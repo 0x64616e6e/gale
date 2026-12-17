@@ -147,16 +147,23 @@ public class FolderPopover : Gtk.Popover {
         list_box.invalidate_filter();
     }
 
-    private bool row_filter(Gtk.ListBoxRow row) {
+    // These are static so that the list doesn't hold a reference to the
+    // popover, which would then never be released
+
+    private static bool row_filter(Gtk.ListBoxRow row) {
+        var popover = row.get_ancestor(typeof(FolderPopover)) as FolderPopover;
+        if (popover == null) {
+            return true;
+        }
         Geary.Folder folder = row.get_data<Geary.Folder>("folder");
-        if (folder.path.to_string().down().contains(search_entry.text.down())) {
-            filtered_folder_count++;
+        if (folder.path.to_string().down().contains(popover.search_entry.text.down())) {
+            popover.filtered_folder_count++;
             return true;
         }
         return false;
     }
 
-    private int row_sort(Gtk.ListBoxRow row1, Gtk.ListBoxRow row2) {
+    private static int row_sort(Gtk.ListBoxRow row1, Gtk.ListBoxRow row2) {
         Geary.Folder folder1 = row1.get_data<Geary.Folder>("folder");
         Geary.Folder folder2 = row2.get_data<Geary.Folder>("folder");
         if (folder1.used_as != Geary.Folder.SpecialUse.NONE &&

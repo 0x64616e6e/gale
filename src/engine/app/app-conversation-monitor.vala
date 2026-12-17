@@ -380,15 +380,33 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
         // monitor is closed while it is opening, the folder open is
         // also cancelled
         GLib.Cancellable opening = new GLib.Cancellable();
+        GLib.Cancellable monitoring = this.operation_cancellable;
+        ulong cancelled_id = 0;
         if (cancellable != null) {
-            cancellable.cancelled.connect(() => opening.cancel());
+            cancelled_id = cancellable.cancelled.connect(
+                () => opening.cancel()
+            );
         }
-        this.operation_cancellable.cancelled.connect(() => opening.cancel());
+        ulong stopped_id = monitoring.cancelled.connect(
+            () => opening.cancel()
+        );
 
+        GLib.Error? open_error = null;
         try {
             yield this.base_folder.open_async(open_flags, opening);
             this.base_was_opened = true;
         } catch (GLib.Error err) {
+            open_error = err;
+        }
+
+        // The handlers hold a reference to this object, so neither it
+        // nor any of its conversations would ever be freed
+        if (cancelled_id != 0) {
+            GLib.SignalHandler.disconnect(cancellable, cancelled_id);
+        }
+        GLib.SignalHandler.disconnect(monitoring, stopped_id);
+
+        if (open_error != null) {
             // This check is needed since ::stop_monitoring may have
             // been called while this call is waiting for the folder
             // to finish opening. If so, we're already disconnected
@@ -398,13 +416,14 @@ public class Geary.App.ConversationMonitor : BaseObject, Logging.Source {
                     yield stop_monitoring_internal(null);
                 } catch (GLib.Error stop_error) {
                     warning(
-                        "Error cleaning up after folder open error: %s", err.message
+                        "Error cleaning up after folder open error: %s",
+                        stop_error.message
                     );
                 }
             }
 
             this.is_monitoring = false;
-            throw err;
+            throw open_error;
         }
 
         // Now the folder is open, start the queue running. The here

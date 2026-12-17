@@ -163,14 +163,19 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
         // only item to the same one
         var keys = new Gtk.EventControllerKey();
         keys.propagation_phase = CAPTURE;
-        keys.key_pressed.connect((keyval) => {
-                return (
-                    (keyval == Gdk.Key.Up || keyval == Gdk.Key.Down) &&
-                    menu.get_focus_child() != null
-                );
-            });
+        keys.key_pressed.connect(on_context_menu_key_pressed);
         ((Gtk.Widget) menu).add_controller(keys);
         return menu;
+    }
+
+    private bool on_context_menu_key_pressed(Gtk.EventControllerKey keys,
+                                             uint keyval,
+                                             uint keycode,
+                                             Gdk.ModifierType state) {
+        return (
+            (keyval == Gdk.Key.Up || keyval == Gdk.Key.Down) &&
+            keys.widget.get_focus_child() != null
+        );
     }
 
     private void show_label_colors(FolderEntry entry) {

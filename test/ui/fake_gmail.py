@@ -14,6 +14,9 @@ Besides the Gmail API it serves:
                          replaced by this server's URL.
   POST /_test/modify     changes labels as if done elsewhere: {"account",
                          "subject", "add": [...], "remove": [...]}
+  POST /_test/churn      makes a number of changes to the newest mail of an
+                         account at once, of which about half are new
+                         messages: {"account", "count"}
   POST /_test/fail       answers all later requests with an HTTP status,
                          until it is reset: {"status": 401 or null}, if
                          "account" is also given just those for that one
@@ -28,7 +31,7 @@ The unsubscribe server uses HTTPS with a self-signed certificate. Its paths
 starting with /redirect answer with a 307 to the URL in the query, /see-other
 with a 303, /fail with a 500 and /slow after 60 seconds.
 """
-import base64, email.message, email.policy, email.utils, itertools, json, re
+import base64, email.message, email.policy, email.utils, itertools, json, random, re
 import ssl, struct, subprocess, sys, tempfile, threading, time, urllib.parse, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -88,11 +91,14 @@ class Account:
         self.history.append({"id": str(self.history_id),
                              "messages": [item["message"]], kind: [item]})
 
-    def add(self, raw, labels, thread=None, when=None):
+    def add(self, raw, labels, thread=None, when=None, msgid=None):
         n = next(self.ids)
         id = "%016x" % (0x18C0000000000000 + n)
-        parsed = email.message_from_bytes(raw, policy=email.policy.default)
-        if thread is None:
+        parsed = None
+        if msgid is None:
+            parsed = email.message_from_bytes(raw, policy=email.policy.default)
+            msgid = (parsed.get("Message-ID") or "").strip()
+        if thread is None and parsed is not None:
             refs = (parsed.get("References", "") + " " +
                     parsed.get("In-Reply-To", "")).split()
             for m in self.messages.values():
@@ -102,7 +108,7 @@ class Account:
             "id": id, "threadId": thread or id, "labelIds": list(labels),
             "internalDate": str(int((when or time.time()) * 1000)),
             "sizeEstimate": len(raw), "snippet": "", "_raw": raw,
-            "_msgid": (parsed.get("Message-ID") or "").strip(),
+            "_msgid": msgid,
         }
         self.bump("messagesAdded", self.messages[id])
         return self.messages[id]
@@ -355,6 +361,11 @@ class Handler(BaseHTTPRequestHandler):
                 parsed = email.message_from_bytes(m["_raw"], policy=email.policy.default)
                 if parsed["Subject"] == body["subject"]:
                     a.modify(m["id"], body.get("add", []), body.get("remove", []))
+            return self.reply({})
+
+        if path == "/_test/churn":
+            body = json.loads(data)
+            churn(ACCOUNTS[body["account"]], body["count"])
             return self.reply({})
 
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
@@ -696,9 +707,135 @@ def populate(more_mail=False):
             ["INBOX", P])
 
 
+WORDS = ("agenda answer archive autumn balance battery blanket bridge budget button camera "
+         "candle carpet ceiling chapter coffee column compass concert copper cotton courier "
+         "cushion deadline delivery desk diagram draft drawer engine estimate evening fabric "
+         "feather ferry filter folder forecast garden glass granite hammer handle harbour "
+         "invoice island kitchen ladder lantern launch letter library lighthouse machine margin "
+         "market meadow meeting mirror mountain notebook number orchard outline package paper "
+         "parcel pattern pencil picture pillow planet platform pocket printer project quarter "
+         "railway recipe record repair report river saddle sample schedule season signal sketch "
+         "station storage summary surface table teapot ticket timber tunnel umbrella update "
+         "valley velvet version village violin weather wheel window winter workshop").split()
+
+
+def scribble(rng, count):
+    return " ".join(rng.choices(WORDS, k=count)).capitalize()
+
+
+def add_generated(a, rng, when, labels, subject, sender, refs=()):
+    """Adds a message without the cost of really composing one."""
+    msgid = "<generated-%d@example.com>" % rng.getrandbits(48)
+    text = "\n\n".join(scribble(rng, rng.choice((8, 20, 40, 90))) + "."
+                       for _ in range(rng.randint(1, 5)))
+    recipient = "%s <%s>" % (a.name, a.address)
+    headers = ["From: " + sender, "To: " + recipient, "Subject: " + subject,
+               "Date: " + email.utils.formatdate(when), "Message-ID: " + msgid,
+               "MIME-Version: 1.0"]
+    if refs:
+        headers += ["In-Reply-To: " + refs[-1], "References: " + "\n ".join(refs[-10:])]
+    if rng.random() < 0.4:
+        headers.append('Content-Type: multipart/alternative; boundary="=b"')
+        content = ("--=b\nContent-Type: text/plain; charset=utf-8\n\n%s\n--=b\n"
+                   "Content-Type: text/html; charset=utf-8\n\n<html><body><div>%s</div>"
+                   "</body></html>\n--=b--\n" % (text, text.replace("\n\n", "</div><div>")))
+    else:
+        headers.append("Content-Type: text/plain; charset=utf-8")
+        content = text + "\n"
+    return a.add(("\n".join(headers) + "\n\n" + content).encode(), labels,
+                 thread=a.by_msgid[refs[0]]["threadId"] if refs else None,
+                 when=when, msgid=msgid)
+
+
+def populate_large():
+    """Adds about 10,000 messages to one account and 3,500 to the other.
+
+    It is always the same mail, and spread over four years. About half
+    of it is in conversations, some of them long.
+    """
+    rng = random.Random(1)
+    now = time.time()
+    first = ["Noor", "Lucia", "Yuki", "Ines", "Samuel", "Greta", "Pavel", "Wen", "Ada", "Kofi"]
+    last = ["Haddad", "Ferri", "Sato", "Costa", "Okafor", "Lind", "Novak", "Zhao", "Moreau",
+            "Mensah", "Berg", "Silva"]
+    people = ["%s %s <%s.%s@example.net>" % (f, l, f.lower(), l.lower())
+              for f in first for l in last]
+    lists = ["%s %s <news-%d@%s.example>" % (a.capitalize(), b, i, a) for i, (a, b) in
+             enumerate(itertools.product(WORDS[:40], ("News", "Weekly")))]
+    for address, total, label_count in (("robin@example.com", 10000, 45),
+                                        ("robin.home@example.org", 3500, 15)):
+        a = ACCOUNTS[address]
+        colours = [("#4a86e8", "#ffffff"), ("#16a766", "#ffffff"), ("#fad165", "#594c05"),
+                   ("#f691b3", "#711a36"), (None, None)]
+        labels = [a.add_label("Area %d/%s" % (i // 5 + 1, WORDS[i * 2].capitalize())
+                              if i % 3 else WORDS[i * 2].capitalize(), *colours[i % 5])["id"]
+                  for i in range(label_count)]
+        a.by_msgid = {m["_msgid"]: m for m in a.messages.values()}
+        conversations = []
+        while len(a.messages) + sum(map(len, conversations)) < total:
+            size = rng.choices((1, 2, 4, 8, 40), (70, 14, 10, 5, 0.3))[0]
+            start = now - rng.random() ** 1.5 * 4 * 365 * 86400 - 600
+            times = [start]
+            for _ in range(size - 1):
+                times.append(min(now - 60, times[-1] + rng.expovariate(1 / 20000)))
+            conversations.append(times)
+        for times in conversations:
+            is_list = len(times) == 1 and rng.random() < 0.7
+            category = (rng.choice(("SOCIAL", "PROMOTIONS", "PROMOTIONS", "UPDATES", "UPDATES",
+                                    "FORUMS")) if is_list else "PERSONAL")
+            common = ["CATEGORY_" + category]
+            if rng.random() < 0.45:
+                common.append("INBOX")
+            if rng.random() < 0.5:
+                common += rng.sample(labels, rng.choice((1, 1, 1, 2, 3)))
+            subject = scribble(rng, rng.randint(2, 9))
+            who = rng.sample(lists if is_list else people, 1 if is_list else 4)
+            refs = []
+            for n, when in enumerate(times):
+                is_mine = n % 3 == 1
+                own = ["SENT"] if is_mine else list(common)
+                if not is_mine and rng.random() < 0.12:
+                    own.append("UNREAD")
+                if rng.random() < 0.02:
+                    own.append("STARRED")
+                m = add_generated(a, rng, when, own, "Re: " + subject if n else subject,
+                                  "%s <%s>" % (a.name, a.address) if is_mine
+                                  else who[n % len(who)], refs)
+                a.by_msgid[m["_msgid"]] = m
+                refs.append(m["_msgid"])
+
+
+def churn(a, count):
+    """Makes changes of all kinds to the newest mail of an account."""
+    rng = random.Random(a.history_id)
+    a.by_msgid = {m["_msgid"]: m for m in a.messages.values()}
+    inbox = sorted((m for m in a.messages.values() if "INBOX" in m["labelIds"]),
+                   key=lambda m: -int(m["internalDate"]))[:count]
+    user_labels = [id for id, l in a.labels.items() if l["type"] == "user"]
+    for i in range(count):
+        kind = i % 10
+        if kind < 4:
+            add_generated(a, rng, time.time(), ["INBOX", "UNREAD", "CATEGORY_PERSONAL"],
+                          scribble(rng, 5), "Noor Haddad <noor.haddad@example.net>")
+        elif kind < 5:
+            add_generated(a, rng, time.time(), ["INBOX", "UNREAD", "CATEGORY_PERSONAL"],
+                          "Re: " + scribble(rng, 5), "Wen Zhao <wen.zhao@example.net>",
+                          [inbox[i]["_msgid"]])
+        elif kind < 7:
+            is_unread = "UNREAD" in inbox[i]["labelIds"]
+            a.modify(inbox[i]["id"], [] if is_unread else ["UNREAD"],
+                     ["UNREAD"] if is_unread else [])
+        elif kind < 9:
+            a.modify(inbox[i]["id"], [rng.choice(user_labels)], [])
+        else:
+            a.modify(inbox[i]["id"], [], ["INBOX"])
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     populate("--more-mail" in args)
+    if "--large" in args:
+        populate_large()
     serve_unsubscribe()
     ports = [int(a) for a in args if a.isdigit()]
     server = ThreadingHTTPServer(("127.0.0.1", ports[0] if ports else 0), Handler)

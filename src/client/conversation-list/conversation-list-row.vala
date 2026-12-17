@@ -46,14 +46,6 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
     }
     private bool _is_touched = false;
 
-    private Gee.List<Geary.RFC822.MailboxAddress>? user_accounts  {
-        owned get {
-            return Util.Email.list_senders(
-                conversation.base_folder.account
-            );
-        }
-    }
-
     [GtkChild] unowned Gtk.Label preview;
     [GtkChild] unowned Gtk.Label subject;
     [GtkChild] unowned Gtk.Label participants;
@@ -73,6 +65,8 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
 
     // Only created when needed, since most conversations have no labels
     private Components.LabelStrip? label_strip = null;
+    private Gee.List<Geary.EmailLabel> shown_labels =
+        Gee.List.empty<Geary.EmailLabel>();
 
     // Only created when first shown
     private RowActions? row_actions = null;
@@ -150,7 +144,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
             this.subject.set_text(text);
             this.preview.set_text(last_email.get_preview_as_string());
             this.recv_time = last_email.properties.date_received.to_local();
-            refresh_time();
+            update_time();
         }
 
         this.participants.set_markup(get_participants());
@@ -198,15 +192,29 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
     }
 
     internal void refresh_time() {
-        if (this.recv_time != null) {
-            // conversation list store sorts by date-received, so display that
-            // instead of the sent time
-            this.date.set_text(Util.Date.pretty_print(
-                this.recv_time,
-                this.config.clock_format
-            ));
+        // This is called regularly for all rows, but most are not recent
+        // and hence stay the same
+        if (update_time()) {
             update_accessible_description();
         }
+    }
+
+    /** Updates the displayed date and returns if it has changed. */
+    private bool update_time() {
+        if (this.recv_time == null) {
+            return false;
+        }
+        // conversation list store sorts by date-received, so display that
+        // instead of the sent time
+        string text = Util.Date.pretty_print(
+            this.recv_time,
+            this.config.clock_format
+        );
+        bool is_changed = (text != this.date.get_text());
+        if (is_changed) {
+            this.date.set_text(text);
+        }
+        return is_changed;
     }
 
     private void set_button_active(bool active) {
@@ -594,6 +602,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
 
     private void update_labels() {
         var labels = get_shown_labels();
+        this.shown_labels = labels;
         if (this.label_strip == null && !labels.is_empty) {
             this.label_strip = new Components.LabelStrip();
             update_label_strip_position();
@@ -672,11 +681,12 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
             /// that has received it
             parts += _("Account: %s").printf(this.account_label.label);
         }
-        var labels = get_shown_labels();
-        if (!labels.is_empty) {
+        if (!this.shown_labels.is_empty) {
             /// Translators: Part of a conversation's accessible
             /// description, the substitution is the names of its labels
-            parts += _("Labels: %s").printf(Util.Label.join_names(labels));
+            parts += _("Labels: %s").printf(
+                Util.Label.join_names(this.shown_labels)
+            );
         }
         update_property(
             Gtk.AccessibleProperty.DESCRIPTION, string.joinv(", ", parts), -1
@@ -694,6 +704,8 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
         Gee.List<Geary.Email> emails = conversation.get_emails(
                           Geary.App.Conversation.Ordering.RECV_DATE_ASCENDING);
         bool is_outgoing = conversation.base_folder.used_as.is_outgoing();
+        Gee.List<Geary.RFC822.MailboxAddress> user_accounts =
+            Util.Email.list_senders(conversation.base_folder.account);
         foreach (Geary.Email message in emails) {
             Geary.RFC822.MailboxAddresses? addrs =
                 is_outgoing
@@ -710,7 +722,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
         ).filter((address) => {
             // In sent, we only want to show "Me"
             if (is_outgoing && addresses.size > 1) {
-                foreach (var account in this.user_accounts) {
+                foreach (var account in user_accounts) {
                     if (account.equal_to(address)) {
                         return false;
                     }
@@ -733,7 +745,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
         }
 
         if(participants.size == 1) {
-            return participants[0].get_full_markup(this.user_accounts);
+            return participants[0].get_full_markup(user_accounts);
         }
 
         StringBuilder builder = new StringBuilder();
@@ -743,7 +755,7 @@ internal class ConversationList.Row : Gtk.ListBoxRow, Adw.Swipeable {
                 builder.append(", ");
             }
 
-            builder.append(participant.get_short_markup(this.user_accounts));
+            builder.append(participant.get_short_markup(user_accounts));
             first = false;
         }
 

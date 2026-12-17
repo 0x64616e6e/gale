@@ -519,11 +519,14 @@ internal class Accounts.EditorServersPane : EditorPane, AccountPane, CommandPane
         update_changed();
     }
 
-    private bool on_back_shortcut() {
-        if (!this.has_unapplied_changes || this.is_operation_running) {
+    // Static since the action would otherwise keep the pane alive
+    private static bool on_back_shortcut(Gtk.Widget widget,
+                                         GLib.Variant? args) {
+        var pane = (EditorServersPane) widget;
+        if (!pane.has_unapplied_changes || pane.is_operation_running) {
             return Gdk.EVENT_PROPAGATE;
         }
-        this.confirm_leaving.begin(false);
+        pane.confirm_leaving.begin(false);
         return Gdk.EVENT_STOP;
     }
 

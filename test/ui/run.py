@@ -24,6 +24,12 @@ Steps run in order once the main window is up:
   network:off        take the app offline (network:on: online again)
   cmd:SHELL          run a shell command (GEARY_FAKE_URL is set)
   restart:SECONDS    quit the app and start it again, then wait
+  idle:SECONDS       wait until the app has nothing left to do, at most this long
+  cpu:NAME           print the CPU time the app and its main thread used since
+                     the last such step, and how much memory it uses. This
+                     includes starting it, if that was in between. Given
+                     --app-option=--log-sql, also counts SQL statements.
+  signal:NUMBER      send a signal to the app
 
 With --wayland the app runs in a private headless compositor that has a
 touchscreen and a touchpad, maximized since there is no way of resizing
@@ -35,6 +41,11 @@ deliver, requests, action and cmd, it has these steps:
 The {IMAP} and {SMTP} placeholders in type: are replaced by the port
 numbers of fake_mail.py on localhost. Its autoconfig server knows any
 domain starting with "auto".
+
+With --profile DIR the app starts with a copy of the mail and settings in DIR,
+or if that doesn't exist yet creates it when done. That saves downloading all
+mail again with --large. Use it with the same options each time, and don't
+change any mail when creating it.
 
 The exit status is non-zero if the app crashed. The app's log is in
 OUT/app.log; CRITICAL and WARNING lines are summarised at the end.
@@ -143,6 +154,15 @@ def main():
                    help="days of mail to download, default is everything")
     p.add_argument("--more-mail", action="store_true",
                    help="more than a page of mail in some inbox categories, use --settle 18")
+    p.add_argument("--large", action="store_true",
+                   help="13,500 messages with 60 labels, see --profile. Downloading them "
+                        "takes minutes, so use idle:900")
+    p.add_argument("--profile", type=pathlib.Path, metavar="DIR",
+                   help="start with the mail that was downloaded by an earlier run")
+    p.add_argument("--wrapper", default="", metavar="CMD",
+                   help="command to run the app with, e.g. valgrind or env")
+    p.add_argument("--app-option", action="append", default=[], metavar="OPTION",
+                   help="command line option for the app, e.g. --app-option=--log-sql")
     p.add_argument("--settle", type=float, default=6, help="seconds to wait for the first sync")
     p.add_argument("steps", nargs="*")
     a = p.parse_args()
@@ -167,7 +187,8 @@ def main():
 def run(a, out, home, procs):
     build = pathlib.Path(a.build).resolve()
     server = subprocess.Popen([sys.executable, str(HERE / "fake_gmail.py")] +
-                              (["--more-mail"] if a.more_mail else []),
+                              (["--more-mail"] if a.more_mail else []) +
+                              (["--large"] if a.large else []),
                               stdout=subprocess.PIPE, text=True)
     procs.append(server)
     url = "http://127.0.0.1:%d/" % int(server.stdout.readline())
@@ -217,23 +238,26 @@ def run(a, out, home, procs):
         env["GTK_DEBUG"] = ",".join(filter(None, [env.get("GTK_DEBUG"), "invert-text-dir"]))
     app_id = "geary-development"
     config = home / "config" / app_id
-    config.mkdir(parents=True)
-    (home / "config" / "geary").mkdir()
+    if a.profile and a.profile.exists():
+        shutil.copytree(a.profile, home, dirs_exist_ok=True)
+    config.mkdir(parents=True, exist_ok=True)
+    (home / "config" / "geary").mkdir(exist_ok=True)
     (home / "config" / "geary" / "google-oauth-client.json").write_text(json.dumps({"installed": {
         "client_id": "fake", "client_secret": "fake",
         "auth_uri": url + "auth", "token_uri": url + "token"}}))
     for i, (name, address) in enumerate([("Robin Example", "robin@example.com"),
                                          ("Robin E.", "robin.home@example.org")][:a.accounts]):
         d = config / ("account_%02d" % (i + 1))
-        d.mkdir()
+        d.mkdir(exist_ok=True)
         (d / "geary.ini").write_text(ACCOUNT.format(
             ordinal=i, days=a.days, label=["Work", "Home"][i], name=name, address=address))
     if a.imap:
         d = config / "account_09"
-        d.mkdir()
+        d.mkdir(exist_ok=True)
         (d / "geary.ini").write_text(IMAP_ACCOUNT.format(imap=imap, smtp=smtp))
     settings = home / "config" / "glib-2.0" / "settings"
-    settings.mkdir(parents=True)
+    settings.mkdir(parents=True, exist_ok=True)
+    (home / "cache" / "geary").mkdir(parents=True)
     if a.wayland:
         a.setting.append("window-maximize=true")
     (settings / "keyfile").write_text(
@@ -269,11 +293,14 @@ def run(a, out, home, procs):
 
     log = open(out / "app.log", "w")
     def start_app():
-        app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
+        app = subprocess.Popen(["stdbuf", "-oL", *shlex.split(a.wrapper),
+                                str(build / "src" / "geary"), "-d", *a.app_option],
                                env=env, stdout=log, stderr=subprocess.STDOUT)
         procs.append(app)
+        usage.restart(app)
         return app
 
+    usage = Usage(out / "app.log")
     app = start_app()
 
     def xdo(*args):
@@ -356,6 +383,13 @@ def run(a, out, home, procs):
             if window is None:
                 return 1
             time.sleep(float(arg))
+        elif kind == "idle":
+            usage.wait_idle(float(arg))
+        elif kind == "cpu":
+            usage.report(arg)
+        elif kind == "signal":
+            app.send_signal(int(arg))
+            time.sleep(1)
         elif kind == "network":
             subprocess.run(["gdbus", "call", "--session", "--dest",
                             "org.freedesktop.portal.Desktop", "--object-path",
@@ -367,7 +401,53 @@ def run(a, out, home, procs):
             print("Unknown step", step)
             return 2
 
-    return finish(a, out, app, log)
+    code = finish(a, out, app, log)
+    if a.profile and not a.profile.exists():
+        for name in ("config", "data"):
+            shutil.copytree(home / name, a.profile / name)
+    return code
+
+
+class Usage:
+    """Measures the CPU time and memory used by the app."""
+
+    def __init__(self, log):
+        self.log, self.log_position = log, 0
+
+    def restart(self, app):
+        self.pid, self.last = app.pid, (0, 0)
+
+    def read(self):
+        def seconds(path):
+            fields = pathlib.Path(path).read_text().rpartition(")")[2].split()
+            return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+        return (seconds("/proc/%d/stat" % self.pid),
+                seconds("/proc/%d/task/%d/stat" % (self.pid, self.pid)))
+
+    def wait_idle(self, limit):
+        # The app may be waiting for the server, so it isn't done as
+        # soon as it doesn't do anything
+        deadline, quiet, last = time.time() + limit, 0, self.read()[0]
+        while quiet < 8 and time.time() < deadline:
+            time.sleep(0.25)
+            now = self.read()[0]
+            quiet = quiet + 1 if now - last <= 0.02 else 0
+            last = now
+        if quiet < 8:
+            print("still busy after", limit, "seconds")
+
+    def report(self, name):
+        now = self.read()
+        status = pathlib.Path("/proc/%d/status" % self.pid).read_text()
+        with open(self.log, errors="replace") as log:
+            log.seek(self.log_position)
+            n_statements = sum(" GearyDbStatement: " in l for l in log)
+            self.log_position = log.tell()
+        print("cpu %-24s %6.2f s, main thread %6.2f s, %4d MB%s" % (
+            name, now[0] - self.last[0], now[1] - self.last[1],
+            int(re.search(r"RssAnon:\s+(\d+)", status)[1]) / 1024,
+            ", %5d SQL statements" % n_statements if n_statements else ""), flush=True)
+        self.last = now
 
 
 def run_steps(a, out, url, env, app, compositor):

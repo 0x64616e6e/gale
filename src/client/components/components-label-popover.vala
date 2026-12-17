@@ -155,24 +155,14 @@ public class Components.LabelPopover : Gtk.Popover {
         shortcuts.add_shortcut(
             new Gtk.Shortcut(
                 Gtk.ShortcutTrigger.parse_string("<Control>Return|<Control>KP_Enter"),
-                new Gtk.CallbackAction(() => {
-                        on_apply();
-                        return true;
-                    })
+                new Gtk.CallbackAction(on_apply_shortcut)
             )
         );
         // The entry would otherwise get this instead of the focused row
         shortcuts.add_shortcut(
             new Gtk.Shortcut(
                 new Gtk.KeyvalTrigger(Gdk.Key.space, 0),
-                new Gtk.CallbackAction(() => {
-                        var row = this.label_list.get_focus_child() as Row;
-                        if (row == null || !row.has_focus) {
-                            return false;
-                        }
-                        activate_row(row);
-                        return true;
-                    })
+                new Gtk.CallbackAction(on_space_shortcut)
             )
         );
         // Not the method of Gtk.ShortcutManager with the same name
@@ -262,16 +252,23 @@ public class Components.LabelPopover : Gtk.Popover {
         return this.search_entry.text.strip();
     }
 
-    private bool filter_row(Gtk.ListBoxRow list_row) {
+    // These are static so that the list doesn't hold a reference to the
+    // popover, which would then never be released
+
+    private static bool filter_row(Gtk.ListBoxRow list_row) {
         var row = (Row) list_row;
-        string text = get_search_text().casefold();
+        var popover = row.get_ancestor(typeof(LabelPopover)) as LabelPopover;
+        if (popover == null) {
+            return true;
+        }
+        string text = popover.get_search_text().casefold();
         if (row.label != null) {
             return row.label.name.casefold().contains(text);
         }
         // Also offered if there are labels that just contain the text
         return (
             text != "" &&
-            !get_rows().any_match(
+            !popover.get_rows().any_match(
                 (other) => (
                     other.label != null &&
                     other.label.name.casefold() == text
@@ -280,13 +277,20 @@ public class Components.LabelPopover : Gtk.Popover {
         );
     }
 
-    private int sort_rows(Gtk.ListBoxRow list_a, Gtk.ListBoxRow list_b) {
+    private static int sort_rows(Gtk.ListBoxRow list_a, Gtk.ListBoxRow list_b) {
         var a = (Row) list_a;
         var b = (Row) list_b;
         if (a.label == null || b.label == null) {
             return (int) (a.label == null) - (int) (b.label == null);
         }
-        string text = get_search_text().casefold();
+        // A row being added isn't in the list yet, but the other is
+        var popover = (
+            a.get_ancestor(typeof(LabelPopover)) ??
+            b.get_ancestor(typeof(LabelPopover))
+        ) as LabelPopover;
+        string text = (
+            popover != null ? popover.get_search_text().casefold() : ""
+        );
         // Those starting with the text are more likely meant, and
         // without any text those that could be removed go first
         int cmp = (
@@ -297,7 +301,7 @@ public class Components.LabelPopover : Gtk.Popover {
         return cmp != 0 ? cmp : a.label.compare_to(b.label);
     }
 
-    private bool is_prefix(Geary.EmailLabel label, string text) {
+    private static bool is_prefix(Geary.EmailLabel label, string text) {
         return (
             label.name.casefold().has_prefix(text) ||
             label.display_name.casefold().has_prefix(text)
@@ -308,6 +312,26 @@ public class Components.LabelPopover : Gtk.Popover {
         this.apply_button.sensitive = get_rows().any_match(
             (row) => row.is_changed
         );
+    }
+
+    // These are static since the actions would otherwise keep the
+    // popover alive
+
+    private static bool on_apply_shortcut(Gtk.Widget widget,
+                                          GLib.Variant? args) {
+        ((LabelPopover) widget).on_apply();
+        return true;
+    }
+
+    private static bool on_space_shortcut(Gtk.Widget widget,
+                                          GLib.Variant? args) {
+        var popover = (LabelPopover) widget;
+        var row = popover.label_list.get_focus_child() as Row;
+        if (row == null || !row.has_focus) {
+            return false;
+        }
+        popover.activate_row(row);
+        return true;
     }
 
     private void activate_row(Row row) {
