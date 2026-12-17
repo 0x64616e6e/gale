@@ -48,8 +48,11 @@ internal class Geary.GmailApi.LabelChange : BaseObject {
         var inverse = new LabelChange();
         if (this.trash && !(Label.TRASH in old_labels)) {
             inverse.untrash = true;
-            if (Label.SPAM in old_labels) {
-                inverse.to_add.add(Label.SPAM);
+            // Gmail also removes these, and doesn't restore them
+            foreach (string label in new string[] { Label.INBOX, Label.SPAM }) {
+                if (label in old_labels) {
+                    inverse.to_add.add(label);
+                }
             }
         }
         inverse.trash = this.untrash && Label.TRASH in old_labels;

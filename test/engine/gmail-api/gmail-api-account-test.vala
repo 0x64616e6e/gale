@@ -491,7 +491,7 @@ private class Geary.GmailApi.FakeGmail : GLib.Object {
                 return null;
             }
             if (method == "POST" && parts.length == 2 && parts[1] == "trash") {
-                modify(message.id, { "TRASH" }, {});
+                modify(message.id, { "TRASH" }, { "INBOX" });
                 return message_json(message, "minimal");
             }
             if (method == "POST" && parts.length == 2 && parts[1] == "untrash") {
