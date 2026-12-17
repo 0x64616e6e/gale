@@ -194,7 +194,10 @@ public class ConversationMessage : Gtk.Box, Geary.BaseInterface {
 
         construct {
             this.child = this.flowbox;
-            this.flowbox.column_spacing = 6;
+            // Keep the contacts next to each other instead of spreading
+            // them out over the full width
+            this.flowbox.halign = START;
+            this.flowbox.column_spacing = 12;
             this.flowbox.max_children_per_line = 4;
             this.flowbox.selection_mode = Gtk.SelectionMode.NONE;
             this.flowbox.child_activated.connect((f, c) => { child_activated(c); });
