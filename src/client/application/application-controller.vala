@@ -1597,9 +1597,10 @@ internal class Application.Controller :
                          Geary.Email sent) {
         /// Translators: The label for an in-app notification.
         string message = _("Email sent");
-        var toast = new Adw.Toast(message);
-        toast.timeout = application.config.brief_notification_duration;
         foreach (MainWindow window in this.application.get_main_windows()) {
+            // A toast can only be in one window
+            var toast = new Adw.Toast(message);
+            toast.timeout = application.config.brief_notification_duration;
             window.add_toast(toast);
         }
 

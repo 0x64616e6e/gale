@@ -26,6 +26,34 @@ namespace Util.Gtk {
     }
 
     /**
+     * Wraps a toast's title if there is little room for it.
+     *
+     * Adwaita only ellipsizes it, so in a narrow window the part that
+     * says what has happened would often be missing.
+     */
+    public void wrap_toast_title(Adw.Toast toast, global::Gtk.Widget overlay) {
+        const int NARROW_WIDTH = 500;
+        string? title = toast.title;
+        if (title == null || overlay.get_width() >= NARROW_WIDTH) {
+            return;
+        }
+        var label = new global::Gtk.Label(title);
+        label.xalign = 0;
+        label.wrap = true;
+        label.wrap_mode = WORD_CHAR;
+        // Leaves enough room for the label of its button
+        label.max_width_chars = 22;
+        label.lines = 4;
+        label.ellipsize = END;
+        label.add_css_class("heading");
+        // Adwaita only does this for its own titles
+        label.map.connect(() => {
+            label.announce(title, MEDIUM);
+        });
+        toast.custom_title = label;
+    }
+
+    /**
      * Removes a popover that was created for a single use.
      *
      * Signal handlers connected to it often refer to the popover

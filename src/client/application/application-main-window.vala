@@ -1092,6 +1092,7 @@ public class Application.MainWindow :
     }
 
     public void add_toast(Adw.Toast toast) {
+        Util.Gtk.wrap_toast_title(toast, this.overlay);
         this.overlay.add_toast(toast);
     }
 
