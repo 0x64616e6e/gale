@@ -24,8 +24,16 @@
 	<p>Geary supports the following operators to limit the scope of searches:</p>
 	<table frame="all" rules="rows">
 	<tr>
+		<td><p><input>after:<var>date</var></input></p></td>
+		<td><p>Finds messages sent on or after <var>date</var>, such as <input>2026/04/30</input>.</p></td>
+	</tr>
+	<tr>
 		<td><p><input>attachment:<var>filename</var></input></p></td>
 		<td><p>Finds messages with attachments whose name matches <var>filename</var>.</p></td>
+	</tr>
+	<tr>
+		<td><p><input>before:<var>date</var></input></p></td>
+		<td><p>Finds messages sent before <var>date</var>.</p></td>
 	</tr>
 	<tr>
 		<td><p><input>bcc:<var>recipient</var></input></p></td>
@@ -40,8 +48,20 @@
 		<td><p>Finds messages where <var>recipient</var> matches email CC fields.</p></td>
 	</tr>
 	<tr>
+		<td><p><input>filename:<var>name</var></input></p></td>
+		<td><p>The same as <input>attachment</input>.</p></td>
+	</tr>
+	<tr>
 		<td><p><input>from:<var>sender</var></input></p></td>
 		<td><p>Finds messages where <var>sender</var> matches email From fields.</p></td>
+	</tr>
+	<tr>
+		<td><p><input>has:attachment</input></p></td>
+		<td><p>Finds messages with attachments.</p></td>
+	</tr>
+	<tr>
+		<td><p><input>in:<var>label</var></input></p></td>
+		<td><p>The same as <input>label</input>. Use <input>in:anywhere</input> to include spam and deleted messages.</p></td>
 	</tr>
 	<tr>
 		<td><p><input>is:read</input></p></td>
@@ -56,6 +76,18 @@
 		<td><p>Finds messages that have been marked as not read.</p></td>
 	</tr>
 	<tr>
+		<td><p><input>label:<var>label</var></input></p></td>
+		<td><p>Finds messages in the folder or with the label <var>label</var>.</p></td>
+	</tr>
+	<tr>
+		<td><p><input>larger:<var>size</var></input></p></td>
+		<td><p>Finds messages larger than <var>size</var>, such as <input>10M</input>. Use <input>smaller</input> for the opposite.</p></td>
+	</tr>
+	<tr>
+		<td><p><input>newer_than:<var>age</var></input></p></td>
+		<td><p>Finds messages newer than <var>age</var>, such as <input>2d</input>, <input>3m</input> or <input>1y</input> for days, months and years. Use <input>older_than</input> for the opposite.</p></td>
+	</tr>
+	<tr>
 		<td><p><input>subject:<var>text</var></input></p></td>
 		<td><p>Finds messages whose subject contains <var>text</var>.</p></td>
 	</tr>
@@ -64,6 +96,13 @@
 		<td><p>Finds messages where <var>recipient</var> matches email To, CC, or BCC fields.</p></td>
 	</tr>
 	</table>
+
+	<p>Put a <input>-</input> before an operator or a word to leave out messages that match it, and
+	<input>OR</input> between two of them to find messages that match either. Values with spaces need
+	quotes, for example <input>subject:"annual report"</input>.</p>
+
+	<p>The buttons below the search box add the most common operators for you, and show those that
+	are in use.</p>
 
 	<p>As a special case, the <input>bcc</input>, <input>cc</input>, <input>from</input>, and
 	<input>to</input> operators support <input>me</input> as their argument, which searches for the

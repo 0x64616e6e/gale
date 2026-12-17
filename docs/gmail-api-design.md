@@ -165,6 +165,7 @@ IMAP accounts. Nothing in them refers to `GmailApi` types.
 | `AccountSupport.Labels`            | the user's labels with colours, labels of email, changing them with undo, creating and colouring labels |
 | `AccountSupport.InboxCategories`   | category of email, and a view of the inbox per category |
 | `AccountSupport.SendAs`            | verified send-as addresses with name and HTML signature |
+| `AccountSupport.RemoteSearch`      | downloading email that matches a search |
 
 **Labels.** `EmailLabel` is the public form of a label. The account
 keeps one instance per label while it is open and updates it in place,
@@ -198,7 +199,8 @@ email, leaving out email it makes no difference to. Like other local
 actions it is applied locally first and reverted if it fails. The
 returned `Revokable` restores the labels each message had, rather than
 applying the opposite change to all of them: undoing "add Work" must
-not remove Work from a message that already had it. Likewise, a change
+not remove Work from a message that already had it. That also works
+after the change was committed. Likewise, a change
 that is refused only has its own labels undone, so anything else that
 was changed while waiting for the server is kept.
 
@@ -363,6 +365,30 @@ the conversation monitor asks again if it needs more.
 should keep asking even though it has everything in the folder's total.
 It is false if the account downloads all mail, or there is no more.
 
+If a request for older mail fails, the folder stops asking until the
+next sync succeeds. It then notifies `may_have_older_email`, and the
+conversation monitor carries on.
+
+## Search
+
+The client parses what the user enters into a `SearchQuery`
+(`Util.Email.SearchExpressionFactory`), whose terms don't depend on the
+kind of account. It is always evaluated by the local store first
+(`ImapDB.SearchQuery`), from the full text index where possible. The
+index has no partial words for addresses and file names, and no words
+that end in a digit, so these are looked for in the stored text.
+
+If the account only downloads recent mail, `App.SearchFolder` then asks
+the account for more through `AccountSupport.RemoteSearch`.
+`GmailApi.Account` translates the terms to Gmail's syntax, requests
+`messages.list?q=`, and downloads what is missing, as for older mail.
+Then the local search is run again, so it alone decides what matches:
+everything shown is found the same way, offline too, and only what is
+missing locally costs a request. The server is asked 750 ms after the
+last change of the query, for 50 messages at a time and up to 10 times
+as the user scrolls down. Failures are not reported, as there are local
+results.
+
 ## Schema
 
 The backend's tables are created by `Store.open()`. Their version is
@@ -407,7 +433,9 @@ same steps.
   account; the app finds the autoconfig server through
   `GEARY_AUTOCONFIG_BASE_URI`) and a fake GNOME Online Accounts
   (`fake_goa.py`, `--goa`). `--accounts 0` starts with the welcome page
-  and `--no-sign-in` leaves the browser sign-in unfinished.
+  and `--no-sign-in` leaves the browser sign-in unfinished. The steps
+  `network:off` and `network:on` take the app offline and back, using a
+  fake network monitor portal (`fake_portal.py`).
 
 ## Out of scope for v1
 
