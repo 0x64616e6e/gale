@@ -451,7 +451,10 @@ def populate():
     launch = work.add_label("Projects/Launch", "#16a766", "#ffffff")["id"]
     travel = work.add_label("Travel", "#fad165", "#594c05")["id"]
     receipts = work.add_label("Receipts", "#f691b3", "#711a36")["id"]
-    work.add_label("Waiting for a reply from somebody")
+    waiting = work.add_label("Waiting for a reply from somebody")["id"]
+    # Hard to read in these colours, and the same as the light background
+    urgent = work.add_label("Urgent", "#ffad46", "#ffffff")["id"]
+    paper = work.add_label("Paper", "#ffffff", "#c2c2c2")["id"]
     work.add_label("Old stuff", labelListVisibility="labelHide")
     work.send_as.append({
         "sendAsEmail": "hello@example.com", "displayName": "Example Support",
@@ -489,7 +492,8 @@ def populate():
            "ATTENDEE;CN=Robin Example;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:robin@example.com\r\n"
            "END:VEVENT\r\nEND:VCALENDAR\r\n" % (start, start, end)).encode()
     put(work, 1 * hour, "Kofi Mensah <kofi@example.net>", "Invitation: Design sync",
-        "Kofi has invited you to Design sync.", ["INBOX", "UNREAD", P],
+        "Kofi has invited you to Design sync.",
+        ["INBOX", "UNREAD", P, waiting, urgent, paper, travel, project],
         attach=[("invite.ics", "text/calendar", ics)])
     put(work, 2 * day, "Sky Rail <tickets@rail.example>", "Your tickets to Lyon",
         "Coach 12, seats 41 and 42.\nDeparts 08:14.", ["INBOX", U, travel, receipts, "STARRED"])

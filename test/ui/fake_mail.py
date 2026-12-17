@@ -2,14 +2,16 @@
 """A minimal fake IMAP and SMTP server with a self-signed certificate.
 
 Used by run.py to test adding and editing accounts that don't use the
-Gmail API. Its mailbox is always empty. Any login works, as long as the
+Gmail API. Its inbox has two messages, the other folders are empty; only
+reading, copying, moving and flagging work. Any login works, as long as the
 password is "secret". Both services support TLS, STARTTLS and neither.
 
 Prints the IMAP, SMTP and autoconfig (HTTP) port numbers. The latter
 serves an autoconfig file for any domain starting with "auto".
 """
 import base64, pathlib, re, select, socketserver, ssl, subprocess, sys
-import tempfile, threading
+import tempfile, threading, time
+from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PASSWORD = "secret"
@@ -68,7 +70,110 @@ def plain_password(text):
     return base64.b64decode(text).split(b"\0")[-1].decode()
 
 
+FOLDERS = {"INBOX": "", "Sent": "\\Sent", "Drafts": "\\Drafts",
+           "Trash": "\\Trash", "Junk": "\\Junk", "Archive": "\\Archive"}
+
+
+class Mailbox:
+    """The messages of a folder: UID to [flags, message]."""
+
+    def __init__(self, *texts):
+        self.messages = {}
+        self.next_uid = 1
+        for text in texts:
+            self.add(set(), text)
+
+    def add(self, flags, text):
+        self.messages[self.next_uid] = [flags, text]
+        self.next_uid += 1
+
+
+def new_mailboxes():
+    now = time.time()
+    return {name: Mailbox(*([
+        "From: %s\r\nTo: robin@imap.example\r\nSubject: %s\r\nDate: %s\r\n"
+        "Message-ID: <imap-%d@example.net>\r\nMIME-Version: 1.0\r\n"
+        "Content-Type: text/plain; charset=utf-8\r\n\r\n%s\r\n"
+        % (sender, subject, formatdate(now - age), age, body)
+        for sender, subject, age, body in (
+            ("Garden Club <garden@example.net>", "Seed swap on Saturday", 90000,
+             "Bring the seeds you can spare."),
+            ("Ines Laurent <ines@example.net>", "Your library card", 1800,
+             "The new card is ready at the desk."))
+    ] if name == "INBOX" else [])) for name in FOLDERS}
+
+
+def in_set(number, text, last):
+    for part in text.split(","):
+        ends = [last if n == "*" else int(n) for n in part.split(":")]
+        if min(ends) <= number <= max(ends):
+            return True
+    return False
+
+
 class Imap(Handler):
+    def fetch(self, seq, uid, items):
+        flags, text = self.mailbox.messages[uid]
+        head, _, body = text.partition("\r\n\r\n")
+        out = ["UID %d" % uid]
+        for item, section, start, length in re.findall(
+                r"([\w.]+)(?:\[([^\]]*)\])?(?:<(\d+)\.(\d+)>)?", items):
+            item = item.upper()
+            if item == "FLAGS":
+                out.append("FLAGS (%s)" % " ".join(sorted(flags)))
+            elif item == "INTERNALDATE":
+                date = re.search(r"Date: \w+, (\d+) (\w+) (\d+) (\S+)", head)
+                out.append('INTERNALDATE "%02d-%s-%s %s +0000"'
+                           % (int(date[1]), date[2], date[3], date[4]))
+            elif item == "RFC822.SIZE":
+                out.append("RFC822.SIZE %d" % len(text))
+            elif item in ("RFC822.HEADER", "RFC822.TEXT"):
+                data = head + "\r\n\r\n" if item == "RFC822.HEADER" else body
+                out.append("%s {%d}\r\n%s" % (item, len(data), data))
+            elif item.startswith("BODY") and section:
+                if section.upper().startswith("HEADER.FIELDS"):
+                    names = section.upper().partition("(")[2].strip(")").split()
+                    data = "".join(l + "\r\n" for l in head.split("\r\n")
+                                   if l.partition(":")[0].upper() in names) + "\r\n"
+                else:
+                    data = {"HEADER": head + "\r\n\r\n", "TEXT": body}.get(section.upper(), text)
+                if start:
+                    data = data[int(start):int(start) + int(length)]
+                    start = "<%s>" % start
+                out.append("BODY[%s]%s {%d}\r\n%s" % (section, start, len(data), data))
+        self.send("* %d FETCH (%s)" % (seq, " ".join(out)))
+
+    def on_messages(self, command, args):
+        """Handles a command for a set of messages, usually by UID."""
+        by_uid = command == "UID"
+        if by_uid:
+            command, _, args = args.partition(" ")
+            command = command.upper()
+        messages = self.mailbox.messages
+        if command == "SEARCH":
+            self.send("* SEARCH " + " ".join(map(str, messages)))
+            return
+        numbers, _, args = args.partition(" ")
+        last = max(messages, default=0) if by_uid else len(messages)
+        removed = []
+        for seq, uid in enumerate(list(messages), 1):
+            if not in_set(uid if by_uid else seq, numbers, last):
+                continue
+            if command == "FETCH":
+                self.fetch(seq, uid, args)
+            elif command == "STORE":
+                change = set(re.findall(r"\\?\w+", args.partition(" ")[2]))
+                flags = messages[uid][0]
+                flags.difference_update(change) if args[0] == "-" else flags.update(change)
+                self.fetch(seq, uid, "FLAGS")
+            elif command in ("COPY", "MOVE"):
+                self.server.mailboxes[args.strip('"')].add(*messages[uid])
+            if command == "MOVE" or (command == "EXPUNGE" and "\\Deleted" in messages[uid][0]):
+                removed.append((seq, uid))
+        for seq, uid in reversed(removed):
+            del messages[uid]
+            self.send("* %d EXPUNGE" % seq)
+
     def serve(self):
         self.send("* OK fake IMAP server")
         while True:
@@ -100,17 +205,28 @@ class Imap(Handler):
                 if args.rstrip().endswith('""'):
                     self.send('* LIST (\\Noselect) "/" ""')
                 else:
-                    self.send(*('* LIST (%s) "/" %s' % f for f in (
-                        ("", "INBOX"), ("\\Sent", "Sent"), ("\\Drafts", "Drafts"),
-                        ("\\Trash", "Trash"), ("\\Junk", "Junk"), ("\\Archive", "Archive"))))
+                    # None of the folders has children
+                    parent, _, pattern = args.rstrip().rpartition(" ")
+                    pattern = (parent.strip('"') + pattern.strip('"'))
+                    self.send(*('* LIST (%s) "/" %s' % (flags, name)
+                                for name, flags in FOLDERS.items()
+                                if pattern in ("*", "%", name)))
             elif command == "STATUS":
-                self.send("* STATUS %s (MESSAGES 0 RECENT 0 UNSEEN 0 UIDNEXT 1 UIDVALIDITY 1)"
-                          % args.partition(" (")[0])
+                name = args.partition(" (")[0]
+                mailbox = self.server.mailboxes[name.strip('"')]
+                unseen = sum("\\Seen" not in m[0] for m in mailbox.messages.values())
+                self.send("* STATUS %s (MESSAGES %d RECENT 0 UNSEEN %d UIDNEXT %d UIDVALIDITY 1)"
+                          % (name, len(mailbox.messages), unseen, mailbox.next_uid))
             elif command in ("SELECT", "EXAMINE"):
-                self.send("* 0 EXISTS", "* 0 RECENT", "* FLAGS (\\Seen \\Flagged)",
-                          "* OK [PERMANENTFLAGS (\\Seen \\Flagged \\*)] ok",
-                          "* OK [UIDVALIDITY 1] ok", "* OK [UIDNEXT 1] ok")
+                self.mailbox = self.server.mailboxes[args.strip('"')]
+                self.send("* %d EXISTS" % len(self.mailbox.messages), "* 0 RECENT",
+                          "* FLAGS (\\Seen \\Flagged \\Deleted)",
+                          "* OK [PERMANENTFLAGS (\\Seen \\Flagged \\Deleted \\*)] ok",
+                          "* OK [UIDVALIDITY 1] ok",
+                          "* OK [UIDNEXT %d] ok" % self.mailbox.next_uid)
                 ok = "OK [READ-WRITE] done"
+            elif command in ("UID", "FETCH", "STORE", "SEARCH"):
+                self.on_messages(command, args)
             elif command == "IDLE":
                 self.send("+ idling")
                 self.receive()
@@ -158,6 +274,7 @@ class Server(socketserver.ThreadingTCPServer):
 def main():
     tls = new_tls_context()
     imap, smtp = Server(Imap, tls), Server(Smtp, tls)
+    imap.mailboxes = new_mailboxes()
 
     class Autoconfig(BaseHTTPRequestHandler):
         def log_message(self, *args):
