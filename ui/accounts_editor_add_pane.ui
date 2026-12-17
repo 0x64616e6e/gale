@@ -2,26 +2,33 @@
 <interface>
   <template class="AccountsEditorAddPane" parent="AccountsEditorPane">
     <property name="title" translatable="yes">Add Account</property>
-    <style>
-      <class name="geary-accounts-editor-pane"/>
-    </style>
 
     <property name="child">
       <object class="AdwToolbarView">
 
         <child type="top">
-          <object class="AdwHeaderBar" id="header">
-            <child type="end">
-              <object class="GtkButton" id="action_button">
-                <property name="label" translatable="yes">_Next</property>
-                <property name="sensitive">False</property>
-                <property name="receives_default">True</property>
+          <object class="AdwHeaderBar">
+            <child>
+              <object class="GtkButton" id="cancel_button">
+                <property name="visible">False</property>
+                <property name="label" translatable="yes">_Cancel</property>
                 <property name="use_underline">True</property>
-                <signal name="clicked" handler="on_action_button_clicked"/>
+                <signal name="clicked" handler="on_cancel_button_clicked"/>
               </object>
             </child>
             <child type="end">
-              <object class="AdwSpinner" id="action_spinner">
+              <object class="GtkButton" id="next_button">
+                <property name="label" translatable="yes">_Next</property>
+                <property name="sensitive">False</property>
+                <property name="use_underline">True</property>
+                <signal name="clicked" handler="on_next_button_clicked"/>
+                <style>
+                  <class name="suggested-action"/>
+                </style>
+              </object>
+            </child>
+            <child type="end">
+              <object class="AdwSpinner" id="spinner">
                 <property name="visible">False</property>
               </object>
             </child>
@@ -29,65 +36,34 @@
         </child>
 
         <property name="content">
-          <object class="GtkScrolledWindow" id="accounts_list_scrolled">
-            <property name="hexpand">True</property>
-            <property name="vexpand">True</property>
-            <property name="hscrollbar_policy">never</property>
-            <property name="min_content_height">300</property>
+          <object class="GtkStack" id="stack">
+            <property name="transition-type">crossfade</property>
             <child>
-              <object class="AdwClamp">
-                <property name="margin-top">24</property>
-                <property name="margin-bottom">24</property>
-                <property name="margin-start">24</property>
-                <property name="margin-end">24</property>
+              <object class="AdwPreferencesPage" id="details_page">
                 <child>
-                  <object class="GtkStack" id="stack">
+                  <object class="AdwPreferencesGroup" id="details_group">
                     <child>
-                      <object class="GtkStackPage">
-                        <property name="name">user_settings</property>
-                        <property name="child">
-                          <object class="AdwPreferencesGroup" id="details_list">
-                            <child>
-                              <object class="AdwEntryRow" id="name_row">
-                                <!-- Translators: Label for the person's actual name when adding an account -->
-                                <property name="title" translatable="yes">Your Name</property>
-                                <property name="input-purpose">name</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="AdwEntryRow" id="email_row">
-                                <!-- Translators: Label for the default sender address when adding an account -->
-                                <property name="title" translatable="yes">Email Address</property>
-                                <property name="input-purpose">email</property>
-                                <signal name="changed" handler="on_email_row_changed"/>
-                              </object>
-                            </child>
-                          </object>
-                        </property>
+                      <object class="AdwEntryRow" id="name_row">
+                        <!-- Translators: Label for the person's actual name when adding an account -->
+                        <property name="title" translatable="yes">Your Name</property>
+                        <property name="input-purpose">name</property>
                       </object>
                     </child>
                     <child>
-                      <object class="GtkStackPage">
-                        <property name="name">server_settings</property>
-                        <property name="child">
-                          <object class="GtkBox">
-                            <property name="orientation">vertical</property>
-                            <child>
-                              <object class="AccountsServiceInformationWidget" id="receiving_service_widget">
-                                <property name="title" translatable="yes">Receiving</property>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="AccountsServiceInformationWidget" id="sending_service_widget">
-                                <property name="title" translatable="yes">Sending</property>
-                              </object>
-                            </child>
-                          </object>
-                        </property>
+                      <object class="AdwEntryRow" id="email_row">
+                        <!-- Translators: Label for the default sender address when adding an account -->
+                        <property name="title" translatable="yes">Email Address</property>
+                        <property name="input-purpose">email</property>
                       </object>
                     </child>
                   </object>
                 </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwStatusPage" id="sign_in_page">
+                <!-- Translators: Shown while waiting for the user to sign in to Google in their web browser -->
+                <property name="title" translatable="yes">Continue in Your Web Browser</property>
               </object>
             </child>
           </object>
@@ -97,15 +73,15 @@
 
     <property name="validators">
       <object class="ComponentsValidatorGroup">
-        <signal name="changed" handler="on_validated"/>
-        <signal name="activated" handler="on_activated"/>
+        <signal name="changed" handler="on_validators_changed"/>
+        <signal name="activated" handler="on_validators_activated"/>
         <child>
           <object class="ComponentsValidator">
             <property name="target">name_row</property>
           </object>
         </child>
         <child>
-          <object class="ComponentsEmailValidator" id="email_validator">
+          <object class="ComponentsEmailValidator">
             <property name="target">email_row</property>
           </object>
         </child>

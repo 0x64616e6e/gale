@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="AccountsProviderChooser" parent="AdwPreferencesGroup">
+    <child>
+      <object class="AdwActionRow">
+        <property name="title" translatable="yes">Gmail</property>
+        <!-- Translators: Describes adding a Gmail account -->
+        <property name="subtitle" translatable="yes">Sign in with your Google account</property>
+        <property name="activatable">True</property>
+        <signal name="activated" handler="on_gmail_activated"/>
+        <child type="suffix">
+          <object class="GtkImage">
+            <property name="icon-name">go-next-symbolic</property>
+            <property name="accessible-role">presentation</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow">
+        <!-- Translators: Label for adding an account that is not from Gmail -->
+        <property name="title" translatable="yes">Other Provider</property>
+        <!-- Translators: Describes adding an account that is not from Gmail -->
+        <property name="subtitle" translatable="yes">Any email account with IMAP and SMTP</property>
+        <property name="activatable">True</property>
+        <signal name="activated" handler="on_other_activated"/>
+        <child type="suffix">
+          <object class="GtkImage">
+            <property name="icon-name">go-next-symbolic</property>
+            <property name="accessible-role">presentation</property>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>

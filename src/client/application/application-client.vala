@@ -224,6 +224,7 @@ public class Application.Client : Adw.Application {
     private string binary;
     private GLib.Cancellable controller_cancellable = new GLib.Cancellable();
     private Components.Inspector? inspector = null;
+    private Accounts.Editor? accounts_editor = null;
     private Geary.Nonblocking.Mutex controller_mutex = new Geary.Nonblocking.Mutex();
     private GLib.Notification? error_notification = null;
     private bool is_quitting = false;
@@ -543,11 +544,41 @@ public class Application.Client : Adw.Application {
     public async void show_accounts() {
         yield this.present();
 
-        Accounts.Editor editor = new Accounts.Editor(this);
-        editor.present(get_active_main_window());
-        editor.closed.connect((editor) => {
+        // Only ever show one, since closing it deletes accounts that
+        // could still be restored using the other. It is gone without
+        // having been closed if its window was destroyed, though.
+        Accounts.Editor? editor = this.accounts_editor;
+        bool is_new = (editor == null || editor.root == null);
+        if (is_new) {
+            editor = new Accounts.Editor(this);
+            this.accounts_editor = editor;
+            editor.present(get_active_main_window());
+        } else {
+            ((Gtk.Window) editor.root).present();
+        }
+
+        // Callers need to know if any accounts were added, so wait for
+        // the editor to be closed
+        editor.closed.connect(() => { show_accounts.callback(); });
+        yield;
+
+        if (!is_new) {
+            return;
+        }
+        if (this.accounts_editor == editor) {
+            this.accounts_editor = null;
+        }
+
+        // The app may have been quit in the meantime
+        if (this.controller != null) {
             this.controller.expunge_accounts.begin();
-        });
+
+            // Nothing is selected if there were no accounts before
+            MainWindow? main = this.last_active_main_window;
+            if (main != null && main.selected_folder == null) {
+                select_first_inbox(main);
+            }
+        }
     }
 
     /**
@@ -927,25 +958,29 @@ public class Application.Client : Adw.Application {
         focus_controller.enter.connect(on_main_window_focus_enter);
         ((Gtk.Widget) window).add_controller(focus_controller);
         if (select_first_inbox) {
-            if (!window.select_first_inbox(false)) {
-                // The first inbox wasn't selected, so the account is
-                // likely still loading folders after being
-                // opened. Add a listener to try again later.
-                try {
-                    Geary.Account? first = Geary.Collection.first<Geary.Account>(
-                        this.engine.get_accounts()
-                    );
-                    if (first != null) {
-                        first.folders_available_unavailable.connect_after(
-                            on_folders_first_available
-                        );
-                    }
-                } catch (GLib.Error error) {
-                    debug("Error getting Inbox for first account");
-                }
-            }
+            this.select_first_inbox(window);
         }
         return window;
+    }
+
+    private void select_first_inbox(MainWindow window) {
+        if (!window.select_first_inbox(false)) {
+            // The first inbox wasn't selected, so the account is
+            // likely still loading folders after being
+            // opened. Add a listener to try again later.
+            try {
+                Geary.Account? first = Geary.Collection.first<Geary.Account>(
+                    this.engine.get_accounts()
+                );
+                if (first != null) {
+                    first.folders_available_unavailable.connect_after(
+                        on_folders_first_available
+                    );
+                }
+            } catch (GLib.Error error) {
+                debug("Error getting Inbox for first account");
+            }
+        }
     }
 
     // Opens the controller

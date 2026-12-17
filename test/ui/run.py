@@ -2,8 +2,8 @@
 """Runs the app against fake_gmail.py on a private display and takes screenshots.
 
 Everything is isolated: HOME and all XDG directories are temporary, the
-D-Bus session has no activatable services (so no GNOME Online Accounts,
-keyring or calendars) and the display is a private Xvfb. Many copies
+D-Bus session has no activatable services (so no GNOME Online Accounts
+except with --goa, keyring or calendars) and the display is a private Xvfb. Many copies
 can run at the same time.
 
   run.py [options] STEP...
@@ -23,11 +23,15 @@ Steps run in order once the main window is up:
   action:NAME        activate an application action over D-Bus, e.g. action:compose
   cmd:SHELL          run a shell command (GEARY_FAKE_URL is set)
 
+The {IMAP} and {SMTP} placeholders in type: are replaced by the port
+numbers of fake_mail.py on localhost. Its autoconfig server knows any
+domain starting with "auto".
+
 The exit status is non-zero if the app crashed. The app's log is in
 OUT/app.log; CRITICAL and WARNING lines are summarised at the end.
 """
 import argparse, collections, json, os, pathlib, re, shlex, shutil, signal
-import subprocess, sys, tempfile, time, urllib.request
+import subprocess, sys, tempfile, threading, time, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -70,6 +74,42 @@ remember_password=true
 credentials=use-incoming
 """
 
+IMAP_ACCOUNT = """[Metadata]
+version=1
+status=enabled
+
+[Account]
+ordinal=9
+label=IMAP
+prefetch_days=14
+save_drafts=true
+save_sent=true
+service_provider=other
+sender_mailboxes=Robin <robin@imap.example>;
+
+[Folders]
+archive_folder=
+drafts_folder=
+sent_folder=
+junk_folder=
+trash_folder=
+
+[Incoming]
+login=robin@imap.example
+remember_password=true
+host=localhost
+port={imap}
+transport_security=transport
+credentials=custom
+
+[Outgoing]
+remember_password=true
+host=localhost
+port={smtp}
+transport_security=start-tls
+credentials=use-incoming
+"""
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__,
@@ -81,6 +121,11 @@ def main():
     p.add_argument("--high-contrast", action="store_true")
     p.add_argument("--rtl", action="store_true", help="force right-to-left layout")
     p.add_argument("--accounts", type=int, default=1, help="0, 1 or 2 accounts")
+    p.add_argument("--imap", action="store_true", help="add an IMAP account, see fake_mail.py")
+    p.add_argument("--goa", action="store_true",
+                   help="add a GNOME Online Accounts account, see fake_goa.py")
+    p.add_argument("--no-sign-in", action="store_true",
+                   help="don't complete the sign-in to Google in the browser")
     p.add_argument("--setting", action="append", default=[], metavar="KEY=VALUE",
                    help="a GSettings key of the app, VALUE in GVariant text format")
     p.add_argument("--days", type=int, default=-1,
@@ -113,6 +158,11 @@ def run(a, out, home, procs):
     procs.append(server)
     url = "http://127.0.0.1:%d/" % int(server.stdout.readline())
 
+    mail = subprocess.Popen([sys.executable, str(HERE / "fake_mail.py")],
+                            stdout=subprocess.PIPE, text=True)
+    procs.append(mail)
+    imap, smtp, autoconfig = map(int, mail.stdout.readline().split())
+
     r, w = os.pipe()
     xvfb = subprocess.Popen(["Xvfb", "-displayfd", str(w), "-screen", "0",
                              a.display_size + "x24", "-nolisten", "tcp"],
@@ -142,7 +192,8 @@ def run(a, out, home, procs):
         LIBGL_ALWAYS_SOFTWARE="1", WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="1",
         WEBKIT_DISABLE_DMABUF_RENDERER="1",
         GEARY_GMAIL_API_BASE_URL=url, GEARY_FAKE_URL=url,
-        GEARY_OAUTH_BROWSER="curl -sSL -o /dev/null",
+        GEARY_AUTOCONFIG_BASE_URI="http://127.0.0.1:%d/" % autoconfig,
+        GEARY_OAUTH_BROWSER="true" if a.no_sign_in else "curl -sSL -o /dev/null",
         ADW_DEBUG_COLOR_SCHEME="prefer-dark" if a.dark else "prefer-light",
         ADW_DEBUG_HIGH_CONTRAST="1" if a.high_contrast else "0",
     )
@@ -161,15 +212,32 @@ def run(a, out, home, procs):
         d.mkdir()
         (d / "geary.ini").write_text(ACCOUNT.format(
             ordinal=i, days=a.days, label=["Work", "Home"][i], name=name, address=address))
+    if a.imap:
+        d = config / "account_09"
+        d.mkdir()
+        (d / "geary.ini").write_text(IMAP_ACCOUNT.format(imap=imap, smtp=smtp))
     settings = home / "config" / "glib-2.0" / "settings"
     settings.mkdir(parents=True)
     (settings / "keyfile").write_text(
         "[org/gnome/Geary]\n" + "".join(s + "\n" for s in a.setting))
 
+    # Not found otherwise since the app is not installed
+    (home / "data").mkdir()
+    (home / "data" / "icons").symlink_to(ROOT / "icons")
+
     secrets = subprocess.Popen([sys.executable, str(HERE / "fake_secrets.py")],
                                env=env, stdout=subprocess.PIPE, text=True)
     procs.append(secrets)
     secrets.stdout.readline()
+
+    if a.goa:
+        goa = subprocess.Popen([sys.executable, str(HERE / "fake_goa.py"), str(imap), str(smtp)],
+                               env=env, stdout=subprocess.PIPE, text=True)
+        procs.append(goa)
+        goa.stdout.readline()
+        # Show the panels it was asked to open among the step output
+        threading.Thread(target=shutil.copyfileobj, args=(goa.stdout, sys.stdout),
+                         daemon=True).start()
 
     log = open(out / "app.log", "w")
     app = subprocess.Popen(["stdbuf", "-oL", str(build / "src" / "geary"), "-d"],
@@ -210,6 +278,7 @@ def run(a, out, home, procs):
             xdo("key", "--clearmodifiers", *arg.split())
             time.sleep(0.4)
         elif kind == "type":
+            arg = arg.replace("{IMAP}", str(imap)).replace("{SMTP}", str(smtp))
             xdo("type", "--delay", 30, arg)
             time.sleep(0.4)
         elif kind in ("click", "rclick", "dclick"):

@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <template class="AccountsMailboxEditorDialog" parent="AdwDialog">
+    <property name="content-width">420</property>
+    <property name="default-widget">apply_button</property>
+    <property name="focus-widget">name_row</property>
+
     <property name="child">
       <object class="AdwToolbarView">
 
         <child type="top">
-          <object class="AdwHeaderBar" id="header">
+          <object class="AdwHeaderBar">
             <property name="show-start-title-buttons">False</property>
             <property name="show-end-title-buttons">False</property>
-
             <child>
-              <object class="GtkButton" id="cancel_button">
+              <object class="GtkButton">
                 <property name="label" translatable="yes">_Cancel</property>
                 <property name="use-underline">True</property>
-                <property name="action-name">win.close</property>
+                <signal name="clicked" handler="on_cancel_clicked"/>
               </object>
             </child>
             <child type="end">
@@ -21,8 +24,7 @@
                 <property name="label" translatable="yes">_Apply</property>
                 <property name="use-underline">True</property>
                 <property name="sensitive">False</property>
-                <property name="receives_default">True</property>
-                <property name="action-name">apply</property>
+                <signal name="clicked" handler="on_apply_clicked"/>
                 <style>
                   <class name="suggested-action"/>
                 </style>
@@ -39,9 +41,9 @@
                   <object class="AdwEntryRow" id="name_row">
                     <!-- Translators: Label used for the display name part of an email address when editing a user's sender address preferences for an account -->
                     <property name="title" translatable="yes">Sender Name</property>
-                    <property name="width-chars">20</property>
+                    <property name="input-purpose">name</property>
+                    <property name="activates-default">True</property>
                     <signal name="changed" handler="on_name_changed"/>
-                    <signal name="activate" handler="on_entry_activate"/>
                   </object>
                 </child>
                 <child>
@@ -49,25 +51,21 @@
                     <!-- Translators: Label used for the address part of an email address when editing a user's sender address preferences for an account -->
                     <property name="title" translatable="yes">Email Address</property>
                     <property name="input-purpose">email</property>
-                    <property name="width-chars">20</property>
-                    <signal name="changed" handler="on_address_changed"/>
-                    <signal name="activate" handler="on_entry_activate"/>
+                    <property name="activates-default">True</property>
                   </object>
                 </child>
               </object>
             </child>
             <child>
-              <object class="AdwPreferencesGroup">
+              <object class="AdwPreferencesGroup" id="remove_group">
+                <property name="visible">False</property>
                 <child>
-                  <object class="GtkButton" id="remove_button">
-                    <property name="label" translatable="yes">Remove</property>
-                    <property name="action-name">remove</property>
-                    <property name="visible"
-                      bind-source="remove_button" bind-property="sensitive"
-                      bind-flags="sync-create"/>
+                  <object class="AdwButtonRow">
+                    <property name="title" translatable="yes">_Remove Address</property>
+                    <property name="use-underline">True</property>
+                    <signal name="activated" handler="on_remove_activated"/>
                     <style>
                       <class name="destructive-action"/>
-                      <class name="pill"/>
                     </style>
                   </object>
                 </child>
@@ -75,6 +73,17 @@
             </child>
           </object>
         </property>
+      </object>
+    </property>
+
+    <property name="validators">
+      <object class="ComponentsValidatorGroup">
+        <signal name="changed" handler="on_validators_changed"/>
+        <child>
+          <object class="ComponentsEmailValidator">
+            <property name="target">address_row</property>
+          </object>
+        </child>
       </object>
     </property>
   </template>

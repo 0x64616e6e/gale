@@ -379,10 +379,12 @@ public class Accounts.Manager : GLib.Object {
                 yield mediator.update_token(account, new_service, cancellable);
             }
 
+            // The login and host are used to look up the password, so
+            // if either has changed the old one is now unused
             if (old_service.credentials != null &&
                 (new_service.credentials == null ||
-                 (new_service.credentials != null &&
-                  old_service.credentials.user != old_service.credentials.user))) {
+                 old_service.host != new_service.host ||
+                 old_service.credentials.user != new_service.credentials.user)) {
                 yield mediator.clear_token(account, old_service, cancellable);
             }
         }
@@ -694,6 +696,14 @@ public class Accounts.Manager : GLib.Object {
                 yield mediator.clear_token(info, info.outgoing, cancellable);
             } catch (Error e) {
                 debug("Error clearing IMAP password: %s", e.message);
+            }
+        }
+
+        if (info.service_provider == Geary.ServiceProvider.GMAIL) {
+            try {
+                yield Geary.Engine.sign_out_of_gmail(info, cancellable);
+            } catch (GLib.Error err) {
+                debug("Error clearing Gmail sign-in: %s", err.message);
             }
         }
 

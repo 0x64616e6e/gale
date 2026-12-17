@@ -31,22 +31,61 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
     /** {@inheritDoc} */
     protected override weak Accounts.Editor editor { get; set; }
 
-    [GtkChild] private unowned Adw.HeaderBar header;
-
     [GtkChild] private unowned Adw.EntryRow display_name_row;
 
     [GtkChild] private unowned Gtk.ListBox senders_list;
 
-    [GtkChild] private unowned Adw.PreferencesGroup signature_bin;
+    [GtkChild] private unowned Adw.PreferencesGroup signature_group;
 
     private SignatureWebView signature_preview;
-    private bool signature_changed = false;
+    // The signature as last loaded or committed, null if still loading
+    private string? signature_html = null;
 
     [GtkChild] private unowned Adw.ComboRow email_prefetch_row;
 
+    // The number of days for each item in the row above
+    private int[] prefetch_periods = { 14, 30, 90, 180, 365, 720, 1461, -1 };
+
     [GtkChild] private unowned Gtk.Button undo_button;
 
-    [GtkChild] private unowned Gtk.Button remove_button;
+    [GtkChild] private unowned Adw.PreferencesGroup remove_group;
+
+
+    /** Returns a label for the number of days email is downloaded for. */
+    internal static string get_prefetch_label(int days) {
+        switch (days) {
+        case -1:
+            return _("Everything");
+
+        case 14:
+            return _("2 weeks back");
+
+        case 30:
+            return _("1 month back");
+
+        case 90:
+            return _("3 months back");
+
+        case 180:
+            return _("6 months back");
+
+        case 365:
+            return _("1 year back");
+
+        case 720:
+            return _("2 years back");
+
+        case 1461:
+            return _("4 years back");
+
+        default:
+            return GLib.ngettext(
+                "%d day back",
+                "%d days back",
+                days
+            ).printf(days);
+        }
+    }
 
 
     public EditorEditPane(Editor editor, Geary.AccountInformation account) {
@@ -54,63 +93,65 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
         this.account = account;
 
         update_display_name();
+        var name_focus = new Gtk.EventControllerFocus();
+        name_focus.leave.connect(commit_display_name);
+        this.display_name_row.add_controller(name_focus);
 
         foreach (Geary.RFC822.MailboxAddress sender in
                  account.sender_mailboxes) {
             this.senders_list.append(new_mailbox_row(sender));
         }
+        update_senders();
 
         this.signature_preview = new SignatureWebView(editor.application.config);
         this.signature_preview.add_css_class("card");
-        this.signature_preview.content_loaded.connect(() => {
-                // Only enable editability after the content has fully
-                // loaded to avoid the WebProcess crashing.
-                this.signature_preview.set_editable.begin(
-                    true, this.op_cancellable
-                );
-            });
-        this.signature_preview.document_modified.connect(() => {
-                this.signature_changed = true;
-            });
-        var focus_controller = new Gtk.EventControllerFocus();
-        focus_controller.leave.connect(() => {
-            // This event will also be fired if the top-level
-            // window loses focus, e.g. if the user alt-tabs away,
-            // so don't execute the command if the signature web
-            // view no longer the focus widget
-            if (!this.signature_preview.is_focus() &&
-                this.signature_changed) {
-                this.commands.execute.begin(
-                    new SignatureChangedCommand(
-                        this.signature_preview, account
-                    ),
-                    this.op_cancellable
-                );
-            }
-        });
-        this.signature_preview.add_controller(focus_controller);
-
-        this.signature_bin.add(this.signature_preview);
-
+        this.signature_preview.overflow = HIDDEN;
+        this.signature_preview.height_request = 120;
+        this.signature_preview.update_property(
+            Gtk.AccessibleProperty.LABEL, this.signature_group.title
+        );
+        this.signature_preview.content_loaded.connect(on_signature_loaded);
+        var signature_focus = new Gtk.EventControllerFocus();
+        signature_focus.leave.connect(on_signature_focus_left);
+        this.signature_preview.add_controller(signature_focus);
+        this.signature_group.add(this.signature_preview);
         this.signature_preview.load_html(
             Geary.HTML.smart_escape(account.signature)
         );
 
-        this.remove_button.set_visible(
-            !this.editor.accounts.is_goa_account(account)
+        if (!(account.prefetch_period_days in this.prefetch_periods)) {
+            // Set by editing the config file
+            this.prefetch_periods += account.prefetch_period_days;
+        }
+        var periods = new Gtk.StringList(null);
+        foreach (int days in this.prefetch_periods) {
+            periods.append(get_prefetch_label(days));
+        }
+        this.email_prefetch_row.model = periods;
+        // Update before connecting to the signal to avoid getting a
+        // spurious command.
+        update_prefetch_period();
+        this.email_prefetch_row.notify["selected"].connect(
+            on_prefetch_period_changed
         );
 
+        this.remove_group.visible = !editor.accounts.is_goa_account(account);
+
+        account.changed.connect(on_account_changed);
         connect_account_signals();
         connect_command_signals();
     }
 
     ~EditorEditPane() {
+        this.account.changed.disconnect(on_account_changed);
         disconnect_account_signals();
         disconnect_command_signals();
     }
 
-    private void update_display_name() {
-        this.display_name_row.text = this.account.display_name;
+    /** Applies any changes that are still being made. */
+    internal void commit() {
+        commit_display_name();
+        commit_signature.begin();
     }
 
     internal string? get_default_name() {
@@ -124,10 +165,10 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
     }
 
     internal MailboxRow new_mailbox_row(Geary.RFC822.MailboxAddress sender) {
-        MailboxRow row = new MailboxRow(this.account, sender, this);
-        //XXX GTK4
-        // row.move_to.connect(on_sender_row_moved);
-        // row.dropped.connect(on_sender_row_dropped);
+        MailboxRow row = new MailboxRow(this.account, sender);
+        row.activated.connect(on_sender_row_activated);
+        row.move_to.connect(on_sender_row_moved);
+        row.dropped.connect(on_sender_row_dropped);
         return row;
     }
 
@@ -140,10 +181,157 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
             (next_undo != null && next_undo.undo_label != null)
             ? next_undo.undo_label : _("Undo")
         );
+        update_senders();
 
         // Ensure the account is notified that is has changed. This
         // might not be 100% correct, but it's close enough.
         this.account.changed();
+    }
+
+    private void update_senders() {
+        bool is_movable = (this.senders_list.get_row_at_index(1) != null);
+        for (int i = 0; true; i++) {
+            unowned var row = this.senders_list.get_row_at_index(i) as EditorRow;
+            if (row == null)
+                break;
+            row.is_movable = is_movable;
+        }
+    }
+
+    private void update_display_name() {
+        // Only update if changed to avoid losing the cursor position
+        if (this.display_name_row.text != this.account.display_name) {
+            this.display_name_row.text = this.account.display_name;
+        }
+    }
+
+    private void commit_display_name() {
+        string value = this.display_name_row.text.strip();
+        if (value == "") {
+            value = this.account.primary_mailbox.address;
+            this.display_name_row.text = value;
+        }
+
+        if (value != this.account.display_name) {
+            this.commands.execute.begin(
+                new Application.PropertyCommand<string?>(
+                    this.account,
+                    "label",
+                    value,
+                    // Translators: Tooltip used to undo changing
+                    // the name of an account. The string
+                    // substitution is the old name of the
+                    // account.
+                    _("Change account name back to “%s”").printf(
+                        // The command formats this again
+                        this.account.display_name.replace("%", "%%")
+                    )
+                ),
+                this.op_cancellable
+            );
+        }
+    }
+
+    private async void commit_signature() {
+        // The web view only reports changes after a delay, which is too
+        // late if this pane is left right after typing. So always get
+        // its content and compare that.
+        string? html = yield get_signature_html();
+        if (this.signature_html != null &&
+            html != null &&
+            html != this.signature_html) {
+            this.signature_html = html;
+            this.commands.execute.begin(
+                new SignatureChangedCommand(
+                    this.signature_preview, this.account, html
+                ),
+                this.op_cancellable
+            );
+        }
+    }
+
+    private async string? get_signature_html() {
+        try {
+            return yield this.signature_preview.get_html();
+        } catch (GLib.Error err) {
+            warning("Could not get signature: %s", err.message);
+            return null;
+        }
+    }
+
+    private void update_prefetch_period() {
+        for (int i = 0; i < this.prefetch_periods.length; i++) {
+            if (this.prefetch_periods[i] == this.account.prefetch_period_days) {
+                this.email_prefetch_row.selected = i;
+            }
+        }
+    }
+
+    private void on_prefetch_period_changed() {
+        int days = this.prefetch_periods[this.email_prefetch_row.selected];
+        if (days != this.account.prefetch_period_days) {
+            this.commands.execute.begin(
+                new Application.PropertyCommand<int>(
+                    this.account,
+                    "prefetch-period-days",
+                    days,
+                    // Translators: Tooltip for undoing a change
+                    // to the length of time that past email
+                    // should be downloaded for an account. The
+                    // string substitution is the duration,
+                    // e.g. "1 month back".
+                    _("Change download period back to: %s").printf(
+                        get_prefetch_label(this.account.prefetch_period_days)
+                    )
+                ),
+                this.op_cancellable
+            );
+        }
+    }
+
+    private void on_account_changed() {
+        update_display_name();
+        update_prefetch_period();
+    }
+
+    private void on_signature_focus_left() {
+        commit_signature.begin();
+    }
+
+    private void on_signature_loaded() {
+        // Only enable editability after the content has fully loaded to
+        // avoid the WebProcess crashing.
+        make_signature_editable.begin();
+    }
+
+    private async void make_signature_editable() {
+        this.signature_html = yield get_signature_html();
+        try {
+            yield this.signature_preview.set_editable(true, this.op_cancellable);
+        } catch (GLib.Error err) {
+            warning("Could not make signature editable: %s", err.message);
+        }
+    }
+
+    private void on_sender_row_activated(Adw.ActionRow activated) {
+        var row = (MailboxRow) activated;
+        var dialog = new MailboxEditorDialog.for_existing(
+            this.account,
+            row.mailbox
+        );
+        dialog.apply.connect((mailbox) => {
+            this.commands.execute.begin(
+                new UpdateMailboxCommand(row, mailbox),
+                this.op_cancellable
+            );
+        });
+        dialog.remove_address.connect(() => {
+            this.commands.execute.begin(
+                new RemoveMailboxCommand(row),
+                this.op_cancellable
+            );
+        });
+        dialog.present(this);
     }
 
     private void on_sender_row_moved(EditorRow source, int new_position) {
@@ -176,31 +364,43 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
     }
 
     [GtkCallback]
-    private void on_remove_account_clicked() {
-        if (!this.editor.accounts.is_goa_account(account)) {
-            var dialog = new Adw.AlertDialog(
-                _("Remove Account: %s").printf(account.primary_mailbox.address),
-                _("This will remove it from Geary and delete locally cached email data from your computer. Nothing will be deleted from your service provider.")
-            );
-            dialog.add_css_class("warning");
+    private void on_display_name_activated() {
+        commit_display_name();
+    }
 
-            dialog.add_response("cancel", _("_Cancel"));
-            dialog.close_response = "cancel";
-            dialog.add_response("remove", _("_Remove Account"));
-            dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE);
+    [GtkCallback]
+    private void on_remove_account_activated() {
+        confirm_removal.begin();
+    }
 
-            dialog.choose.begin(this, null, (obj, res) => {
-                string response = dialog.choose.end(res);
-                if (response == "remove")
-                    this.editor.remove_account(this.account);
-            });
+    private async void confirm_removal() {
+        var dialog = new Adw.AlertDialog(
+            // Translators: Dialog title for confirming removing an
+            // account
+            _("Remove Account?"),
+            // Translators: Dialog text for confirming removing an
+            // account. The string substitution is an email address.
+            _("This will remove %s from Geary and delete locally cached email data from your computer. Nothing will be deleted from your service provider.").printf(
+                this.account.primary_mailbox.address
+            )
+        );
+        dialog.add_response("cancel", _("_Cancel"));
+        dialog.add_response("remove", _("_Remove"));
+        dialog.set_response_appearance("remove", DESTRUCTIVE);
+        dialog.default_response = "cancel";
+        dialog.close_response = "cancel";
+
+        if ((yield dialog.choose(this, null)) == "remove") {
+            this.editor.remove_account(this.account);
         }
     }
 
     [GtkCallback]
-    private void on_add_mailbox_clicked(Gtk.Button add_button) {
-        var dialog = new MailboxEditorDialog.for_new(get_default_name());
-        dialog.apply.connect((dialog, mailbox) => {
+    private void on_add_mailbox_clicked() {
+        var dialog = new MailboxEditorDialog.for_new(
+            this.account, get_default_name()
+        );
+        dialog.apply.connect((mailbox) => {
             this.commands.execute.begin(
                 new AppendMailboxCommand(
                     this.senders_list,
@@ -208,186 +408,35 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
                 ),
                 this.op_cancellable
             );
-            dialog.close();
         });
-
         dialog.present(this);
     }
 
-    [GtkCallback]
-    private static string period_to_string(Adw.EnumListItem item,
-                                           Accounts.PrefetchPeriod period) {
-        return period.to_string();
-    }
 }
 
 
-/**
- * An enum to describe the possible values for the "Download Mail" option
- */
-public enum Accounts.PrefetchPeriod {
+private class Accounts.MailboxRow : EditorRow {
 
-    2_WEEKS = 14,
-    1_MONTH = 30,
-    3_MONTHS = 90,
-    6_MONTHS = 180,
-    1_YEAR = 365,
-    2_YEARS = 720,
-    4_YEARS = 1461,
-    EVERYTHING = -1;
-
-    public unowned string to_string() {
-        switch (this) {
-        case 2_WEEKS:
-            return _("2 weeks back");
-        case 1_MONTH:
-            return _("1 month back");
-        case 3_MONTHS:
-            return _("3 months back");
-        case 6_MONTHS:
-            return _("6 months back");
-        case 1_YEAR:
-            return _("1 year back");
-        case 2_YEARS:
-            return _("2 years back");
-        case 4_YEARS:
-            return _("4 years back");
-        case EVERYTHING:
-            return _("Everything");
-        }
-
-        return_val_if_reached("");
-    }
-}
-
-private class Accounts.DisplayNameRow : AccountRow<EditorEditPane,Gtk.Entry> {
-
-
-    private Components.EntryUndo value_undo;
-    private Application.CommandStack commands;
-    private GLib.Cancellable? cancellable;
-
-
-    public DisplayNameRow(Geary.AccountInformation account,
-                          Application.CommandStack commands,
-                          GLib.Cancellable? cancellable) {
-        base(
-            account,
-            // Translators: Label in the account editor for the user's
-            // custom name for an account.
-            _("Account name"),
-            new Gtk.Entry()
-        );
-        this.activatable = false;
-        this.commands = commands;
-        this.cancellable = cancellable;
-
-        update();
-
-        // Hook up after updating the value so the default value isn't
-        // undoable
-        this.value_undo = new Components.EntryUndo(this.value);
-
-        var focus_controller = new Gtk.EventControllerFocus();
-        focus_controller.leave.connect(on_focus_out);
-        this.value.add_controller(focus_controller);
-    }
-
-    public override void update() {
-        this.value.placeholder_text = this.account.primary_mailbox.address;
-        // Only update if changed to avoid adding more undo edits
-        if (this.value.text != this.account.display_name) {
-            this.value.text = this.account.display_name;
-        }
-    }
-
-    private void commit() {
-        string value = this.value.text.strip();
-        if (value == "") {
-            value = this.account.primary_mailbox.address;
-            this.value.text = this.account.primary_mailbox.address;
-        }
-
-        if (value != this.account.display_name) {
-            this.commands.execute.begin(
-                new Application.PropertyCommand<string?>(
-                    this.account,
-                    "label",
-                    value,
-                    // Translators: Tooltip used to undo changing
-                    // the name of an account. The string
-                    // substitution is the old name of the
-                    // account.
-                    _("Change account name back to “%s”")
-                ),
-                this.cancellable
-            );
-        }
-
-        if (Geary.String.is_empty(value)) {
-        }
-    }
-
-    private void on_focus_out() {
-        commit();
-    }
-
-}
-
-
-private class Accounts.MailboxRow : Adw.ActionRow {
 
     public Geary.AccountInformation account { get; construct set; }
 
     public Geary.RFC822.MailboxAddress mailbox { get; construct set; }
 
-    public unowned Accounts.EditorEditPane pane { get; construct set; }
 
+    construct {
+        add_suffix(new Gtk.Image.from_icon_name("document-edit-symbolic"));
 
-    public MailboxRow(Geary.AccountInformation account,
-                      Geary.RFC822.MailboxAddress mailbox,
-                      Accounts.EditorEditPane pane) {
-        Object(
-            account: account,
-            mailbox: mailbox,
-            pane: pane,
-            activatable: true
-        );
-
-        //XXX GTK4 do this again
-        // enable_drag();
-
-        //XXX GTK4 also on notify
+        this.notify["mailbox"].connect(update);
         update();
     }
 
-    public override void activate() {
-        var dialog = new MailboxEditorDialog.for_existing(
-            this.mailbox,
-            this.account.has_sender_aliases
-        );
-
-        dialog.apply.connect((dialog, mailbox) => {
-            this.pane.commands.execute.begin(
-                new UpdateMailboxCommand(this, mailbox),
-                this.pane.op_cancellable
-            );
-            dialog.close();
-        });
-
-        dialog.remove.connect((dialog) => {
-            this.pane.commands.execute.begin(
-                new RemoveMailboxCommand(this),
-                this.pane.op_cancellable
-            );
-            dialog.close();
-        });
-
-        dialog.present(this);
+    public MailboxRow(Geary.AccountInformation account,
+                      Geary.RFC822.MailboxAddress mailbox) {
+        Object(account: account, mailbox: mailbox);
     }
 
     private void update() {
-        this.title = mailbox.address.strip();
+        this.title = GLib.Markup.escape_text(this.mailbox.address.strip());
 
         string? name = this.mailbox.name;
         if (Geary.String.is_empty_or_whitespace(name)) {
@@ -396,7 +445,7 @@ private class Accounts.MailboxRow : Adw.ActionRow {
             // email addresses in their account settings.
             name = _("Name not set");
         }
-        this.subtitle = name;
+        this.subtitle = GLib.Markup.escape_text(name);
     }
 
 }
@@ -574,17 +623,23 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
     private string old_value;
     private bool old_enabled;
 
-    private string? new_value = null;
-    private bool new_enabled = false;
+    private string new_value;
+    private bool new_enabled;
 
 
     public SignatureChangedCommand(Components.WebView signature_view,
-                                   Geary.AccountInformation account) {
+                                   Geary.AccountInformation account,
+                                   string new_value) {
         this.signature_view = signature_view;
         this.account = account;
 
         this.old_value = Geary.HTML.smart_escape(account.signature);
         this.old_enabled = account.use_signature;
+
+        this.new_value = new_value;
+        this.new_enabled = !Geary.String.is_empty_or_whitespace(
+            Geary.HTML.html_to_text(new_value)
+        );
 
         // Translators: Label used as the undo tooltip after removing
         // a sender address from an account. The string substitution
@@ -594,10 +649,6 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
     public async override void execute(GLib.Cancellable? cancellable)
         throws GLib.Error {
-        this.new_value = yield this.signature_view.get_html();
-        this.new_enabled = !Geary.String.is_empty_or_whitespace(
-            Geary.HTML.html_to_text(this.new_value)
-        );
         update_account_signature(this.new_value, this.new_enabled);
     }
 
@@ -615,130 +666,6 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
         this.account.signature = sig;
         this.account.use_signature = enabled;
         this.account.changed();
-    }
-
-}
-
-
-private class Accounts.EmailPrefetchRow :
-    AccountRow<EditorEditPane,Gtk.ComboBoxText> {
-
-
-    private static bool row_separator(Gtk.TreeModel model, Gtk.TreeIter iter) {
-        GLib.Value v;
-        model.get_value(iter, 0, out v);
-        return v.get_string() == ".";
-    }
-
-
-    public EmailPrefetchRow(EditorEditPane pane) {
-        base(
-            pane.account,
-            // Translators: This label describes the account
-            // preference for the length of time (weeks, months or
-            // years) that past email should be downloaded.
-            _("Download mail"),
-            new Gtk.ComboBoxText()
-        );
-        set_activatable(false);
-
-        this.value.set_row_separator_func(row_separator);
-
-        // Populate the model
-        get_label(14, true);
-        get_label(30, true);
-        get_label(90, true);
-        get_label(180, true);
-        get_label(365, true);
-        get_label(720, true);
-        get_label(1461, true);
-        get_label(-1, true);
-
-        // Update before connecting to the changed signal to avoid
-        // getting a spurious command.
-        update();
-
-        this.value.changed.connect(() => {
-                pane.commands.execute.begin(
-                    new Application.PropertyCommand<int>(
-                        this.account,
-                        "prefetch-period-days",
-                        int.parse(this.value.get_active_id()),
-                        // Translators: Tooltip for undoing a change
-                        // to the length of time that past email
-                        // should be downloaded for an account. The
-                        // string substitution is the duration,
-                        // e.g. "1 month back".
-                        _("Change download period back to: %s").printf(
-                            get_label(this.account.prefetch_period_days)
-                        )
-                    ),
-                    pane.op_cancellable
-                );
-            });
-    }
-
-    public override void update() {
-        string id = this.account.prefetch_period_days.to_string();
-        if (this.value.get_active_id() != id) {
-            this.value.set_active_id(id);
-        }
-    }
-
-    private string get_label(int duration, bool append = false) {
-        string label = "";
-        bool is_custom = false;
-        switch (duration) {
-        case -1:
-            label = _("Everything");
-            break;
-
-        case 14:
-            label = _("2 weeks back");
-            break;
-
-        case 30:
-            label = _("1 month back");
-            break;
-
-        case 90:
-            label = _("3 months back");
-            break;
-
-        case 180:
-            label = _("6 months back");
-            break;
-
-        case 365:
-            label = _("1 year back");
-            break;
-
-        case 720:
-            label = _("2 years back");
-            break;
-
-        case 1461:
-            label = _("4 years back");
-            break;
-
-        default:
-            is_custom = true;
-            label = GLib.ngettext(
-                "%d day back",
-                "%d days back",
-                duration
-            ).printf(duration);
-            break;
-        }
-
-        if (append) {
-            if (duration == -1 || is_custom) {
-                this.value.append(".", "."); // Separator
-            }
-            this.value.append(duration.to_string(), label);
-        }
-
-        return label;
     }
 
 }

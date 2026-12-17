@@ -13,116 +13,122 @@
 internal class Accounts.MailboxEditorDialog : Adw.Dialog {
 
 
+    [GtkChild] private unowned Gtk.Button apply_button;
     [GtkChild] private unowned Adw.EntryRow name_row;
     [GtkChild] private unowned Adw.EntryRow address_row;
-    [GtkChild] private unowned Gtk.Button apply_button;
-    [GtkChild] private unowned Gtk.Button remove_button;
-    private Components.EmailValidator address_validator;
+    [GtkChild] private unowned Adw.PreferencesGroup remove_group;
 
-    private bool changed = false;
-
-
-    /** The display name for the address */
-    public string display_name { get; construct set; default = ""; }
-
-    /** The raw email address */
-    public string address { get; construct set; default = ""; }
+    private Geary.AccountInformation account;
+    private Geary.RFC822.MailboxAddress? original = null;
 
 
-    /** Fired if the user pressed "Add"/"Apply" with the new details */
+    // Must not be a construct property, the value from the template would
+    // be overwritten by the default value then
+    public Components.ValidatorGroup validators { get; set; }
+
+
+    /** Fired when the user has added or changed the address. */
     public signal void apply(Geary.RFC822.MailboxAddress mailbox);
 
-    /** Fired if the user requested to remove the address */
-    public signal void remove();
+    /** Fired when the user wants to remove the address. */
+    public signal void remove_address();
 
 
     static construct {
-        install_action("apply", null, (Gtk.WidgetActionActivateFunc) action_apply);
-        install_action("remove", null, (Gtk.WidgetActionActivateFunc) action_remove);
-    }
-
-
-    construct {
-        this.name_row.text = this.display_name;
-        this.address_row.text = this.address;
-        this.changed = false;
-
-        this.address_validator =
-            new Components.EmailValidator(this.address_row);
-        this.address_validator.changed.connect((validator) => {
-            action_set_enabled("add", this.changed && input_is_valid());
-        });
+        typeof(Components.ValidatorGroup).ensure();
+        typeof(Components.EmailValidator).ensure();
     }
 
 
     /**
      * Creates a MailboxEditorDialog for creating a new mailbox.
+     * @param account The account the mailbox will be added to
      * @param display_name A suggestion for the name
      */
-    public MailboxEditorDialog.for_new(string? display_name) {
-        Object(
-            display_name: display_name ?? "",
-            address: ""
-        );
-
-        // Cange "Apply" to "Add" in this case, since that matches better
+    public MailboxEditorDialog.for_new(Geary.AccountInformation account,
+                                       string? display_name) {
+        this.account = account;
+        // Translators: Dialog title for adding a sender address to an
+        // account
+        this.title = _("Add Address");
         this.apply_button.label = _("_Add");
-
-        // Can't remove an address that doesn't exist yet
-        action_set_enabled("remove", false);
+        this.name_row.text = display_name ?? "";
+        this.focus_widget = this.address_row;
     }
 
-    public MailboxEditorDialog.for_existing(Geary.RFC822.MailboxAddress mailbox,
-                                            bool can_remove) {
-        Object(
-            display_name: mailbox.name ?? "",
-            address: mailbox.address
+    public MailboxEditorDialog.for_existing(Geary.AccountInformation account,
+                                            Geary.RFC822.MailboxAddress mailbox) {
+        this.account = account;
+        // Translators: Dialog title for editing a sender address of an
+        // account
+        this.title = _("Edit Address");
+        this.original = mailbox;
+        this.name_row.text = mailbox.name ?? "";
+        this.address_row.text = mailbox.address;
+        this.remove_group.visible = account.has_sender_aliases;
+        update_apply_button();
+    }
+
+    private void update_apply_button() {
+        bool has_changed = (
+            this.original == null ||
+            this.name_row.text.strip() != (this.original.name ?? "") ||
+            this.address_row.text.strip() != this.original.address
         );
+        bool is_valid = this.validators.is_valid();
+        bool is_duplicate = is_valid && this.is_duplicate();
+        // Also explain why it can't be applied. The dialog would not
+        // grow if this was shown in some other, additional widget.
+        this.address_row.title = is_duplicate
+            // Translators: Label for an email address entered by the
+            // user when adding a sender address to an account that
+            // already has it
+            ? _("Email Address Already Added")
+            : _("Email Address");
+        this.apply_button.sensitive = (
+            has_changed && is_valid && !is_duplicate
+        );
+    }
 
-        action_set_enabled("remove", can_remove);
+    private bool is_duplicate() {
+        var mailbox = new Geary.RFC822.MailboxAddress(
+            null, this.address_row.text.strip()
+        );
+        return (
+            (this.original == null || !this.original.equal_to(mailbox)) &&
+            this.account.has_sender_mailbox(mailbox)
+        );
     }
 
     [GtkCallback]
-    private void on_name_changed(Gtk.Editable editable) {
-        var new_name = this.name_row.text.strip();
-        if (new_name != this.display_name) {
-            this.display_name = new_name;
-            this.changed = true;
-        }
+    private void on_name_changed() {
+        update_apply_button();
     }
 
     [GtkCallback]
-    private void on_address_changed(Gtk.Editable editable) {
-        this.address = this.address_row.text.strip();
-        var new_address = this.address_row.text.strip();
-        if (new_address != this.address) {
-            this.address = new_address;
-            this.changed = true;
-        }
+    private void on_validators_changed() {
+        update_apply_button();
     }
 
     [GtkCallback]
-    private void on_entry_activate() {
-        activate_action("add", null);
-    }
-
-    private bool input_is_valid() {
-        return this.address_validator.state == Components.Validator.Validity.INDETERMINATE
-            || this.address_validator.is_valid;
-    }
-
-    private void action_apply(string action_name, Variant? param) {
-        if (!input_is_valid()) {
-            debug("Tried to add mailbox, but email was invalid");
-            return;
-        }
-
+    private void on_apply_clicked() {
         apply(
-            new Geary.RFC822.MailboxAddress(this.display_name, this.address)
+            new Geary.RFC822.MailboxAddress(
+                this.name_row.text.strip(), this.address_row.text.strip()
+            )
         );
+        close();
     }
 
-    private void action_remove(string action_name, Variant? param) {
-        remove();
+    [GtkCallback]
+    private void on_cancel_clicked() {
+        close();
     }
+
+    [GtkCallback]
+    private void on_remove_activated() {
+        remove_address();
+        close();
+    }
+
 }

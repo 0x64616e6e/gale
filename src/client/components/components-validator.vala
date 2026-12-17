@@ -239,7 +239,20 @@ public class Components.Validator : GLib.Object {
         }
     }
 
+    /**
+     * Called when the result of a running validation is out of date.
+     *
+     * Subclasses for which {@link do_validate} returns {@link
+     * Validity.IN_PROGRESS} must override this, and not call {@link
+     * update_state} for that validation anymore.
+     */
+    protected virtual void cancel_validation() {
+        // no-op
+    }
+
     private void validate_entry(Trigger reason) {
+        cancel_validation();
+
         string value = this.target.get_text();
         Validity new_state = this.state;
         if (Geary.String.is_empty_or_whitespace(value)) {
@@ -328,8 +341,8 @@ private class Components.EntryHelper : EditableHelper {
         case Validator.Validity.INDETERMINATE:
         case Validator.Validity.VALID:
             // Reset
-            this.entry.secondary_icon_name = "";
-            this.entry.secondary_icon_tooltip_text = "";
+            this.entry.secondary_icon_name = null;
+            this.entry.secondary_icon_tooltip_text = null;
             this.entry.update_state(
                 Gtk.AccessibleState.INVALID, Gtk.AccessibleInvalidState.FALSE
             );
@@ -510,12 +523,15 @@ public class Components.NetworkAddressValidator : Validator {
     }
 
 
-    public override Validator.Validity do_validate(string value,
-                                                   Validator.Trigger reason) {
+    protected override void cancel_validation() {
         if (this.cancellable != null) {
             this.cancellable.cancel();
+            this.cancellable = null;
         }
+    }
 
+    public override Validator.Validity do_validate(string value,
+                                                   Validator.Trigger reason) {
         Validator.Validity ret = this.state;
 
         GLib.NetworkAddress? address = null;
@@ -534,10 +550,16 @@ public class Components.NetworkAddressValidator : Validator {
             // changed
             if (this.validated_address == null ||
                 this.validated_address.hostname != address.hostname) {
-                this.cancellable = new GLib.Cancellable();
+                var cancellable = new GLib.Cancellable();
+                this.cancellable = cancellable;
                 this.resolver.lookup_by_name_async.begin(
-                    address.hostname, this.cancellable,
+                    address.hostname, cancellable,
                     (obj, res) => {
+                        if (this.cancellable != cancellable) {
+                            // Cancelled, so this is out of date
+                            return;
+                        }
+                        this.cancellable = null;
                         try {
                             this.resolver.lookup_by_name_async.end(res);
                             this.validated_address = address;
@@ -548,7 +570,6 @@ public class Components.NetworkAddressValidator : Validator {
                             this.validated_address = null;
                             update_state(Validator.Validity.INVALID, reason);
                         }
-                        this.cancellable = null;
                     }
                 );
                 ret = Validator.Validity.IN_PROGRESS;

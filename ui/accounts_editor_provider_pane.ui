@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <template class="AccountsEditorProviderPane" parent="AccountsEditorPane">
+    <property name="title" translatable="yes">Add Account</property>
+
+    <property name="child">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar"/>
+        </child>
+        <property name="content">
+          <object class="AdwPreferencesPage">
+            <child>
+              <object class="AccountsProviderChooser">
+                <property name="title" translatable="yes">Email Provider</property>
+                <signal name="provider-chosen" handler="on_provider_chosen"/>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </template>
+</interface>

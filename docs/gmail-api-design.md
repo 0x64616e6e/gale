@@ -58,6 +58,16 @@ signs in with its own OAuth client (`GmailApi.OAuthTokenSource`,
   `ClientService` authentication-failed path. The infobar's retry then
   restarts the service, which signs in again.
 * Tokens and the client secret are never logged.
+* **Adding an account** signs in before the account is created:
+  choosing Gmail in the accounts editor and entering an address calls
+  `Engine.sign_in_to_gmail()`, which runs the same browser flow. Only
+  if it succeeds is the account saved, with `use_gmail_api` set and the
+  refresh token already in the keyring. Without the client file
+  (`Engine.can_sign_in_to_gmail` is false) Gmail accounts are added
+  through GNOME Online Accounts or by entering the IMAP details.
+* **Removing an account** deletes its refresh token from the keyring
+  (`Engine.sign_out_of_gmail()`), once the accounts editor was closed
+  and the removal can no longer be undone.
 
 Without the client file, the backend falls back to asking the account's
 credentials mediator (GOA) for a token
@@ -389,7 +399,15 @@ same steps.
   * sign-in, caching, expiry and refresh;
   * revoked refresh token → re-sign-in;
   * wrong account, access denied, forged `state` and timeout;
-  * a 401 from the API forcing a refresh.
+  * a 401 from the API forcing a refresh;
+  * the sign-in of an account that is being added.
+* `test/ui/run.py` — runs the app on a private display and takes
+  screenshots. Besides the fake Gmail server it has an IMAP, SMTP and
+  autoconfig server (`fake_mail.py`, use `--imap` to start with such an
+  account; the app finds the autoconfig server through
+  `GEARY_AUTOCONFIG_BASE_URI`) and a fake GNOME Online Accounts
+  (`fake_goa.py`, `--goa`). `--accounts 0` starts with the welcome page
+  and `--no-sign-in` leaves the browser sign-in unfinished.
 
 ## Out of scope for v1
 
@@ -410,7 +428,9 @@ same steps.
 * HTTP batch requests (`/batch/gmail/v1`); v1 uses parallel requests.
 * Using send-as addresses without the user adding them (Geary's own
   sender aliases still work if Gmail accepts them).
-* Account-editor UI toggle for the backend (config key / env var only).
+* Account-editor UI toggle for the backend of an existing account
+  (config key / env var only). Accounts added with the Google sign-in
+  always use the API.
   Server Settings shows "Mail access: Gmail API" instead of the unused
   IMAP/SMTP rows. A failed Google sign-in is not retried automatically.
   A "Google sign-in needed" info bar with a Sign In button asks the

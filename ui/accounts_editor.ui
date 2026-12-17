@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <template class="AccountsEditor" parent="AdwDialog">
-    <property name="content-width">640</property>
+    <property name="title" translatable="yes">Accounts</property>
+    <property name="content-width">600</property>
+    <property name="content-height">640</property>
 
     <child>
       <object class="GtkEventControllerKey">
+        <property name="propagation-phase">capture</property>
         <signal name="key-pressed" handler="on_key_pressed"/>
       </object>
     </child>
 
-    <child>
+    <property name="child">
       <object class="AdwToastOverlay" id="toast_overlay">
-        <child>
-          <object class="AdwNavigationView" id="view">
-          </object>
-        </child>
+        <property name="child">
+          <object class="AdwNavigationView" id="view"/>
+        </property>
       </object>
-    </child>
+    </property>
   </template>
 </interface>
