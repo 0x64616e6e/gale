@@ -171,6 +171,18 @@ internal class Geary.GmailApi.Store : BaseObject {
                 )
             """, cancellable);
 
+            // Messages with an empty body used to be stored without a
+            // preview, so were never listed
+            Db.Statement preview = cx.prepare("""
+                UPDATE MessageTable SET preview = '', fields = fields | ?1
+                WHERE fields & ?1 = 0 AND fields & ?2 != 0 AND id IN (
+                    SELECT message_id FROM GmailApiMessageTable
+                )
+            """);
+            preview.bind_int(0, Geary.Email.Field.PREVIEW);
+            preview.bind_int(1, Geary.Email.Field.BODY);
+            preview.exec(cancellable);
+
             Db.Statement set = cx.prepare(
                 "INSERT OR REPLACE INTO GmailApiStateTable (key, value) VALUES (?, ?)"
             );
@@ -521,6 +533,37 @@ internal class Geary.GmailApi.Store : BaseObject {
             return Db.TransactionOutcome.DONE;
         }, cancellable);
         return found;
+    }
+
+    /**
+     * Lists Gmail ids of messages received before the given time.
+     *
+     * The time is in ms since the Unix epoch. No more than `max` are
+     * returned, newest first.
+     */
+    public async Gee.List<string> list_before(int64 internal_date,
+                                              int max,
+                                              GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        var ids = new Gee.ArrayList<string>();
+        yield this.db.exec_transaction_async(Db.TransactionType.RO, (cx) => {
+            Db.Statement stmt = cx.prepare("""
+                SELECT g.gmail_id
+                FROM GmailApiMessageTable g
+                INNER JOIN MessageTable m ON m.id = g.message_id
+                WHERE g.internal_date < ?
+                ORDER BY g.internal_date DESC LIMIT ?
+            """);
+            stmt.bind_int64(0, internal_date);
+            stmt.bind_int(1, max);
+            Db.Result result = stmt.exec(cancellable);
+            while (!result.finished) {
+                ids.add(result.nonnull_string_at(0));
+                result.next(cancellable);
+            }
+            return Db.TransactionOutcome.DONE;
+        }, cancellable);
+        return ids;
     }
 
     /** Returns the stored labels. */
