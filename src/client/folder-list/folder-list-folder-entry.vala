@@ -7,10 +7,12 @@
 // A folder of any type in the folder list.
 public class FolderList.FolderEntry :
     FolderList.AbstractFolderEntry,
-    Sidebar.EmphasizableEntry {
+    Sidebar.EmphasizableEntry,
+    Sidebar.LabelEntry {
 
 
     private Application.FolderContext context;
+    private Geary.AccountSupport.Labels? labelled;
     private bool has_new;
 
 
@@ -19,12 +21,19 @@ public class FolderList.FolderEntry :
         this.context = context;
         this.context.notify.connect(on_context_changed);
         this.has_new = false;
+        this.labelled = context.folder.account as Geary.AccountSupport.Labels;
+        if (this.labelled != null) {
+            this.labelled.labels_changed.connect(on_labels_changed);
+        }
         this.folder.properties.notify[Geary.FolderProperties.PROP_NAME_EMAIL_TOTAL].connect(on_counts_changed);
         this.folder.properties.notify[Geary.FolderProperties.PROP_NAME_EMAIL_UNREAD].connect(on_counts_changed);
     }
 
     ~FolderEntry() {
         this.context.notify.disconnect(on_context_changed);
+        if (this.labelled != null) {
+            this.labelled.labels_changed.disconnect(on_labels_changed);
+        }
         this.folder.properties.notify[Geary.FolderProperties.PROP_NAME_EMAIL_TOTAL].disconnect(on_counts_changed);
         this.folder.properties.notify[Geary.FolderProperties.PROP_NAME_EMAIL_UNREAD].disconnect(on_counts_changed);
     }
@@ -67,6 +76,15 @@ public class FolderList.FolderEntry :
         return "FolderEntry: " + get_sidebar_name();
     }
 
+    public Geary.EmailLabel? get_sidebar_label() {
+        Geary.EmailLabel? label = (
+            this.labelled != null
+            ? this.labelled.get_folder_label(this.folder)
+            : null
+        );
+        return label != null && label.is_user_label ? label : null;
+    }
+
     public bool is_emphasized() {
         return has_new;
     }
@@ -98,6 +116,12 @@ public class FolderList.FolderEntry :
 
     private void on_context_changed() {
         entry_changed();
+    }
+
+    private void on_labels_changed() {
+        if (get_sidebar_label() != null) {
+            entry_changed();
+        }
     }
 
 }

@@ -15,6 +15,10 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
     public signal void folder_activated(Geary.Folder? folder);
     public signal void copy_conversation(Geary.Folder folder);
     public signal void move_conversation(Geary.Folder folder);
+    /** Fired when a colour was chosen for a label, null is for none. */
+    public signal void label_color_chosen(Geary.AccountSupport.Labels account,
+                                          Geary.EmailLabel label,
+                                          Geary.EmailLabel.Color? color);
 
     public Geary.Folder? selected { get ; private set; default = null; }
 
@@ -96,6 +100,54 @@ public class FolderList.Tree : Sidebar.Tree, Geary.BaseInterface {
             } else {
                 copy_conversation(folder_entry.folder);
             }
+        }
+    }
+
+    protected override Gtk.Popover? create_context_menu(Sidebar.Entry entry) {
+        var folder_entry = entry as FolderEntry;
+        Geary.EmailLabel? label = (
+            folder_entry != null ? folder_entry.get_sidebar_label() : null
+        );
+        if (label == null) {
+            return null;
+        }
+
+        var actions = new GLib.SimpleActionGroup();
+        var change_color = new GLib.SimpleAction("change-color", null);
+        change_color.activate.connect(() => show_label_colors(folder_entry));
+        actions.add_action(change_color);
+
+        var model = new GLib.Menu();
+        /// Translators: Context menu item of a label in the folder list
+        model.append(_("Change _Color…"), "label.change-color");
+        var menu = new Gtk.PopoverMenu.from_model(model);
+        menu.insert_action_group("label", actions);
+
+        // GtkPopoverMenu loses the focus if it wraps around from its
+        // only item to the same one
+        var keys = new Gtk.EventControllerKey();
+        keys.propagation_phase = CAPTURE;
+        keys.key_pressed.connect((keyval) => {
+                return (
+                    (keyval == Gdk.Key.Up || keyval == Gdk.Key.Down) &&
+                    menu.get_focus_child() != null
+                );
+            });
+        ((Gtk.Widget) menu).add_controller(keys);
+        return menu;
+    }
+
+    private void show_label_colors(FolderEntry entry) {
+        var account = entry.folder.account as Geary.AccountSupport.Labels;
+        Geary.EmailLabel? label = entry.get_sidebar_label();
+        if (account != null && label != null) {
+            var popover = new Components.LabelColorPopover(
+                label, account.list_label_colors()
+            );
+            popover.color_chosen.connect((color) => {
+                    label_color_chosen(account, label, color);
+                });
+            show_popover(entry, popover);
         }
     }
 
