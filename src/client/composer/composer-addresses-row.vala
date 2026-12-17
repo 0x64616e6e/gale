@@ -9,10 +9,13 @@
 /**
  * A widget that allows a user to create a list of email addresses
  * (for example a "CC" row).
- *
- *XXX we need to put an EntryUndo back here
  */
 public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
+
+
+    private const uint SEARCH_TIMEOUT_MSEC = 100;
+    private const int MAX_POPOVER_WIDTH = 400;
+
 
     /**
      * The list of email addresses.
@@ -24,9 +27,8 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
     public Geary.RFC822.MailboxAddresses addresses {
         get { return this._addresses; }
         set {
-            this._addresses = value;
-            validate_addresses();
             this.text = value.to_full_display();
+            this.undo.reset();
         }
     }
     private Geary.RFC822.MailboxAddresses _addresses = new Geary.RFC822.MailboxAddresses();
@@ -34,58 +36,59 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
     /** Determines if the entry contains only valid email addresses (and is not empty) */
     public bool is_valid { get; private set; default = false; }
 
+    /** Determines if nothing has been entered. */
     public bool is_empty {
-        //XXX could this be this.text.length != 0 insteaD?
-        get { return this.addresses.is_empty; }
+        get { return Geary.String.is_empty_or_whitespace(this.text); }
     }
 
-    // Text between the start of the entry or end of the previous email
-    // address and the current position of the cursor, if any.
-    // This will be used for searching a match in the contact list.
-    //XXX maybe replace this with a filter?
-    public string search_key {
-        get { return this._search_key; }
-        set {
-            if (this._search_key == value)
-                return;
-            string old_value = this._search_key;
-            this._search_key = value;
-            update_search_filter(old_value, value);
-            notify_property("search-key");
-        }
-    }
-    private string _search_key = "";
-
-    // The list of (possibly incomplete) email addresses
-    private GenericArray<string> addresses_raw = new GenericArray<string>();
-    // Index in addressew_raw of the email address the cursor is currently at
-    private int cursor_at_address = 0;
-
+    /** Contacts to suggest addresses from, if any. */
     public Application.ContactStore? contacts { get; set; default = null; }
 
-    private unowned AddressSuggestionPopover popover;
+    private Components.EntryUndo undo;
+    private AddressSuggestionPopover popover;
+    private Geary.TimeoutManager search_timer;
+    private GLib.Cancellable? search_cancellable = null;
+    private bool is_inserting = false;
 
-    static construct {
-        set_css_name("geary-composer-widget-header-row");
-    }
 
     construct {
+        base_ref();
+
+        this.undo = new Components.EntryUndo(this);
+        this.search_timer = new Geary.TimeoutManager.milliseconds(
+            SEARCH_TIMEOUT_MSEC, on_search_timeout
+        );
+
+        this.popover = new AddressSuggestionPopover();
+        this.popover.selected_address.connect(insert_address_at_cursor);
+        this.popover.set_parent(this);
+
         this.changed.connect(on_changed);
+        get_delegate().notify["cursor-position"].connect(on_cursor_moved);
 
-        var popover = new AddressSuggestionPopover();
-        bind_property("contacts", popover, "contacts", BindingFlags.SYNC_CREATE);
-        popover.selected_address.connect(on_address_suggestion_selected);
-        popover.set_parent(this);
-        this.popover = popover;
+        var focus = new Gtk.EventControllerFocus();
+        focus.enter.connect(on_focus_enter);
+        focus.leave.connect(on_focus_leave);
+        ((Gtk.Widget) this).add_controller(focus);
 
-        // We can't use the default autohide behavior since it grabs focus,
-        // which we don't want (as the user should be able to continue typing).
-        popover.autohide = false;
+        var key = new Gtk.EventControllerKey();
+        // Need to see these before the text does, since it would
+        // otherwise handle them itself
+        key.propagation_phase = CAPTURE;
+        key.key_pressed.connect(on_key_pressed);
+        ((Gtk.Widget) this).add_controller(key);
+
+        // Text entries copy text dragged from other entries, but
+        // addresses should be moved when dragged between rows
+        var drop = new Gtk.DropTarget(typeof(string), MOVE);
+        drop.propagation_phase = CAPTURE;
+        drop.accept.connect(is_drag_from_other_row);
+        drop.drop.connect(on_addresses_dropped);
+        ((Gtk.Widget) this).add_controller(drop);
     }
 
     public AddressesRow(string title) {
         Object(title: title);
-        base_ref();
     }
 
     ~AddressesRow() {
@@ -93,179 +96,295 @@ public class Composer.AddressesRow : Adw.EntryRow, Geary.BaseInterface {
     }
 
     public override void dispose() {
-        if (this.popover != null) {
+        clear_suggestions();
+        if (this.popover.parent != null) {
             this.popover.unparent();
-            this.popover = null;
         }
         base.dispose();
     }
 
-    private void validate_addresses() {
-        bool is_valid = !this._addresses.is_empty;
-        foreach (Geary.RFC822.MailboxAddress address in this.addresses) {
-            if (!address.is_valid()) {
-                is_valid = false;
-                return;
-            }
+    public override void size_allocate(int width, int height, int baseline) {
+        base.size_allocate(width, height, baseline);
+        if (this.popover.visible) {
+            this.popover.present();
         }
-        this.is_valid = is_valid;
     }
 
-    private void on_changed() {
-        update_addresses();
-        update_validity();
+    /** Forgets about any changes made, so they can't be undone. */
+    internal void reset_undo() {
+        this.undo.reset();
     }
 
-    private void update_addresses() {
-        string current_key = "";
-        this.cursor_at_address = 0;
-        this.addresses_raw.length = 0;
+    /**
+     * Hides any address suggestions being displayed.
+     *
+     * Returns true if there were any.
+     */
+    internal bool hide_suggestions() {
+        bool was_visible = this.popover.visible;
+        clear_suggestions();
+        return was_visible;
+    }
 
-        // NB: Do not strip any white space from the addresses,
-        // otherwise we won't be able to accurately insert
-        // addresses in the middle of the list in
-        // ::insert_address_at_cursor.
+    private void clear_suggestions() {
+        this.search_timer.reset();
+        cancel_search();
+        if (this.popover.visible) {
+            this.popover.popdown();
+        }
+    }
 
-        int current_char = 0;
+    private bool has_text_focus() {
+        return ((Gtk.Widget) get_delegate()).has_focus;
+    }
+
+    // Finds the offsets in characters of the address the cursor is
+    // at, not including any separating commas
+    private void find_current_address(out int start, out int end) {
+        int cursor = get_position();
+        start = 0;
+        end = -1;
+
+        int offset = 0;
+        int index = 0;
         unichar c = 0;
-        int start_idx = 0;
-        int next_idx = 0;
         bool in_quote = false;
-        while (this.text.get_next_char(ref next_idx, out c)) {
-            if (current_char == (this.text.char_count() - 1) &&
-                current_char != 0) {
-                if (c != ',') {
-                    // Strip whitespace here though so it does not
-                    // interfere with search and highlighting.
-                    current_key = this.text.slice(
-                        start_idx, next_idx
-                    ).strip();
-                }
-                // We're in the middle of the address, so it
-                // hasn't yet been added to the list and hence we
-                // don't need to subtract 1 from its size here
-                this.cursor_at_address = this.addresses_raw.length;
-            }
-
-            switch (c) {
-            case ',':
-                if (!in_quote) {
-                    // Don't include the comma in the address
-                    string address = this.text.slice(start_idx, next_idx - 1);
-                    this.addresses_raw.add(address);
-                    // Don't include it in the next one, either
-                    start_idx = next_idx;
-                }
-                break;
-
-            case '"':
+        string text = this.text;
+        while (end < 0 && text.get_next_char(ref index, out c)) {
+            if (c == '"') {
                 in_quote = !in_quote;
-                break;
+            } else if (c == ',' && !in_quote) {
+                if (offset < cursor) {
+                    start = offset + 1;
+                } else {
+                    end = offset;
+                }
             }
-
-            current_char++;
+            offset++;
         }
-
-        // Add any remaining text after the last comma
-        string address = this.text.substring(start_idx);
-        this.addresses_raw.add(address);
-
-        // XXX we probably want to do this with a timeout
-        // Update current key
-        this.search_key = current_key;
-    }
-
-    private void update_validity() {
-        if (Geary.String.is_empty_or_whitespace(text)) {
-            this._addresses = new Geary.RFC822.MailboxAddresses();
-            this.is_valid = false;
-        } else {
-            try {
-                this._addresses =
-                    new Geary.RFC822.MailboxAddresses.from_rfc822_string(text);
-                this.is_valid = true;
-            } catch (Geary.RFC822.Error err) {
-                this._addresses = new Geary.RFC822.MailboxAddresses();
-                this.is_valid = false;
-            }
-        }
-
-        //XXX we should make this conditional
-        notify_property("addresses");
-        notify_property("is-valid");
-        notify_property("is-empty");
-    }
-
-    private void update_search_filter(string old_value, string new_value) {
-        if (this.contacts == null || !get_mapped())
-            return;
-
-        if (new_value.length > 3) {
-            this.popover.search_contacts.begin(new_value, null, (obj, res) => {
-                this.popover.search_contacts.end(res);
-            });
-        } else {
-            this.popover.clear_suggestions();
+        if (end < 0) {
+            end = offset;
         }
     }
 
-    private void on_address_suggestion_selected(AddressSuggestionPopover popover,
-                                                Geary.RFC822.MailboxAddress address) {
-        insert_address_at_cursor(address);
+    // Returns the part of the current address before the cursor
+    private string get_search_key() {
+        int start, end;
+        find_current_address(out start, out end);
+        return get_chars(start, get_position()).replace("\"", "").strip();
     }
 
     private void insert_address_at_cursor(Geary.RFC822.MailboxAddress mailbox) {
+        int start, end;
+        find_current_address(out start, out end);
+
+        // Keep anything that is already an address after the cursor
+        int position = get_position();
+        string formatted = mailbox.to_full_display();
+        if ("@" in get_chars(position, end)) {
+            end = position;
+            formatted = formatted + ", ";
+        }
+        if (start > 0) {
+            formatted = " " + formatted;
+        }
+
         // Take care to do a delete then an insert here so that
         // Component.EntryUndo can combine the two into a single
         // undoable command.
+        this.is_inserting = true;
+        if (start < end) {
+            delete_text(start, end);
+        }
+        insert_text(formatted, -1, ref start);
+        set_position(start);
+        this.is_inserting = false;
 
-        int start_char = 0;
-        if (this.cursor_at_address > 0) {
-            // Address parts don't contain commas, so need to add
-            // an char width for it. Don't need to worry about
-            // spaces because they are preserved by
-            // ::update_addresses.
-            start_char++;
-            for (uint i = 0; i < this.cursor_at_address; i++) {
-                start_char += this.addresses_raw[i].char_count();
+        clear_suggestions();
+    }
+
+    private bool is_drag_from_other_row(Gdk.Drop drop) {
+        // The text being dragged is always the focused one's selection
+        Gtk.Widget? focus = get_root().get_focus();
+        var source = (
+            focus != null ? focus.get_ancestor(typeof(AddressesRow)) : null
+        );
+        return (
+            drop.drag != null &&
+            source != null &&
+            source != this &&
+            MOVE in drop.actions &&
+            drop.formats.contain_gtype(typeof(string))
+        );
+    }
+
+    private bool on_addresses_dropped(GLib.Value value, double x, double y) {
+        string dropped = value.get_string().strip();
+        while (dropped.has_prefix(",") || dropped.has_suffix(",")) {
+            dropped = dropped.has_prefix(",")
+                ? dropped.substring(1) : dropped.slice(0, -1);
+            dropped = dropped.strip();
+        }
+        if (dropped == "") {
+            return false;
+        }
+
+        string current = this.text.chomp();
+        if (current != "" && !current.has_suffix(",")) {
+            current += ",";
+        }
+        if (current != "") {
+            current += " ";
+        }
+        this.is_inserting = true;
+        this.text = current + dropped;
+        this.is_inserting = false;
+        return true;
+    }
+
+    private void on_changed() {
+        var addresses = new Geary.RFC822.MailboxAddresses();
+        if (!this.is_empty) {
+            try {
+                addresses = new Geary.RFC822.MailboxAddresses.from_rfc822_string(
+                    this.text
+                );
+            } catch (Geary.RFC822.Error err) {
+                // Leave the list empty, and hence not valid
             }
         }
-        int end_char = get_position();
 
-        // Format and use the selected address
-        string formatted = mailbox.to_full_display();
-        if (this.cursor_at_address != 0) {
-            // Isn't the first address, so add some whitespace to
-            // pad it out
-            formatted = " " + formatted;
+        bool is_valid = !addresses.is_empty;
+        foreach (Geary.RFC822.MailboxAddress address in addresses) {
+            if (!address.is_valid()) {
+                is_valid = false;
+                break;
+            }
         }
-        if (get_position() < this.text.char_count() &&
-            this.addresses_raw[this.cursor_at_address].strip() !=
-            this.search_key.strip()) {
-            // Isn't at the end of the entry, and the address
-            // under the cursor does not simply consist of the
-            // lookup key (i.e. is effectively already empty
-            // otherwise), so add a comma to separate this address
-            // from the next one
-            formatted = formatted + ", ";
-        }
-        this.addresses_raw.insert(this.cursor_at_address, formatted);
 
-        // Update the entry text
-        if (start_char < end_char) {
-            delete_text(start_char, end_char);
-        }
-        insert_text(formatted, -1, ref start_char);
+        this._addresses = addresses;
+        this.is_valid = is_valid;
+        notify_property("addresses");
+        notify_property("is-empty");
 
-        // Update the entry cursor position. The previous call
-        // updates the start so just use that, but add extra space
-        // for the comma and any white space at the start of the
-        // next address.
-        if (start_char < this.text.char_count()) {
-            start_char += 2;
+        // Only show errors when done with editing, but clear them as
+        // soon as they have been fixed
+        if (is_valid || this.is_empty || !has_text_focus()) {
+            update_error_style();
         }
-        set_position(start_char);
+
+        if (!this.is_inserting && has_text_focus()) {
+            this.search_timer.start();
+        }
     }
+
+    private void update_error_style() {
+        if (this.is_valid || this.is_empty) {
+            remove_css_class("error");
+            this.tooltip_text = null;
+        } else {
+            add_css_class("error");
+            this.tooltip_text =
+                /// Translators: Tooltip for the composer's To, Cc and
+                /// similar fields
+                _("This contains an invalid email address");
+        }
+    }
+
+    private async void search_contacts() {
+        cancel_search();
+        string key = get_search_key();
+        if (key == "" || this.contacts == null) {
+            clear_suggestions();
+            return;
+        }
+
+        var cancellable = new GLib.Cancellable();
+        this.search_cancellable = cancellable;
+        bool has_results = yield this.popover.search_contacts(
+            this.contacts, key, cancellable
+        );
+        if (!cancellable.is_cancelled()) {
+            this.search_cancellable = null;
+            if (has_results && get_mapped() && has_text_focus()) {
+                this.popover.set_size_request(
+                    int.min(get_width(), MAX_POPOVER_WIDTH), -1
+                );
+                this.popover.popup();
+            } else {
+                this.popover.popdown();
+            }
+        }
+    }
+
+    private void cancel_search() {
+        if (this.search_cancellable != null) {
+            this.search_cancellable.cancel();
+            this.search_cancellable = null;
+        }
+    }
+
+    private void on_search_timeout() {
+        this.search_contacts.begin();
+    }
+
+    private void on_cursor_moved() {
+        if (this.popover.visible && !this.is_inserting) {
+            this.search_timer.start();
+        }
+    }
+
+    private void on_focus_enter() {
+        remove_css_class("error");
+    }
+
+    private void on_focus_leave() {
+        clear_suggestions();
+        update_error_style();
+    }
+
+    private bool on_key_pressed(uint keyval,
+                                uint keycode,
+                                Gdk.ModifierType state) {
+        Gdk.ModifierType modifiers = (
+            state & Gtk.accelerator_get_default_mod_mask()
+        );
+        if (!this.popover.visible || modifiers != 0) {
+            return Gdk.EVENT_PROPAGATE;
+        }
+
+        switch (keyval) {
+        case Gdk.Key.Down:
+        case Gdk.Key.KP_Down:
+            this.popover.select_next();
+            return Gdk.EVENT_STOP;
+
+        case Gdk.Key.Up:
+        case Gdk.Key.KP_Up:
+            this.popover.select_previous();
+            return Gdk.EVENT_STOP;
+
+        case Gdk.Key.Return:
+        case Gdk.Key.KP_Enter:
+        case Gdk.Key.ISO_Enter:
+            this.popover.activate_selected();
+            return Gdk.EVENT_STOP;
+
+        case Gdk.Key.Tab:
+            // Complete the address, but not if it has been typed out
+            // completely. Either way, also move on to the next widget
+            if (!("@" in get_search_key())) {
+                this.popover.activate_selected();
+            }
+            return Gdk.EVENT_PROPAGATE;
+
+        case Gdk.Key.Escape:
+            clear_suggestions();
+            return Gdk.EVENT_STOP;
+        }
+        return Gdk.EVENT_PROPAGATE;
+    }
+
 }
 
 /**
@@ -275,22 +394,34 @@ public class ContactAddressItem : GLib.Object {
     public Application.Contact contact { get; construct set; }
     public Geary.RFC822.MailboxAddress address { get; construct set; }
 
+    /** The text that was searched for, as entered by the user. */
+    public string query { get; construct set; }
+
     public ContactAddressItem(Application.Contact contact,
-                              Geary.RFC822.MailboxAddress address) {
-        Object(contact: contact, address: address);
+                              Geary.RFC822.MailboxAddress address,
+                              string query) {
+        Object(contact: contact, address: address, query: query);
     }
 }
 
+/**
+ * Displays a list of addresses that match what is being entered.
+ *
+ * This never takes the keyboard focus, so that the user can continue
+ * typing. The widget with the focus should use the methods here to
+ * let the user navigate the list.
+ */
 public class AddressSuggestionPopover : Gtk.Popover {
 
     // Minimum visibility for the contact to appear in autocompletion.
     private const Geary.Contact.Importance VISIBILITY_THRESHOLD =
         Geary.Contact.Importance.RECEIVED_FROM;
-
-    public Application.ContactStore contacts { get; construct set; }
+    private const uint MAX_RESULTS = 20;
 
     private GLib.ListStore model;
     private Gtk.SingleSelection selection;
+    private Gtk.ListView list;
+    private Gtk.ScrolledWindow scroller;
 
     /**
      * Fired when the user has selected an address suggestion
@@ -298,74 +429,59 @@ public class AddressSuggestionPopover : Gtk.Popover {
     public signal void selected_address(Geary.RFC822.MailboxAddress address);
 
     construct {
+        this.autohide = false;
+        this.can_focus = false;
+        this.has_arrow = false;
+        this.position = BOTTOM;
+        this.halign = START;
+
         var factory = new Gtk.SignalListItemFactory();
         factory.setup.connect(on_setup_item);
         factory.bind.connect(on_bind_item);
 
         this.model = new GLib.ListStore(typeof(ContactAddressItem));
-        this.model.items_changed.connect((model, pos, removed, added) => {
-            bool is_empty = (model.get_n_items() == 0);
-            bool was_empty = ((model.get_n_items() - added + removed) == 0);
-            if (is_empty != was_empty) {
-                if (was_empty)
-                    popup();
-                else
-                    popdown();
-            }
-        });
         this.selection = new Gtk.SingleSelection(this.model);
 
-        var listview = new Gtk.ListView(selection, factory);
-        listview.single_click_activate = true;
-        listview.tab_behavior = Gtk.ListTabBehavior.ITEM;
-        listview.activate.connect(on_activate);
+        this.list = new Gtk.ListView(this.selection, factory);
+        this.list.single_click_activate = true;
+        this.list.activate.connect(on_activate);
 
-        var sw = new Gtk.ScrolledWindow();
-        sw.hscrollbar_policy = Gtk.PolicyType.NEVER;
-        sw.propagate_natural_height = true;
-        sw.max_content_height = 300;
-        sw.child = listview;
-        this.child = sw;
+        this.scroller = new Gtk.ScrolledWindow();
+        this.scroller.hscrollbar_policy = NEVER;
+        this.scroller.propagate_natural_height = true;
+        this.scroller.max_content_height = 300;
+        this.scroller.child = this.list;
+        this.child = this.scroller;
     }
 
-    private void on_setup_item(Object object) {
-        unowned var item = (Gtk.ListItem) object;
-
-        // Create the row widget
-        var row = new AddressSuggestionRow();
-        item.child = row;
+    public void select_next() {
+        select(this.selection.selected + 1);
     }
 
-    private void on_bind_item(Object object) {
-        unowned var item = (Gtk.ListItem) object;
-        unowned var row = (AddressSuggestionRow) item.child;
-        unowned var contact_address = (ContactAddressItem) item.item;
-
-        row.contact_address = contact_address;
+    public void select_previous() {
+        if (this.selection.selected > 0) {
+            select(this.selection.selected - 1);
+        }
     }
 
-    private void on_activate(Gtk.ListView listvieww,
-                             uint position) {
-        var contact_addr = (ContactAddressItem?) this.selection.selected_item;
-        if (contact_addr == null)
-            return;
-
-        popdown();
-        selected_address(contact_addr.address);
+    public void activate_selected() {
+        on_activate(this.list, this.selection.selected);
     }
 
-    public void clear_suggestions() {
-        model.remove_all();
-    }
-
-    public async void search_contacts(string query,
+    /**
+     * Updates the list for the given query.
+     *
+     * Returns true if there is anything to suggest.
+     */
+    public async bool search_contacts(Application.ContactStore contacts,
+                                      string query,
                                       GLib.Cancellable? cancellable) {
         Gee.Collection<Application.Contact>? results = null;
         try {
-            results = yield this.contacts.search(
+            results = yield contacts.search(
                 query,
                 VISIBILITY_THRESHOLD,
-                20,
+                MAX_RESULTS,
                 cancellable
             );
         } catch (GLib.IOError.CANCELLED err) {
@@ -375,93 +491,145 @@ public class AddressSuggestionPopover : Gtk.Popover {
         }
 
         if (cancellable == null || !cancellable.is_cancelled()) {
-            model.remove_all();
+            this.model.remove_all();
             if (results != null) {
                 foreach (Application.Contact contact in results) {
                     for (uint i = 0; i < contact.email_addresses.get_n_items(); i++) {
                         var addr = (Geary.RFC822.MailboxAddress) contact.email_addresses.get_item(i);
-                        model.append(new ContactAddressItem(contact, addr));
+                        this.model.append(
+                            new ContactAddressItem(contact, addr, query)
+                        );
                     }
                 }
             }
+            if (this.model.get_n_items() == 1) {
+                // No use suggesting what has already been entered
+                var item = (ContactAddressItem) this.model.get_item(0);
+                if (item.address.address.down() == query.down()) {
+                    this.model.remove_all();
+                }
+            }
+            // A scrollbar needs more space than a single row does
+            this.scroller.vscrollbar_policy = (
+                this.model.get_n_items() > 1 ? Gtk.PolicyType.AUTOMATIC : Gtk.PolicyType.NEVER
+            );
+            if (this.model.get_n_items() > 0) {
+                select(0);
+            }
+        }
+        return this.model.get_n_items() > 0;
+    }
+
+    private void select(uint position) {
+        if (position < this.model.get_n_items()) {
+            this.list.scroll_to(position, SELECT, null);
         }
     }
+
+    private void on_setup_item(Object object) {
+        unowned var item = (Gtk.ListItem) object;
+        item.focusable = false;
+        item.child = new AddressSuggestionRow();
+    }
+
+    private void on_bind_item(Object object) {
+        unowned var item = (Gtk.ListItem) object;
+        unowned var row = (AddressSuggestionRow) item.child;
+        row.update((ContactAddressItem) item.item);
+    }
+
+    private void on_activate(Gtk.ListView list, uint position) {
+        var item = this.model.get_item(position) as ContactAddressItem;
+        if (item != null) {
+            selected_address(item.address);
+        }
+    }
+
 }
 
 private class AddressSuggestionRow : Gtk.Box {
 
-    private unowned Adw.Avatar avatar;
-    private unowned Gtk.Label name_label;
-    private unowned Gtk.Label address_label;
-
-    public ContactAddressItem? contact_address {
-        get { return this._contact_address; }
-        set {
-            if (this._contact_address == value)
-                return;
-
-            update(value);
-            notify_property("contact-address");
-        }
-    }
-    private ContactAddressItem? _contact_address = null;
+    private Adw.Avatar avatar;
+    private Gtk.Label name_label;
+    private Gtk.Label address_label;
+    private Gtk.Image favourite;
 
     construct {
-        this.orientation = Gtk.Orientation.HORIZONTAL;
-        this.spacing = 6;
-        this.margin_top = 3;
-        this.margin_bottom = 3;
-        this.margin_start = 3;
-        this.margin_end = 3;
+        this.orientation = HORIZONTAL;
+        this.spacing = 12;
 
-        add_css_class("contact-address-list-row");
+        this.avatar = new Adw.Avatar(32, null, true);
+        append(this.avatar);
 
-        var avatar = new Adw.Avatar(32, null, true);
-        append(avatar);
-        this.avatar = avatar;
+        var names = new Gtk.Box(VERTICAL, 0);
+        names.valign = CENTER;
+        names.hexpand = true;
+        append(names);
 
-        var names_vbox = new Gtk.Box(Gtk.Orientation.VERTICAL, 3);
-        append(names_vbox);
+        this.name_label = new Gtk.Label("");
+        this.name_label.ellipsize = END;
+        this.name_label.xalign = 0;
+        names.append(this.name_label);
 
-        var label = new Gtk.Label("");
-        label.ellipsize = Pango.EllipsizeMode.END;
-        label.valign = Gtk.Align.CENTER;
-        label.halign = Gtk.Align.START;
-        label.xalign = 0;
-        label.width_chars = 24;
-        names_vbox.append(label);
-        this.name_label = label;
+        this.address_label = new Gtk.Label("");
+        this.address_label.ellipsize = END;
+        this.address_label.xalign = 0;
+        this.address_label.add_css_class("dimmed");
+        this.address_label.add_css_class("caption");
+        names.append(this.address_label);
 
-        label = new Gtk.Label("");
-        label.ellipsize = Pango.EllipsizeMode.END;
-        label.valign = Gtk.Align.CENTER;
-        label.halign = Gtk.Align.START;
-        label.xalign = 0;
-        label.width_chars = 24;
-        names_vbox.append(label);
-        this.address_label = label;
+        this.favourite = new Gtk.Image.from_icon_name("starred-symbolic");
+        this.favourite.tooltip_text =
+            /// Translators: Tooltip for a suggested email address
+            _("Favourite contact");
+        append(this.favourite);
     }
 
-    private void update(ContactAddressItem contact_addr) {
-        this._contact_address = contact_addr;
-
-        if (contact_addr == null) {
-            this.avatar.text = null;
-            this.name_label.label = "";
-            this.address_label.label = "";
-            return;
+    public void update(ContactAddressItem item) {
+        string? name = item.contact.display_name;
+        if (Geary.String.is_empty_or_whitespace(name) ||
+            name == item.address.address ||
+            item.address.is_spoofed()) {
+            name = null;
         }
-
-        //XXX GTK4
-        if (Geary.String.is_empty(contact_addr.contact.display_name)) {
-            this.avatar.text = null;
-            this.name_label.label = "";
-            this.name_label.visible = false;
-        } else {
-            this.avatar.text = contact_addr.contact.display_name;
-            this.name_label.label = contact_addr.contact.display_name;
-            this.name_label.visible = true;
-        }
-        this.address_label.label = contact_addr.address.address;
+        this.avatar.text = name;
+        this.avatar.show_initials = (name != null);
+        this.name_label.set_markup(highlight(name ?? "", item.query));
+        this.name_label.visible = (name != null);
+        this.address_label.set_markup(
+            highlight(item.address.address, item.query)
+        );
+        this.favourite.visible = item.contact.is_favourite;
     }
+
+    // Returns markup with any words starting with the query in bold
+    private string highlight(string text, string query) {
+        string value = text.normalize() ?? "";
+        try {
+            var regex = new GLib.Regex(
+                "\\b" + GLib.Regex.escape_string(query.normalize() ?? ""),
+                CASELESS
+            );
+            GLib.MatchInfo match;
+            var markup = new GLib.StringBuilder();
+            int last = 0;
+            regex.match(value, 0, out match);
+            while (match.matches()) {
+                int start, end;
+                match.fetch_pos(0, out start, out end);
+                markup.append(GLib.Markup.escape_text(value.slice(last, start)));
+                markup.append("<b>");
+                markup.append(GLib.Markup.escape_text(value.slice(start, end)));
+                markup.append("</b>");
+                last = end;
+                match.next();
+            }
+            markup.append(GLib.Markup.escape_text(value.substring(last)));
+            return markup.str;
+        } catch (GLib.RegexError err) {
+            debug("Error matching contact: %s", err.message);
+        }
+        return GLib.Markup.escape_text(value);
+    }
+
 }

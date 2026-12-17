@@ -236,6 +236,39 @@ public class Composer.WebView : Components.WebView {
     }
 
     /**
+     * Returns the visible part of the selection, or else the cursor.
+     *
+     * The location is relative to this widget. Returns null if it is
+     * not known or not currently visible.
+     */
+    public async Gdk.Rectangle? get_selection_bounds() throws GLib.Error {
+        GLib.Variant? value = yield call_returning<GLib.Variant?>(
+            Util.JS.callable("getSelectionBounds"), null
+        );
+        if (value != null && value.get_type().is_maybe()) {
+            value = value.get_maybe();
+        }
+        if (value == null || value.get_type_string() != "ad") {
+            return null;
+        }
+        Gdk.Rectangle bounds = Gdk.Rectangle() {
+            x = to_widget_pixels(value.get_child_value(0).get_double()),
+            y = to_widget_pixels(value.get_child_value(1).get_double()),
+            width = to_widget_pixels(value.get_child_value(2).get_double()),
+            height = to_widget_pixels(value.get_child_value(3).get_double())
+        };
+        Gdk.Rectangle view = Gdk.Rectangle() {
+            width = get_width(),
+            height = get_height()
+        };
+        Gdk.Rectangle visible;
+        if (!view.intersect(bounds, out visible)) {
+            return null;
+        }
+        return visible;
+    }
+
+    /**
      * Cuts selected content and sends it to the clipboard.
      */
     public void cut_clipboard() {
@@ -270,63 +303,14 @@ public class Composer.WebView : Components.WebView {
      */
     public void insert_text(string text) {
         execute_editing_command_with_argument("inserttext", text);
-
-        // XXX scroll to insertion point:
-
-        // The inserttext command will not scroll if needed, but we
-        // can't use the clipboard for plain text. WebKit allows us to
-        // scroll a node into view, but not an arbitrary position
-        // within a text node. So we add a placeholder node at the
-        // cursor position, scroll to that, then remove the
-        // placeholder node.
-        // try {
-        //     WebKit.DOM.DOMSelection selection = document.default_view.get_selection();
-        //     WebKit.DOM.Node selection_base_node = selection.get_base_node();
-        //     long selection_base_offset = selection.get_base_offset();
-
-        //     WebKit.DOM.NodeList selection_child_nodes = selection_base_node.get_child_nodes();
-        //     WebKit.DOM.Node ref_child = selection_child_nodes.item(selection_base_offset);
-
-        //     WebKit.DOM.Element placeholder = document.create_element("SPAN");
-        //     WebKit.DOM.Text placeholder_text = document.create_text_node("placeholder");
-        //     placeholder.append_child(placeholder_text);
-
-        //     if (selection_base_node.node_name == "#text") {
-        //         WebKit.DOM.Node? left = get_left_text(selection_base_node, selection_base_offset);
-
-        //         WebKit.DOM.Node parent = selection_base_node.parent_node;
-        //         if (left != null)
-        //             parent.insert_before(left, selection_base_node);
-        //         parent.insert_before(placeholder, selection_base_node);
-        //         parent.remove_child(selection_base_node);
-
-        //         placeholder.scroll_into_view_if_needed(false);
-        //         parent.insert_before(selection_base_node, placeholder);
-        //         if (left != null)
-        //             parent.remove_child(left);
-        //         parent.remove_child(placeholder);
-        //         selection.set_base_and_extent(selection_base_node, selection_base_offset, selection_base_node, selection_base_offset);
-        //     } else {
-        //         selection_base_node.insert_before(placeholder, ref_child);
-        //         placeholder.scroll_into_view_if_needed(false);
-        //         selection_base_node.remove_child(placeholder);
-        //     }
-        // } catch (Error err) {
-        //     debug("Error scrolling pasted text into view: %s", err.message);
-        // }
+        scroll_to_cursor();
     }
 
-    // private WebKit.DOM.Node? get_left_text(WebKit.WebPage page, WebKit.DOM.Node node, long offset) {
-    //     WebKit.DOM.Document document = page.get_dom_document();
-    //     string node_value = node.node_value;
-
-    //     // Offset is in unicode characters, but index is in bytes. We need to get the corresponding
-    //     // byte index for the given offset.
-    //     int char_count = node_value.char_count();
-    //     int index = offset > char_count ? node_value.length : node_value.index_of_nth_char(offset);
-
-    //     return offset > 0 ? document.create_text_node(node_value[0:index]) : null;
-    // }
+    private void scroll_to_cursor() {
+        // Unlike actually typing or pasting something, editing
+        // commands don't scroll to the cursor if needed
+        this.call_void.begin(Util.JS.callable("scrollToCursor"), null);
+    }
 
     /**
      * Inserts some HTML at the current text cursor location.

@@ -7,12 +7,17 @@
  */
 
 /**
- * A container detached composers, i.e. in their own separate window.
+ * A container for detached composers, i.e. in their own separate window.
  *
  * Adding a composer to this container places it in {@link
  * Widget.PresentationMode.DETACHED} mode.
  */
 public class Composer.Window : Adw.ApplicationWindow, Container {
+
+
+    private const int DEFAULT_WIDTH = 680;
+    private const int DEFAULT_HEIGHT = 600;
+
 
     /** {@inheritDoc} */
     public Gtk.ApplicationWindow? top_window {
@@ -34,6 +39,10 @@ public class Composer.Window : Adw.ApplicationWindow, Container {
 
     public Window(Widget composer, Application.Client application) {
         Object(application: application);
+        this.width_request = 360;
+        this.height_request = 294;
+        load_window_geometry();
+
         this.composer = composer;
         this.composer.set_mode(DETACHED);
 
@@ -57,21 +66,19 @@ public class Composer.Window : Adw.ApplicationWindow, Container {
             this.toolbar_view.add_top_bar(this.composer.header);
         }
 
-        Gtk.EventControllerFocus focus_controller = new Gtk.EventControllerFocus();
-        focus_controller.enter.connect((controller) => {
-            application.controller.window_focus_in();
-        });
-        focus_controller.leave.connect((controller) => {
-            application.controller.window_focus_out();
-        });
-        ((Gtk.Widget) this).add_controller(focus_controller);
+        notify["is-active"].connect(on_is_active_changed);
 
+        // GTK would otherwise focus and select the contents of the
+        // first entry
+        this.composer.set_focus();
         this.present();
     }
 
     /** {@inheritDoc} */
     public new void close() {
-        if (this.composer.header.get_ancestor(typeof(Adw.ToolbarView)) == this.toolbar_view) {
+        if (this.application.config.desktop_environment == UNITY) {
+            this.composer.free_header();
+        } else {
             this.toolbar_view.remove(this.composer.header);
         }
         this.toolbar_view.content = null;
@@ -79,36 +86,42 @@ public class Composer.Window : Adw.ApplicationWindow, Container {
         destroy();
     }
 
-    public override void show() {
-        Gdk.Display? display = Gdk.Display.get_default();
-        if (display != null) {
-            Gdk.Surface? surface = get_surface();
-            Gdk.Monitor? monitor = (
-                surface != null ? display.get_monitor_at_surface(surface) : null
-            );
-            int[] size = this.application.config.get_composer_window_size();
-            //check if stored values are reasonable
-            if (monitor != null &&
-                size[0] >= 0 && size[0] <= monitor.geometry.width &&
-                size[1] >= 0 && size[1] <= monitor.geometry.height) {
-                set_default_size(size[0], size[1]);
-            } else {
-                set_default_size(680, 600);
-            }
+    private void on_is_active_changed() {
+        if (this.is_active) {
+            this.application.controller.window_focus_in();
+        } else {
+            this.application.controller.window_focus_out();
         }
-
-        base.show();
     }
 
-    private void save_window_geometry () {
+    private void load_window_geometry() {
+        int[] size = this.application.config.get_composer_window_size();
+
+        // Check the stored values are reasonable. It's not known yet
+        // which monitor the window will be shown on, so accept
+        // anything that fits on one of them.
+        GLib.ListModel monitors = get_display().get_monitors();
+        for (uint i = 0; i < monitors.get_n_items(); i++) {
+            var monitor = (Gdk.Monitor) monitors.get_item(i);
+            if (size[0] > 0 && size[0] <= monitor.geometry.width &&
+                size[1] > 0 && size[1] <= monitor.geometry.height) {
+                set_default_size(size[0], size[1]);
+                return;
+            }
+        }
+        set_default_size(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+    }
+
+    private void save_window_geometry() {
         if (!this.maximized) {
             Gdk.Display? display = get_display();
             Gdk.Surface? surface = get_surface();
             if (display != null && surface != null) {
-                Gdk.Monitor monitor = display.get_monitor_at_surface(surface);
+                Gdk.Monitor? monitor = display.get_monitor_at_surface(surface);
 
                 // Only store if the values are reasonable-looking.
-                if (this.default_width > 0 && this.default_width <= monitor.geometry.width &&
+                if (monitor != null &&
+                    this.default_width > 0 && this.default_width <= monitor.geometry.width &&
                     this.default_height > 0 && this.default_height <= monitor.geometry.height) {
                     this.application.config.set_composer_window_size({
                             this.default_width, this.default_height

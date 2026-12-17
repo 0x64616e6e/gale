@@ -36,8 +36,10 @@ body {
   /* XXX for plain text only? */
   overflow-wrap: break-word !important;
 
-  /* Fix messages with broken body style. See Bug 750075. */
-  height: auto !important;
+  /* Fix messages with broken body style. See Bug 750075. This isn't
+  "auto", since the body would then be made at least as high as the
+  viewport in quirks mode. */
+  height: max-content !important;
 }
 
 table {

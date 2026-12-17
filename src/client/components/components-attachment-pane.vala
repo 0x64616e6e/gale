@@ -24,6 +24,7 @@ public class Components.AttachmentPane : Gtk.Box {
     private const string ACTION_SAVE_ALL = "save-all";
     private const string ACTION_SAVE_SELECTED = "save-selected";
     private const string ACTION_SELECT_ALL = "select-all";
+    private const string ACTION_SHOW_MENU = "show-menu";
 
     private const ActionEntry[] action_entries = {
         { ACTION_OPEN, on_open, "s" },
@@ -34,6 +35,7 @@ public class Components.AttachmentPane : Gtk.Box {
         { ACTION_SAVE_ALL, on_save_all },
         { ACTION_SAVE_SELECTED, on_save_selected },
         { ACTION_SELECT_ALL, on_select_all },
+        { ACTION_SHOW_MENU, on_show_menu },
     };
 
     // Displays an attachment's icon and details
@@ -83,7 +85,7 @@ public class Components.AttachmentPane : Gtk.Box {
                 // description of the document type, the second will
                 // be a human-friendly size string. For example:
                 // Document (100.9MB)
-                file_desc = _("%s (%s)".printf(file_desc, file_size));
+                file_desc = _("%s (%s)").printf(file_desc, file_size);
             }
             this.filename.set_text(file_name);
             this.description.set_text(file_desc);
@@ -93,11 +95,6 @@ public class Components.AttachmentPane : Gtk.Box {
             if (load_cancelled.is_cancelled()) {
                 return;
             }
-
-            Gdk.Paintable? paintable = null;
-
-            // XXX We need to hook up to GtkWidget::style-set and
-            // reload the icon when the theme changes.
 
             int window_scale = get_scale_factor();
             try {
@@ -117,25 +114,19 @@ public class Components.AttachmentPane : Gtk.Box {
                         stream, preview_size, preview_size, true, load_cancelled
                     );
                     pixbuf = pixbuf.apply_embedded_orientation();
-                    paintable = Gdk.Texture.for_pixbuf(pixbuf);
+                    this.icon.pixel_size = ATTACHMENT_PREVIEW_SIZE;
+                    this.icon.paintable = Util.Gtk.to_texture(pixbuf);
                 } else {
                     // Load the icon for this mime type
-                    GLib.Icon icon = GLib.ContentType.get_icon(
+                    this.icon.pixel_size = ATTACHMENT_ICON_SIZE;
+                    this.icon.gicon = GLib.ContentType.get_icon(
                         this.gio_content_type
-                    );
-                    var theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
-                    paintable = theme.lookup_by_gicon(
-                        icon, ATTACHMENT_ICON_SIZE, window_scale, get_direction(), 0
                     );
                 }
             } catch (GLib.Error error) {
                 debug("Failed to load icon for attachment '%s': %s",
                       this.attachment.file.get_path(),
                       error.message);
-            }
-
-            if (paintable != null) {
-                this.icon.paintable = paintable;
             }
         }
 
@@ -173,12 +164,22 @@ public class Components.AttachmentPane : Gtk.Box {
         this.manager = manager;
 
         this.attachments_view = new Gtk.FlowBox();
-        //XXX GTK4 need to check if shortcuts still work
         this.attachments_view.child_activated.connect(on_child_activated);
         this.attachments_view.selected_children_changed.connect(on_selected_changed);
         Gtk.GestureClick gesture = new Gtk.GestureClick();
+        gesture.button = 0; // Let the event determine if it is for a menu
         gesture.pressed.connect(on_attachment_pressed);
         this.attachments_view.add_controller(gesture);
+        this.attachments_view.add_controller(create_shortcuts());
+
+        // Allow dragging attachments to other applications. This needs
+        // to notice drags before the flow box does, since it would
+        // select attachments using a rubber band instead.
+        var drag = new Gtk.DragSource();
+        drag.propagation_phase = CAPTURE;
+        drag.actions = COPY;
+        drag.prepare.connect(on_drag_prepare);
+        this.attachments_view.add_controller(drag);
         this.attachments_view.activate_on_single_click = false;
         this.attachments_view.max_children_per_line = 3;
         this.attachments_view.column_spacing = 6;
@@ -194,6 +195,7 @@ public class Components.AttachmentPane : Gtk.Box {
     public void add_attachment(Geary.Attachment attachment,
                                GLib.Cancellable? cancellable) {
         View view = new View(attachment);
+
         this.attachments_view.append(view);
         this.attachments.add(attachment);
         view.load_icon.begin(cancellable);
@@ -224,6 +226,7 @@ public class Components.AttachmentPane : Gtk.Box {
                 i--;
             }
         }
+        update_actions();
     }
 
     public bool save_all() {
@@ -235,8 +238,34 @@ public class Components.AttachmentPane : Gtk.Box {
                 all,
                 null // No cancellable for the moment, need UI for it
             );
+            ret = true;
         }
         return ret;
+    }
+
+    private Gtk.ShortcutController create_shortcuts() {
+        var shortcuts = new Gtk.ShortcutController();
+        add_shortcut_action(shortcuts, "<Control>o", ACTION_OPEN_SELECTED);
+        if (this.edit_mode) {
+            add_shortcut_action(
+                shortcuts, "BackSpace|Delete|KP_Delete", ACTION_REMOVE_SELECTED
+            );
+        } else {
+            add_shortcut_action(shortcuts, "<Control>s", ACTION_SAVE_SELECTED);
+        }
+        add_shortcut_action(shortcuts, "Menu|<Shift>F10", ACTION_SHOW_MENU);
+        return shortcuts;
+    }
+
+    private void add_shortcut_action(Gtk.ShortcutController shortcuts,
+                                     string trigger,
+                                     string action) {
+        shortcuts.add_shortcut(
+            new Gtk.Shortcut(
+                Gtk.ShortcutTrigger.parse_string(trigger),
+                new Gtk.NamedAction(GROUP_NAME + "." + action)
+            )
+        );
     }
 
     private Geary.Attachment? get_attachment(GLib.Variant param) {
@@ -290,11 +319,12 @@ public class Components.AttachmentPane : Gtk.Box {
             this.attachments_view.get_selected_children();
         if (this.edit_mode && children.length() > 0) {
             children.foreach(child => {
-                    this.attachments_view.remove(child);
                     this.attachments.remove(
                         ((View) child.get_child()).attachment
                     );
+                    this.attachments_view.remove(child);
                 });
+            update_actions();
             ret = true;
         }
         return ret;
@@ -327,6 +357,12 @@ public class Components.AttachmentPane : Gtk.Box {
 
             var check = new Adw.SwitchRow();
             check.title = _("Don’t _ask me again");
+            check.use_underline = true;
+            var options = new Gtk.ListBox();
+            options.selection_mode = NONE;
+            options.add_css_class("boxed-list");
+            options.append(check);
+            dialog.extra_child = options;
 
             string response = yield dialog.choose(main, null);
             if (response != "open")
@@ -337,7 +373,9 @@ public class Components.AttachmentPane : Gtk.Box {
         foreach (var attachment in attachments) {
             var launcher = new Gtk.FileLauncher(attachment.file);
             try {
-                yield launcher.launch(get_native() as Gtk.Window, null);
+                yield launcher.launch(main, null);
+            } catch (Gtk.DialogError.DISMISSED err) {
+                // All good, the user chose not to open it after all
             } catch (GLib.Error err) {
                 warning("Couldn't show attachment: %s", err.message);
             }
@@ -377,18 +415,41 @@ public class Components.AttachmentPane : Gtk.Box {
         });
         if (rect != null) {
             menu.set_pointing_to(rect);
+            menu.has_arrow = false;
+            menu.halign = START;
         }
         menu.popup();
     }
 
     private void beep() {
-        Gtk.Native? native = get_native();
-        if (native == null) {
-            Gdk.Surface? surface = native.get_surface();
-            if (surface != null) {
-                surface.beep();
-            }
+        error_bell();
+    }
+
+    private Gdk.ContentProvider? on_drag_prepare(Gtk.DragSource source,
+                                                 double x,
+                                                 double y) {
+        Gtk.FlowBoxChild? child = this.attachments_view.get_child_at_pos(
+            (int) x, (int) y
+        );
+        if (child == null) {
+            return null;
         }
+        var view = (View) child.get_child();
+        source.set_icon(new Gtk.WidgetPaintable(view), 0, 0);
+
+        // Drag the whole selection if what is being dragged is a part
+        // of it, otherwise just that
+        var selected = get_selected_attachments();
+        if (!(view.attachment in selected)) {
+            selected = Geary.Collection.single(view.attachment);
+        }
+        var files = new GLib.SList<GLib.File>();
+        foreach (var attachment in selected) {
+            files.append(attachment.file);
+        }
+        var value = GLib.Value(typeof(Gdk.FileList));
+        value.set_boxed(new Gdk.FileList.from_list(files));
+        return new Gdk.ContentProvider.for_value(value);
     }
 
     private void on_open(GLib.SimpleAction action, GLib.Variant? param) {
@@ -440,6 +501,15 @@ public class Components.AttachmentPane : Gtk.Box {
         this.attachments_view.select_all();
     }
 
+    private void on_show_menu() {
+        var child = this.attachments_view.get_focus_child() as Gtk.FlowBoxChild;
+        if (child != null) {
+            show_popup((View) child.get_child(), null);
+        } else {
+            beep();
+        }
+    }
+
     private void on_child_activated() {
         open_selected();
     }
@@ -456,10 +526,15 @@ public class Components.AttachmentPane : Gtk.Box {
                 (int) y
             );
             if (child != null) {
-                Gdk.Rectangle rect = { (int) x, (int) y, 1, 1 };
-                show_popup((View) child.get_child(), rect);
-                //XXX GTK4?
-                // ret = Gdk.EVENT_STOP;
+                gesture.set_state(CLAIMED);
+                var view = (View) child.get_child();
+                Graphene.Point position;
+                Gdk.Rectangle? rect = null;
+                if (this.attachments_view.compute_point(
+                        view, { (float) x, (float) y }, out position)) {
+                    rect = { (int) position.x, (int) position.y, 1, 1 };
+                }
+                show_popup(view, rect);
             }
         }
     }

@@ -28,10 +28,16 @@ ConversationPageState.prototype = {
 
         this._deceptiveLinkClicked = MessageSender("deceptive_link_clicked");
 
+        this.isContentMeasurable = true;
+        window.addEventListener("resize", (e) => {
+            this.updatePreferredHeight();
+        });
+
         let state = this;
         document.addEventListener("click", function(e) {
-            if (e.target.tagName == "A" &&
-                state.linkClicked(e.target)) {
+            // The link's text may well be in a nested element
+            let link = e.target.closest("a");
+            if (link != null && link.href && state.linkClicked(link)) {
                 e.preventDefault();
             }
         }, true);
@@ -255,6 +261,50 @@ ConversationPageState.prototype = {
             }
         }
         return value;
+    },
+    getPreferredHeight: function() {
+        // The scroll height is never less than the height of the
+        // viewport, so if there is room left use the height of the
+        // content instead. Otherwise the view would never shrink
+        // again, e.g. after it was made wider.
+        let height = PageState.prototype.getPreferredHeight.apply(this, []);
+        if (height > window.innerHeight) {
+            if (this.getContentHeight() <= window.innerHeight) {
+                // Some content was missed, so make sure it doesn't
+                // get cut off
+                this.isContentMeasurable = false;
+            }
+        } else if (this.isContentMeasurable) {
+            height = Math.min(height, this.getContentHeight());
+        }
+        return height;
+    },
+    /**
+     * Returns the height of the content, regardless of the viewport.
+     *
+     * This may not include some content placed outside of the BODY.
+     */
+    getContentHeight: function() {
+        let bottom = document.documentElement.getBoundingClientRect().bottom;
+        for (const element of document.body.children) {
+            let rect = element.getBoundingClientRect();
+            bottom = Math.max(bottom, rect.bottom);
+            if (getComputedStyle(element).overflowY == "visible") {
+                bottom = Math.max(bottom, rect.top + element.scrollHeight);
+            }
+        }
+        return Math.ceil(bottom + window.scrollY);
+    },
+    /**
+     * Returns the vertical position of the selection, or -1 if none.
+     */
+    getSelectionY: function() {
+        let selection = window.getSelection();
+        if (selection.rangeCount == 0) {
+            return -1;
+        }
+        return selection.getRangeAt(0).getBoundingClientRect().top +
+            document.documentElement.scrollTop;
     },
     getAnchorTargetY: function(anchor) {
         let target = document.getElementById(anchor);

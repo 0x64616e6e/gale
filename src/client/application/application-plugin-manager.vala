@@ -417,7 +417,7 @@ public class Application.PluginManager : GLib.Object {
         }
 
         public void insert_text(string plain_text) {
-            var entry = this.backing.focused_input_widget as Gtk.Entry;
+            var entry = this.backing.focused_input_widget as Gtk.Editable;
             if (entry != null) {
                 int position = entry.get_position();
                 entry.insert_text(plain_text, plain_text.length, ref position);

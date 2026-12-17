@@ -32,6 +32,7 @@ class Composer.PageStateTest : Components.WebViewTestCase<Composer.WebView> {
         // Depends contains_keywords and html_to_text_with_blacklist
         add_test("contains_attachment_keywords", contains_attachment_keywords);
         add_test("replace_non_breaking_space", replace_non_breaking_space);
+        add_test("selection_bounds", selection_bounds);
 
         try {
             WebView.load_resources();
@@ -399,6 +400,28 @@ I can send email through smtp.gmail.com:587 or through <a href="https://www.gmai
             assert_not_reached();
         } catch (Error err) {
             print("WKError: %s\n", err.message);
+            assert_not_reached();
+        }
+    }
+
+    public void selection_bounds() throws Error {
+        load_body_fixture("<p id=\"text\">para</p><p id=\"empty\"><br></p>");
+
+        try {
+            run_javascript("window.getSelection().removeAllRanges()");
+            assert_true(Util.JS.to_bool(
+                run_javascript("geary.getSelectionBounds().length == 0")
+            ));
+            foreach (var id in new string[] { "text", "empty" }) {
+                run_javascript(
+                    @"window.getSelection().setPosition(document.getElementById('$id'), 0)"
+                );
+                assert_true(Util.JS.to_bool(run_javascript(
+                    "geary.getSelectionBounds().length == 4 && geary.getSelectionBounds()[3] > 0"
+                )));
+            }
+        } catch (Util.JS.Error err) {
+            print("Util.JS.Error: %s\n", err.message);
             assert_not_reached();
         }
     }

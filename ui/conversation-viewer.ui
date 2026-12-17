@@ -75,13 +75,16 @@
                                     <property name="placeholder_text" translatable="yes">Find in conversation</property>
                                     <property name="width_chars">10</property>
                                     <property name="max_width_chars">28</property>
+                                    <property name="hexpand">True</property>
                                     <signal name="search-changed" handler="on_find_text_changed" swapped="no"/>
+                                    <signal name="activate" handler="on_find_next" swapped="no"/>
+                                    <signal name="next-match" handler="on_find_next" swapped="no"/>
+                                    <signal name="previous-match" handler="on_find_prev" swapped="no"/>
                                   </object>
                                 </child>
                                 <child>
                                   <object class="GtkButton" id="conversation_find_prev">
                                     <property name="sensitive">False</property>
-                                    <property name="receives_default">True</property>
                                     <property name="icon_name">go-up-symbolic</property>
                                     <property name="tooltip_text" translatable="yes">Find the previous occurrence of the search string.</property>
                                     <signal name="clicked" handler="on_find_prev" swapped="no"/>
@@ -90,7 +93,6 @@
                                 <child>
                                   <object class="GtkButton" id="conversation_find_next">
                                     <property name="sensitive">False</property>
-                                    <property name="receives_default">True</property>
                                     <property name="icon_name">go-down-symbolic</property>
                                     <property name="tooltip_text" translatable="yes">Find the next occurrence of the search string.</property>
                                     <signal name="clicked" handler="on_find_next" swapped="no"/>

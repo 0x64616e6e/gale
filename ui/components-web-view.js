@@ -121,6 +121,31 @@ PageState.prototype = {
                 element.srcset = srcset;
             }
         }
+
+        // Background images are only loaded again if the style using
+        // them went away in between
+        const restore = [];
+        for (const style of document.querySelectorAll("style")) {
+            if (style.textContent.includes("url(")) {
+                const text = style.textContent;
+                style.textContent = "";
+                restore.push(() => { style.textContent = text; });
+            }
+        }
+        for (const attr of ["style", "background"]) {
+            for (const element of document.querySelectorAll(`*[${attr}]`)) {
+                const value = element.getAttribute(attr);
+                if (attr == "background" || value.includes("url(")) {
+                    element.removeAttribute(attr);
+                    restore.push(() => { element.setAttribute(attr, value); });
+                }
+            }
+        }
+        if (restore.length > 0) {
+            // Force the style to be updated
+            document.body.offsetHeight;
+            restore.forEach((func) => func());
+        }
     },
     setEditable: function(enabled) {
         if (!enabled) {

@@ -93,25 +93,34 @@ public class Application.AttachmentManager : GLib.Object {
         File? destination = null;
         try {
             destination = yield dialog.save(this.parent, cancellable);
-        } catch (Error err) {
-            //XXX GTK4 check if cancelled is accidentally caught here as well
+        } catch (Gtk.DialogError.DISMISSED err) {
+            // All good, the user changed their mind
+            return false;
+        } catch (Gtk.DialogError.CANCELLED err) {
+            return false;
+        } catch (GLib.Error err) {
             warning("Couldn't select file to save attachment: %s", err.message);
             return false;
         }
 
-        return yield check_and_write(buffer, destination, cancellable);
+        // The file dialog has already asked about overwriting the file
+        return yield write(buffer, destination, false, cancellable);
     }
 
     private async bool save_all(Gee.Collection<Geary.Attachment> attachments,
                                 GLib.Cancellable? cancellable) {
         var dialog = new Gtk.FileDialog();
-        dialog.initial_file = download_dir();
+        dialog.initial_folder = download_dir();
 
         File? destination_dir = null;
         try {
             destination_dir = yield dialog.select_folder(this.parent, cancellable);
-        } catch (Error err) {
-            //XXX GTK4 check if cancelled is accidentally caught here as well
+        } catch (Gtk.DialogError.DISMISSED err) {
+            // All good, the user changed their mind
+            return false;
+        } catch (Gtk.DialogError.CANCELLED err) {
+            return false;
+        } catch (GLib.Error err) {
             warning("Couldn't select folder for saving attachments: %s", err.message);
             return false;
         }
@@ -119,7 +128,7 @@ public class Application.AttachmentManager : GLib.Object {
         if (destination_dir == null)
             return false;
 
-        bool succeeded = false;
+        bool succeeded = true;
         foreach (Geary.Attachment attachment in attachments) {
             GLib.File? destination = null;
             try {
@@ -143,8 +152,8 @@ public class Application.AttachmentManager : GLib.Object {
             var content = yield open_buffer(attachment, cancellable);
             if (content != null &&
                 destination != null) {
-                succeeded &= yield check_and_write(
-                    content, destination, cancellable
+                succeeded &= yield write(
+                    content, destination, true, cancellable
                 );
             } else {
                 succeeded = false;
@@ -173,12 +182,14 @@ public class Application.AttachmentManager : GLib.Object {
         return content;
     }
 
-    private async bool check_and_write(Geary.Memory.Buffer content,
-                                       GLib.File destination,
-                                       GLib.Cancellable? cancellable) {
+    private async bool write(Geary.Memory.Buffer content,
+                             GLib.File destination,
+                             bool confirm_overwrite,
+                             GLib.Cancellable? cancellable) {
         bool succeeded = false;
         try {
-            if (yield check_overwrite(destination, cancellable)) {
+            if (!confirm_overwrite ||
+                yield check_overwrite(destination, cancellable)) {
                 yield write_buffer_to_file(content, destination, cancellable);
                 succeeded = true;
             }
@@ -219,7 +230,7 @@ public class Application.AttachmentManager : GLib.Object {
         }
 
         /// Translators: Dialog primary label when prompting to
-        /// overwrite a file. The string substitution is the file'sx
+        /// overwrite a file. The string substitution is the file's
         /// name.
         string primary = _(
             "A file named “%s” already exists.  Do you want to replace it?"
@@ -234,8 +245,8 @@ public class Application.AttachmentManager : GLib.Object {
 
         var dialog = new Adw.AlertDialog(primary, secondary);
         dialog.add_responses(
-            "replace", _("_Replace"),
             "cancel", _("_Cancel"),
+            "replace", _("_Replace"),
             null
         );
         dialog.default_response = "cancel";

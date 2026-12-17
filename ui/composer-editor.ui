@@ -1,345 +1,429 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
-  <template class="ComposerEditor" parent="GtkGrid">
-    <property name="orientation">vertical</property>
-    <child>
-      <object class="GtkFrame">
-        <property name="label_xalign">0</property>
+  <template class="ComposerEditor" parent="AdwBin">
+    <property name="child">
+      <object class="GtkBox">
+        <property name="orientation">vertical</property>
         <child>
-          <object class="GtkBox" id="message_area">
-            <child>
-              <object class="GtkOverlay" id="message_overlay">
-                <child>
-                  <object class="AdwBin" id="body_bin">
-                    <property name="height_request">250</property>
-                  </object>
-                </child>
-                <child type="overlay">
-                  <object class="GtkLabel" id="message_overlay_label">
-                    <property name="visible">False</property>
-                    <property name="halign">start</property>
-                    <property name="valign">end</property>
-                    <property name="ellipsize">middle</property>
-                    <style>
-                      <class name="geary-overlay"/>
-                    </style>
-                  </object>
-                </child>
-                <child type="overlay">
-                  <object class="GtkProgressBar" id="background_progress">
-                    <property name="valign">start</property>
-                    <style>
-                      <class name="osd"/>
-                      <class name="top"/>
-                    </style>
-                  </object>
-                </child>
+          <object class="GtkSeparator"/>
+        </child>
+        <child>
+          <object class="GtkOverlay">
+            <property name="vexpand">True</property>
+            <property name="child">
+              <object class="AdwBin" id="body_bin">
+                <property name="height-request">120</property>
+              </object>
+            </property>
+            <child type="overlay">
+              <object class="GtkLabel" id="message_overlay_label">
+                <property name="visible">False</property>
+                <property name="can-target">False</property>
+                <property name="halign">start</property>
+                <property name="valign">end</property>
+                <property name="margin-start">6</property>
+                <property name="margin-end">6</property>
+                <property name="margin-bottom">6</property>
+                <property name="ellipsize">middle</property>
+                <style>
+                  <class name="osd"/>
+                  <class name="geary-link-overlay"/>
+                </style>
+              </object>
+            </child>
+            <child type="overlay">
+              <object class="GtkProgressBar" id="background_progress">
+                <property name="visible">False</property>
+                <property name="valign">start</property>
+                <style>
+                  <class name="osd"/>
+                </style>
               </object>
             </child>
           </object>
         </child>
-      </object>
-    </child>
-    <child>
-      <object class="GtkBox" id="action_bar_box">
-        <property name="orientation">vertical</property>
-        <style>
-          <class name="background"/>
-        </style>
         <child>
-          <object class="GtkRevealer" id="formatting">
-            <property name="transition_type">slide-up</property>
+          <object class="GtkSeparator"/>
+        </child>
+        <child>
+          <object class="GtkScrolledWindow" id="attachments_scroller">
+            <property name="visible">False</property>
+            <property name="hscrollbar-policy">never</property>
+            <property name="propagate-natural-height">True</property>
+            <property name="max-content-height">180</property>
+            <property name="child">
+              <object class="GtkListBox" id="attachments_list">
+                <property name="selection-mode">none</property>
+                <property name="margin-start">12</property>
+                <property name="margin-end">12</property>
+                <property name="margin-top">12</property>
+                <property name="margin-bottom">6</property>
+                <property name="valign">start</property>
+                <accessibility>
+                  <property name="label" translatable="yes">Attachments</property>
+                </accessibility>
+                <style>
+                  <class name="boxed-list"/>
+                </style>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkBox" id="action_bar_box">
+            <property name="orientation">vertical</property>
             <child>
-              <object class="GtkActionBar">
-                <child>
-                  <!-- XXX GTK4 -->
-                  <object class="AdwWrapBox" id="toolbar_box">
-                  <!-- <object class="ComponentsReflowBox" id="toolbar_box"> -->
+              <object class="GtkRevealer" id="formatting">
+                <property name="transition-type">slide-up</property>
+                <property name="child">
+                  <object class="AdwWrapBox">
                     <property name="child-spacing">6</property>
-                    <property name="line-spacing">6</property>
-                    <property name="hexpand">True</property>
+                    <property name="line-spacing">3</property>
+                    <property name="margin-start">6</property>
+                    <property name="margin-end">6</property>
+                    <property name="margin-top">6</property>
                     <child>
-                      <object class="GtkBox" id="font_style_buttons">
+                      <object class="GtkBox">
                         <child>
                           <object class="GtkToggleButton" id="bold_button">
-                            <property name="tooltip_text" translatable="yes">Bold text</property>
-                            <property name="action_name">edt.bold</property>
-                            <property name="icon_name">format-text-bold-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Bold text</property>
+                            <property name="action-name">edt.bold</property>
+                            <property name="icon-name">format-text-bold-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
                         <child>
                           <object class="GtkToggleButton" id="italics_button">
-                            <property name="tooltip_text" translatable="yes">Italic text</property>
-                            <property name="action_name">edt.italic</property>
-                            <property name="icon_name">format-text-italic-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Italic text</property>
+                            <property name="action-name">edt.italic</property>
+                            <property name="icon-name">format-text-italic-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
                         <child>
                           <object class="GtkToggleButton" id="underline_button">
-                            <property name="tooltip_text" translatable="yes">Underline text</property>
-                            <property name="action_name">edt.underline</property>
-                            <property name="icon_name">format-text-underline-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Underline text</property>
+                            <property name="action-name">edt.underline</property>
+                            <property name="icon-name">format-text-underline-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
                         <child>
                           <object class="GtkToggleButton" id="strikethrough_button">
-                            <property name="tooltip_text" translatable="yes">Strikethrough text</property>
-                            <property name="action_name">edt.strikethrough</property>
-                            <property name="icon_name">format-text-strikethrough-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Strikethrough text</property>
+                            <property name="action-name">edt.strikethrough</property>
+                            <property name="icon-name">format-text-strikethrough-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
-                        <style>
-                          <class name="linked"/>
-                        </style>
                       </object>
                     </child>
                     <child>
-                      <object class="GtkBox" id="list_buttons">
-                        <property name="orientation">horizontal</property>
+                      <object class="GtkBox">
                         <child>
                           <object class="GtkButton" id="ulist_button">
-                            <property name="tooltip_text" translatable="yes">Insert bulleted list</property>
-                            <property name="action_name">edt.ulist</property>
-                            <property name="icon_name">format-unordered-list-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Insert bulleted list</property>
+                            <property name="action-name">edt.ulist</property>
+                            <property name="icon-name">format-unordered-list-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
                         <child>
                           <object class="GtkButton" id="olist_button">
-                            <property name="tooltip_text" translatable="yes">Insert numbered list</property>
-                            <property name="action_name">edt.olist</property>
-                            <property name="icon_name">format-ordered-list-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Insert numbered list</property>
+                            <property name="action-name">edt.olist</property>
+                            <property name="icon-name">format-ordered-list-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
-                        <style>
-                          <class name="linked"/>
-                        </style>
                       </object>
                     </child>
                     <child>
-                      <object class="GtkBox" id="indentation_buttons">
-                        <property name="orientation">horizontal</property>
+                      <object class="GtkBox">
                         <child>
                           <object class="GtkButton" id="indent_button">
-                            <property name="tooltip_text" translatable="yes">Indent or quote text</property>
-                            <property name="action_name">edt.indent</property>
-                            <property name="icon_name">format-indent-more-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Indent or quote text</property>
+                            <property name="action-name">edt.indent</property>
+                            <property name="icon-name">format-indent-more-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
                         <child>
                           <object class="GtkButton" id="outdent_button">
-                            <property name="tooltip_text" translatable="yes">Un-indent or unquote text</property>
-                            <property name="action_name">edt.outdent</property>
-                            <property name="icon_name">format-indent-less-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Un-indent or unquote text</property>
+                            <property name="action-name">edt.outdent</property>
+                            <property name="icon-name">format-indent-less-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
-                        <style>
-                          <class name="linked"/>
-                        </style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkButton" id="remove_format_button">
-                        <property name="tooltip_text" translatable="yes">Remove text formatting</property>
-                        <property name="action_name">edt.remove-format</property>
-                        <property name="icon_name">format-text-remove-symbolic</property>
+                        <property name="focus-on-click">False</property>
+                        <property name="tooltip-text" translatable="yes">Remove text formatting</property>
+                        <property name="action-name">edt.remove-format</property>
+                        <property name="icon-name">format-text-remove-symbolic</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
                       </object>
                     </child>
                     <child>
                       <object class="GtkMenuButton" id="font_button">
-                        <property name="menu_model">font_menu</property>
-                        <property name="tooltip_text" translatable="yes">Change font type</property>
-                        <property name="direction">up</property>
-                        <child>
-                          <object class="GtkBox">
-                            <property name="orientation">horizontal</property>
-                            <child>
-                              <object class="GtkStack" id="font_button_stack">
-                                <child>
-                                  <object class="GtkStackPage">
-                                    <property name="name">sans</property>
-                                    <property name="child">
-                                      <object class="GtkLabel">
-                                        <property name="label" translatable="yes">Sans Serif</property>
-                                        <property name="halign">start</property>
-                                      </object>
-                                    </property>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkStackPage">
-                                    <property name="name">serif</property>
-                                    <property name="child">
-                                      <object class="GtkLabel">
-                                        <property name="label" translatable="yes">Serif</property>
-                                        <property name="halign">start</property>
-                                      </object>
-                                    </property>
-                                  </object>
-                                </child>
-                                <child>
-                                  <object class="GtkStackPage">
-                                    <property name="name">monospace</property>
-                                    <property name="child">
-                                      <object class="GtkLabel">
-                                        <property name="label" translatable="yes">Fixed Width</property>
-                                        <property name="halign">start</property>
-                                      </object>
-                                    </property>
-                                  </object>
-                                </child>
-                              </object>
-                            </child>
-                            <child>
-                              <object class="GtkImage">
-                                <property name="icon-name">pan-down</property>
-                              </object>
-                            </child>
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkButton">
-                        <property name="action_name">edt.color</property>
-                        <property name="tooltip_text" translatable="yes">Change font color</property>
-                        <child>
-                          <object class="GtkImage" id="font_color_icon">
-                          </object>
-                        </child>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkMenuButton" id="font_size_button">
-                        <property name="menu_model">font_size_menu</property>
-                        <property name="tooltip_text" translatable="yes">Change font size</property>
-                        <property name="icon-name">font-size-symbolic</property>
+                        <property name="focus-on-click">False</property>
+                        <property name="menu-model">font_menu</property>
+                        <property name="tooltip-text" translatable="yes">Change font type</property>
                         <property name="direction">up</property>
                         <property name="always-show-arrow">True</property>
+                        <property name="child">
+                          <object class="GtkStack" id="font_button_stack">
+                            <child>
+                              <object class="GtkStackPage">
+                                <property name="name">sans</property>
+                                <property name="child">
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Sans Serif</property>
+                                    <property name="halign">start</property>
+                                  </object>
+                                </property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkStackPage">
+                                <property name="name">serif</property>
+                                <property name="child">
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Serif</property>
+                                    <property name="halign">start</property>
+                                  </object>
+                                </property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkStackPage">
+                                <property name="name">monospace</property>
+                                <property name="child">
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Fixed Width</property>
+                                    <property name="halign">start</property>
+                                  </object>
+                                </property>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
                       </object>
                     </child>
                     <child>
-                      <object class="GtkBox" id="insert_buttons">
+                      <object class="GtkBox">
+                        <child>
+                          <object class="GtkButton" id="font_color_button">
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Change font color</property>
+                            <property name="action-name">edt.color</property>
+                            <style>
+                              <class name="flat"/>
+                              <class name="image-button"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkMenuButton" id="font_size_button">
+                            <property name="focus-on-click">False</property>
+                            <property name="menu-model">font_size_menu</property>
+                            <property name="tooltip-text" translatable="yes">Change font size</property>
+                            <property name="icon-name">font-size-symbolic</property>
+                            <property name="direction">up</property>
+                            <property name="always-show-arrow">True</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox">
                         <child>
                           <object class="GtkButton" id="insert_link_button">
-                            <property name="tooltip_text" translatable="yes">Insert or update text link</property>
-                            <property name="action_name">edt.insert-link</property>
-                            <property name="icon_name">insert-link-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Insert or update text link</property>
+                            <property name="action-name">edt.insert-link</property>
+                            <property name="icon-name">insert-link-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
                         <child>
                           <object class="GtkButton" id="insert_image_button">
-                            <property name="tooltip_text" translatable="yes">Insert an image</property>
-                            <property name="action_name">edt.insert-image</property>
-                            <property name="icon_name">insert-image-symbolic</property>
+                            <property name="focus-on-click">False</property>
+                            <property name="tooltip-text" translatable="yes">Insert an image</property>
+                            <property name="action-name">edt.insert-image</property>
+                            <property name="icon-name">insert-image-symbolic</property>
+                            <style>
+                              <class name="flat"/>
+                            </style>
                           </object>
                         </child>
+                      </object>
+                    </child>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <child>
+                  <object class="GtkBox">
+                    <child>
+                      <object class="GtkButton">
+                        <property name="focus-on-click">False</property>
+                        <property name="tooltip-text" translatable="yes">Undo last edit</property>
+                        <property name="action-name">edt.undo</property>
+                        <property name="icon-name">edit-undo-symbolic</property>
                         <style>
-                          <class name="linked"/>
+                          <class name="flat"/>
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="focus-on-click">False</property>
+                        <property name="tooltip-text" translatable="yes">Redo last edit</property>
+                        <property name="action-name">edt.redo</property>
+                        <property name="icon-name">edit-redo-symbolic</property>
+                        <style>
+                          <class name="flat"/>
                         </style>
                       </object>
                     </child>
                   </object>
                 </child>
-              </object>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="GtkActionBar">
-            <child>
-              <object class="GtkBox" id="command_buttons">
-                <property name="orientation">horizontal</property>
                 <child>
-                  <object class="GtkButton">
-                    <property name="tooltip_text" translatable="yes">Undo last edit</property>
-                    <property name="action_name">edt.undo</property>
-                    <property name="icon_name">edit-undo-symbolic</property>
+                  <object class="GtkButton" id="new_message_attach_button">
+                    <property name="focus-on-click">False</property>
+                    <property name="tooltip-text" translatable="yes">Attach a file</property>
+                    <property name="action-name">win.add-attachment</property>
+                    <property name="icon-name">mail-attachment-symbolic</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
                   </object>
                 </child>
                 <child>
-                  <object class="GtkButton">
-                    <property name="tooltip_text" translatable="yes">Redo last edit</property>
-                    <property name="action_name">edt.redo</property>
-                    <property name="icon_name">edit-redo-symbolic</property>
+                  <object class="GtkBox" id="conversation_attach_buttons">
+                    <property name="visible">False</property>
+                    <child>
+                      <object class="GtkButton" id="conversation_attach_new_button">
+                        <property name="focus-on-click">False</property>
+                        <property name="tooltip-text" translatable="yes">Attach a file</property>
+                        <property name="action-name">win.add-attachment</property>
+                        <property name="icon-name">mail-attachment-symbolic</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="conversation_attach_original_button">
+                        <property name="focus-on-click">False</property>
+                        <property name="tooltip-text" translatable="yes">Add original attachments</property>
+                        <property name="action-name">win.add-original-attachments</property>
+                        <property name="icon-name">edit-copy-symbolic</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="info_label">
+                    <property name="hexpand">True</property>
+                    <property name="xalign">1</property>
+                    <property name="ellipsize">end</property>
+                    <style>
+                      <class name="dimmed"/>
+                      <class name="caption"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <child>
+                      <object class="GtkMenuButton" id="select_dictionary_button">
+                        <property name="focus-on-click">False</property>
+                        <property name="tooltip-text" translatable="yes">Select spell checking languages</property>
+                        <property name="icon-name">tools-check-spelling-symbolic</property>
+                        <property name="direction">up</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkToggleButton" id="show_formatting_button">
+                        <property name="focus-on-click">False</property>
+                        <property name="tooltip-text" translatable="yes">Show formatting toolbar</property>
+                        <property name="action-name">edt.show-formatting</property>
+                        <property name="icon-name">format-toolbar-toggle-symbolic</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkMenuButton" id="more_options_button">
+                        <property name="focus-on-click">False</property>
+                        <property name="menu-model">more_options_menu</property>
+                        <property name="tooltip-text" translatable="yes">More options</property>
+                        <property name="icon-name">view-more-symbolic</property>
+                        <property name="direction">up</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
+                      </object>
+                    </child>
                   </object>
                 </child>
                 <style>
-                  <class name="linked"/>
+                  <class name="toolbar"/>
                 </style>
-              </object>
-            </child>
-            <child>
-              <object class="GtkButton" id="new_message_attach_button">
-                <property name="tooltip_text" translatable="yes">Attach a file</property>
-                <property name="action_name">win.add-attachment</property>
-                <property name="icon_name">mail-attachment-symbolic</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkBox" id="conversation_attach_buttons">
-                <property name="orientation">horizontal</property>
-                <child>
-                  <object class="GtkButton" id="conversation_attach_new_button">
-                    <property name="tooltip_text" translatable="yes">Attach a file</property>
-                    <property name="action_name">win.add-attachment</property>
-                    <property name="icon_name">mail-attachment-symbolic</property>
-                  </object>
-                </child>
-                <child>
-                  <object class="GtkButton" id="conversation_attach_original_button">
-                    <property name="tooltip_text" translatable="yes">Add original attachments</property>
-                    <property name="action_name">win.add-original-attachments</property>
-                    <property name="icon_name">edit-copy-symbolic</property>
-                  </object>
-                </child>
-                <style>
-                  <class name="linked"/>
-                </style>
-              </object>
-            </child>
-            <child type="center">
-              <object class="GtkLabel" id="info_label">
-                <property name="ellipsize">end</property>
-                <property name="width_chars">6</property>
-                <property name="xalign">0</property>
-                <style>
-                  <class name="dim-label"/>
-                </style>
-              </object>
-            </child>
-            <child type="end">
-              <object class="GtkMenuButton" id="more_options_button">
-                <property name="menu_model">more_options_menu</property>
-                <property name="tooltip_text" translatable="yes">More options</property>
-                <property name="direction">up</property>
-                <child>
-                  <object class="GtkImage">
-                    <property name="icon_name">view-more-symbolic</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child type="end">
-              <object class="GtkToggleButton" id="show_formatting_button">
-                <property name="action_name">edt.show-formatting</property>
-                <property name="tooltip_text" translatable="yes">Show formatting toolbar</property>
-                <child>
-                  <object class="GtkImage">
-                    <property name="icon_name">format-toolbar-toggle-symbolic</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child type="end">
-              <object class="GtkMenuButton" id="select_dictionary_button">
-                <property name="tooltip_text" translatable="yes">Select spell checking languages</property>
-                <property name="icon_name">tools-check-spelling-symbolic</property>
               </object>
             </child>
           </object>
         </child>
       </object>
-    </child>
+    </property>
   </template>
 
   <menu id="font_menu">

@@ -381,6 +381,14 @@ public class Application.Client : Adw.Application {
         Composer.Editor.add_accelerators(this);
         Composer.Widget.add_accelerators(this);
         Dialogs.ProblemDetailsDialog.add_accelerators(this);
+        this.window_added.connect((window) => {
+                // GTK adds its own controller for accelerators after
+                // this, which needs to come after ours
+                GLib.Idle.add(() => {
+                        Util.Gtk.add_focus_accelerators(window, this);
+                        return GLib.Source.REMOVE;
+                    });
+            });
 
         // Manually place a hold on the application otherwise the
         // application will exit when the async call to
