@@ -244,6 +244,18 @@
             <property name="action">action(win.down-conversation)</property>
           </object>
         </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">grave</property>
+            <property name="action">action(win.next-inbox-category)</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkShortcut">
+            <property name="trigger">asciitilde</property>
+            <property name="action">action(win.previous-inbox-category)</property>
+          </object>
+        </child>
       </object>
     </child>
 

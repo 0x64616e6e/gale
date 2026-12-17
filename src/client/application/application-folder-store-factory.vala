@@ -320,7 +320,7 @@ internal class Application.FolderStoreFactory : Geary.BaseObject {
     private void on_folder_selected(GLib.Object object, GLib.ParamSpec param) {
         var main = object as MainWindow;
         if (main != null) {
-            Geary.Folder? selected = main.selected_folder;
+            Geary.Folder? selected = main.selected_actual_folder;
             if (selected != null) {
                 var plugin = to_plugin_folder(selected);
                 if (plugin != null) {

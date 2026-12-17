@@ -52,6 +52,30 @@ toastoverlay.narrow toast {
   margin-bottom: 60px;
 }
 
+inbox-category-bar {
+  padding: 0 6px 6px 6px;
+}
+
+/* Smaller than usual, for more of the names to fit */
+inbox-category-bar toggle-group > toggle {
+  min-width: 18px;
+  min-height: 24px;
+  padding: 3px 7px;
+}
+
+inbox-category-bar toggle-group > separator.vertical {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+inbox-category-bar label {
+  font-size: 0.82em;
+}
+
+inbox-category-bar label.count {
+  opacity: 0.7;
+}
+
 /* Conversation List */
 row.conversation-list {
   padding: 8px 10px;

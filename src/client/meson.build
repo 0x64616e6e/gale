@@ -61,6 +61,7 @@ client_vala_sources = files(
   'components/components-inspector-error-view.vala',
   'components/components-inspector-log-view.vala',
   'components/components-inspector-system-view.vala',
+  'components/components-inbox-category-bar.vala',
   'components/components-label-chip.vala',
   'components/components-label-color-popover.vala',
   'components/components-label-dot.vala',

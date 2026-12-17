@@ -23,6 +23,8 @@ public class Application.MainWindow :
     public const string ACTION_MARK_AS_STARRED = "mark-conversation-starred";
     public const string ACTION_MARK_AS_UNREAD = "mark-conversation-unread";
     public const string ACTION_MARK_AS_UNSTARRED = "mark-conversation-unstarred";
+    public const string ACTION_NEXT_INBOX_CATEGORY = "next-inbox-category";
+    public const string ACTION_PREVIOUS_INBOX_CATEGORY = "previous-inbox-category";
     public const string ACTION_REPLY_ALL_CONVERSATION = "reply-all-conversation";
     public const string ACTION_REPLY_CONVERSATION = "reply-conversation";
     public const string ACTION_SEARCH = "search";
@@ -48,6 +50,8 @@ public class Application.MainWindow :
         { ACTION_SELECT_ALL, on_select_all },
         { ACTION_CANCEL_SELECTION, on_cancel_selection },
         { ACTION_SELECT_INBOX, on_select_inbox, "i" },
+        { ACTION_NEXT_INBOX_CATEGORY, on_next_inbox_category },
+        { ACTION_PREVIOUS_INBOX_CATEGORY, on_previous_inbox_category },
 
         // Message actions
         { ACTION_REPLY_CONVERSATION, on_reply_conversation },
@@ -134,6 +138,21 @@ public class Application.MainWindow :
     /** Currently selected folder, null if none selected */
     public Geary.Folder? selected_folder { get; private set; default = null; }
 
+    /**
+     * The folder that is selected in the folder list, null if none.
+     *
+     * This is the same as {@link selected_folder} except when that is a
+     * category of an inbox. Use this for anything that only depends on
+     * which folder is being looked at.
+     */
+    public Geary.Folder? selected_actual_folder {
+        owned get {
+            return Geary.InboxCategoryFolder.get_actual_folder(
+                this.selected_folder
+            );
+        }
+    }
+
     /** Conversations for the current folder, null if none selected */
     public Geary.App.ConversationMonitor? conversations {
         get; private set; default = null;
@@ -218,6 +237,8 @@ public class Application.MainWindow :
     public Components.InfoBarStack conversation_list_info_bars {
         get; private set; default = new Components.InfoBarStack(PRIORITY_QUEUE);
     }
+
+    private Components.InboxCategoryBar inbox_category_bar = new Components.InboxCategoryBar();
 
     private Controller controller;
 
@@ -381,7 +402,7 @@ public class Application.MainWindow :
         AccountContext? account = get_selected_account_context();
         FolderContext? folder = (
             account != null && this.selected_folder != null
-            ? account.get_folder(this.selected_folder)
+            ? account.get_folder(this.selected_actual_folder)
             : null
         );
         string title = _("Geary");
@@ -432,14 +453,16 @@ public class Application.MainWindow :
             // i.e. "Inbox (42)" except for Drafts and Outbox, where
             // we show total count
             int count;
+            Geary.FolderProperties properties =
+                this.selected_actual_folder.properties;
             switch (this.selected_folder.used_as) {
             case DRAFTS:
             case OUTBOX:
-                count = this.selected_folder.properties.email_total;
+                count = properties.email_total;
                 break;
 
             default:
-                count = this.selected_folder.properties.email_unread;
+                count = properties.email_unread;
                 break;
             }
 
@@ -589,7 +612,7 @@ public class Application.MainWindow :
 
             if (this.selected_folder != null) {
                 this.progress_monitor.remove(this.selected_folder.opening_monitor);
-                this.selected_folder.properties.notify.disconnect(update_headerbar);
+                this.selected_actual_folder.properties.notify.disconnect(update_headerbar);
                 this.selected_folder = null;
             }
             if (this.conversations != null) {
@@ -606,6 +629,7 @@ public class Application.MainWindow :
 
             select_account(to_select != null ? to_select.account : null);
             this.selected_folder = to_select;
+            this.inbox_category_bar.show_folder(to_select);
 
             // Ensure that the folder is selected in the UI if
             // this was called by something other than the
@@ -617,7 +641,7 @@ public class Application.MainWindow :
                 if (is_interactive ||
                     (to_select.used_as != INBOX ||
                      !this.folder_list.select_inbox(to_select.account))) {
-                    this.folder_list.select_folder(to_select);
+                    this.folder_list.select_folder(this.selected_actual_folder);
                 }
             } else {
                 this.folder_list.deselect_folder();
@@ -641,7 +665,7 @@ public class Application.MainWindow :
 
             if (to_select != null) {
                 this.progress_monitor.add(to_select.opening_monitor);
-                to_select.properties.notify.connect(update_headerbar);
+                this.selected_actual_folder.properties.notify.connect(update_headerbar);
 
                 this.conversations = new Geary.App.ConversationMonitor(
                     to_select,
@@ -706,9 +730,22 @@ public class Application.MainWindow :
     }
 
     /** Selects the given account, folder and email. */
-    public async void show_email(Geary.Folder location,
+    public async void show_email(Geary.Folder folder,
                                  Gee.Collection<Geary.EmailIdentifier> to_show,
                                  bool is_interactive) {
+        Geary.Folder location = folder;
+        var category = this.selected_folder as Geary.InboxCategoryFolder;
+        if (category != null && category.inbox == folder) {
+            // Stay in the current category of the inbox if possible
+            try {
+                var found = yield category.contains_identifiers(to_show);
+                if (found.size == to_show.size) {
+                    location = category;
+                }
+            } catch (GLib.Error err) {
+                debug("Error looking for email in category: %s", err.message);
+            }
+        }
         bool show_viewer = is_interactive || this.is_conversation_viewer_shown;
         bool inhibit_autoselect = (location != this.selected_folder);
         yield select_folder(location, is_interactive, inhibit_autoselect);
@@ -871,7 +908,7 @@ public class Application.MainWindow :
             if (to_select == null) {
                 var account = get_selected_account_context();
                 if (account != null) {
-                    to_select = account.inbox;
+                    to_select = get_preferred_folder(account.inbox);
                 }
 
             }
@@ -893,7 +930,7 @@ public class Application.MainWindow :
 
     internal bool select_first_inbox(bool is_interactive) {
         bool success = false;
-        Geary.Folder? inbox = get_first_inbox();
+        Geary.Folder? inbox = get_preferred_folder(get_first_inbox());
         if (inbox != null) {
             this.select_folder.begin(inbox, is_interactive);
             success = true;
@@ -1004,7 +1041,7 @@ public class Application.MainWindow :
                                 bool update_selecton) {
         foreach (var context in to_remove) {
             Geary.Folder folder = context.folder;
-            if (this.selected_folder == folder) {
+            if (this.selected_actual_folder == folder) {
                 var account = get_selected_account_context();
                 if (account != null) {
                     this.select_folder.begin(account.inbox, true);
@@ -1039,6 +1076,34 @@ public class Application.MainWindow :
             debug("Error getting inbox for first account");
         }
         return inbox;
+    }
+
+    /**
+     * Returns the part of a folder that should be shown when opened.
+     *
+     * For an inbox, this is the category that was last chosen for its
+     * account. Any other folder is returned as it is.
+     */
+    private Geary.Folder? get_preferred_folder(Geary.Folder? folder) {
+        if (folder == null || folder.used_as != INBOX) {
+            return folder;
+        }
+        if (this.selected_actual_folder == folder) {
+            // Already open
+            return this.selected_folder;
+        }
+        string? id = this.application.config.get_inbox_category(
+            folder.account.information.id
+        );
+        if (id != null) {
+            foreach (var category in
+                     Components.InboxCategoryBar.list_categories(folder.account)) {
+                if (Components.InboxCategoryBar.get_category_id(category.category) == id) {
+                    return category;
+                }
+            }
+        }
+        return folder;
     }
 
     private void load_config(Configuration config) {
@@ -1128,6 +1193,15 @@ public class Application.MainWindow :
         this.conversation_list_toolbar_view.add_top_bar(
             this.conversation_list_info_bars
         );
+
+        // Inbox categories
+        this.inbox_category_bar.folder_chosen.connect(on_inbox_category_chosen);
+        this.inbox_category_bar.notify["has-categories"].connect(
+            on_has_inbox_categories_changed
+        );
+        this.conversation_list_toolbar_view.add_top_bar(this.inbox_category_bar);
+        on_has_inbox_categories_changed();
+        add_inbox_category_shortcuts();
 
         this.conversation_list_view = new ConversationList.View(this.application.config);
         this.conversation_list_view.mark_conversations.connect(on_mark_conversations);
@@ -2211,14 +2285,18 @@ public class Application.MainWindow :
         update_command_actions();
         EmailCommand? email = command as EmailCommand;
         if (email != null) {
+            Geary.Folder location = email.location;
+            if (this.selected_folder ==
+                Geary.InboxCategoryFolder.get_actual_folder(location)) {
+                // Any category is also part of the whole inbox
+                location = this.selected_folder;
+            }
             if (email.conversations.size > 1) {
                 this.show_conversations.begin(
-                    email.location, email.conversations, false
+                    location, email.conversations, false
                 );
             } else {
-                this.show_email.begin(
-                    email.location, email.email, false
-                );
+                this.show_email.begin(location, email.email, false);
             }
         }
         Adw.Toast? toast = null;
@@ -2322,7 +2400,82 @@ public class Application.MainWindow :
     }
 
     private void on_folder_selected(Geary.Folder? folder) {
+        this.select_folder.begin(get_preferred_folder(folder), true);
+    }
+
+    private void on_inbox_category_chosen(Geary.Folder folder) {
+        var category = folder as Geary.InboxCategoryFolder;
+        this.application.config.set_inbox_category(
+            folder.account.information.id,
+            category != null
+            ? Components.InboxCategoryBar.get_category_id(category.category)
+            : null
+        );
+        // As when selecting another folder
+        close_composer.begin(false);
         this.select_folder.begin(folder, true);
+    }
+
+    private void on_has_inbox_categories_changed() {
+        bool has_categories = this.inbox_category_bar.has_categories;
+        this.inbox_category_bar.visible = has_categories;
+        get_window_action(ACTION_NEXT_INBOX_CATEGORY).set_enabled(
+            has_categories
+        );
+        get_window_action(ACTION_PREVIOUS_INBOX_CATEGORY).set_enabled(
+            has_categories
+        );
+    }
+
+    /**
+     * Adds the shortcuts for changing category.
+     *
+     * These are handled first since scrolled windows use the same ones
+     * for moving the focus out of them. That is left alone in composers.
+     */
+    private void add_inbox_category_shortcuts() {
+        var controller = new Gtk.ShortcutController();
+        controller.propagation_phase = CAPTURE;
+        controller.add_shortcut(
+            new_inbox_category_shortcut("<Control>Tab|<Control>KP_Tab", 1)
+        );
+        controller.add_shortcut(
+            new_inbox_category_shortcut(
+                "<Control><Shift>Tab|<Control><Shift>ISO_Left_Tab|<Control><Shift>KP_Tab",
+                -1
+            )
+        );
+        ((Gtk.Widget) this).add_controller(controller);
+    }
+
+    private Gtk.Shortcut new_inbox_category_shortcut(string trigger, int step) {
+        return new Gtk.Shortcut(
+            Gtk.ShortcutTrigger.parse_string(trigger),
+            new Gtk.CallbackAction(() => {
+                if (!this.inbox_category_bar.has_categories ||
+                    (this.focus_widget != null &&
+                     this.focus_widget.get_ancestor(typeof(Composer.Widget)) != null)) {
+                    return Gdk.EVENT_PROPAGATE;
+                }
+                choose_next_inbox_category(step);
+                return Gdk.EVENT_STOP;
+            })
+        );
+    }
+
+    private void on_next_inbox_category() {
+        choose_next_inbox_category(1);
+    }
+
+    private void on_previous_inbox_category() {
+        choose_next_inbox_category(-1);
+    }
+
+    private void choose_next_inbox_category(int step) {
+        // Going somewhere that can't be seen would be surprising
+        if (this.is_conversation_list_shown) {
+            this.inbox_category_bar.choose_next(step);
+        }
     }
 
     private void on_select_inbox(SimpleAction action, Variant? parameter) {
@@ -2334,7 +2487,7 @@ public class Application.MainWindow :
                 if (account_number < accounts.size) {
                     Geary.Account account = accounts.to_array()[account_number];
                     Geary.Folder inbox = account.get_special_folder(INBOX);
-                    this.select_folder.begin(inbox, true);
+                    this.select_folder.begin(get_preferred_folder(inbox), true);
                 }
             } catch (GLib.Error error) {
                 debug("Error getting accounts");

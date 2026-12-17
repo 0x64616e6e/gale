@@ -21,6 +21,7 @@ public class Application.Configuration : Geary.BaseObject {
     public const string DISPLAY_PREVIEW_KEY = "display-preview";
     public const string UNSET_HTML_COLORS = "unset-html-colors";
     public const string FORMATTING_TOOLBAR_VISIBLE = "formatting-toolbar-visible";
+    public const string INBOX_CATEGORIES_KEY = "inbox-categories";
     public const string OPTIONAL_PLUGINS = "optional-plugins";
     public const string SEARCH_STRATEGY_KEY = "search-strategy";
     public const string SINGLE_KEY_SHORTCUTS = "single-key-shortcuts";
@@ -192,6 +193,30 @@ public class Application.Configuration : Geary.BaseObject {
     /** Sets the saved size of the composer window. */
     public void set_composer_window_size(int[] value) {
         this.settings.set_value(COMPOSER_WINDOW_SIZE_KEY, value);
+    }
+
+    /**
+     * Returns the inbox category last chosen for an account, if any.
+     */
+    public string? get_inbox_category(string account_id) {
+        string? category = null;
+        this.settings.get_value(INBOX_CATEGORIES_KEY).lookup(
+            account_id, "s", out category
+        );
+        return category;
+    }
+
+    /** Saves an account's inbox category, null is for the whole inbox. */
+    public void set_inbox_category(string account_id, string? category) {
+        var updated = new GLib.VariantDict(
+            this.settings.get_value(INBOX_CATEGORIES_KEY)
+        );
+        if (category != null) {
+            updated.insert_value(account_id, category);
+        } else {
+            updated.remove(account_id);
+        }
+        this.settings.set_value(INBOX_CATEGORIES_KEY, updated.end());
     }
 
     /** Returns list of trusted domains for which images loading is allowed. */

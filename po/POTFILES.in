@@ -48,6 +48,7 @@ src/client/components/components-in-app-notification.vala
 src/client/components/components-info-bar-stack.vala
 src/client/components/components-info-bar.vala
 src/client/components/components-inspector.vala
+src/client/components/components-inbox-category-bar.vala
 src/client/components/components-label-chip.vala
 src/client/components/components-label-color-popover.vala
 src/client/components/components-label-dot.vala

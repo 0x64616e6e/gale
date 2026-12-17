@@ -441,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.error(501, "Not faked: %s %s" % (method, "/".join(parts)))
 
 
-def populate():
+def populate(more_mail=False):
     now = time.time()
     hour, day = 3600, 86400
     work = ACCOUNTS["robin@example.com"] = Account("robin@example.com", "Robin Example")
@@ -532,6 +532,34 @@ def populate():
             "the preview has something to show.\n\nBest,\n%s" % (i + 1, who),
             ["INBOX", P] + (["UNREAD"] if i % 5 == 0 else []) +
             ([receipts] if i % 7 == 0 else []) + (["STARRED"] if i % 11 == 3 else []))
+    # More than one page (50 conversations) of some categories. This takes
+    # a while to sync, so only do it if asked to.
+    for label, count, every, senders, titles in (
+            (M, 110, 0.4, ["Kettle & Co <news@shop.example>",
+                           "Cinema Club <hello@cinema.example>",
+                           "Garden Supplies <offers@garden.example>"],
+             ["Weekend offers", "New this week", "Last chance to save", "Members' evening"]),
+            (U, 60, 0.7, ["Build Bot <ci@example.net>",
+                          "Parcel Service <tracking@parcels.example>",
+                          "City Power <billing@power.example>"],
+             ["Build report", "Your parcel is on its way", "Your monthly statement"]),
+            (S, 25, 1.6, ["Photo Circle <notify@photos.example>",
+                          "Book Friends <hello@books.example>"],
+             ["New photos for you", "Somebody liked your review"]),
+            (F, 25, 1.7, ["Desktop List <list@lists.example>"],
+             ["[desktop] Weekly summary", "[desktop] Request for comments"])):
+        for i in range(count if more_mail else 0):
+            put(work, (2.2 + i * every) * day, senders[i % len(senders)],
+                "%s (%d)" % (titles[i % len(titles)], i + 1),
+                "This is automatic message number %d." % (i + 1),
+                ["INBOX", label] + (["UNREAD"] if i % 9 == 0 else []))
+    # A conversation in two categories
+    order = put(work, 50 * hour, "Parcel Service <tracking@parcels.example>",
+                "Question about your parcel", "We couldn't find your address.",
+                ["INBOX", U])
+    put(work, 49 * hour, "Yuki Sato <yuki@example.net>", "Re: Question about your parcel",
+        "I have told them where to find us.\n\nYuki", ["INBOX", P],
+        headers={"In-Reply-To": order["_msgid"], "References": order["_msgid"]})
     put(work, 3 * day, "Prince of Somewhere <prince@spam.example>", "You have won",
         "Please send your details.", ["SPAM", "UNREAD"])
     put(work, 4 * day, "Old News <old@example.net>", "Last year's calendar",
@@ -545,7 +573,9 @@ def populate():
 
 
 if __name__ == "__main__":
-    populate()
-    server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 0), Handler)
+    args = sys.argv[1:]
+    populate("--more-mail" in args)
+    ports = [int(a) for a in args if a.isdigit()]
+    server = ThreadingHTTPServer(("127.0.0.1", ports[0] if ports else 0), Handler)
     print(server.server_address[1], flush=True)
     server.serve_forever()

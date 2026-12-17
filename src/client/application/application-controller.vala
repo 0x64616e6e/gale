@@ -1546,8 +1546,10 @@ internal class Application.Controller :
     }
 
     /** Clears new message counts in notification plugin contexts. */
-    internal void clear_new_messages(Geary.Folder source,
+    internal void clear_new_messages(Geary.Folder location,
                                      Gee.Set<Geary.App.Conversation> visible) {
+        Geary.Folder source =
+            Geary.InboxCategoryFolder.get_actual_folder(location);
         foreach (MainWindow window in this.application.get_main_windows()) {
             window.folder_list.set_has_new(source, false);
         }
@@ -1677,6 +1679,22 @@ internal class Application.Controller :
         Gee.Collection<Geary.EmailIdentifier> messages =
             new Gee.LinkedList<Geary.EmailIdentifier>();
         foreach (Geary.App.Conversation conversation in conversations) {
+            var category = conversation.base_folder as Geary.InboxCategoryFolder;
+            if (category != null) {
+                // Messages of a conversation can be in different
+                // categories, but e.g. archiving only some of them
+                // would leave it in the inbox
+                foreach (Geary.Email email in
+                         conversation.get_emails(RECV_DATE_ASCENDING)) {
+                    if (conversation.is_in_base_folder(email.id) ||
+                        conversation.is_in_folder(
+                            email.id, category.inbox.path
+                        )) {
+                        messages.add(email.id);
+                    }
+                }
+                continue;
+            }
             foreach (Geary.Email email in
                      conversation.get_emails(RECV_DATE_ASCENDING, IN_FOLDER)) {
                 messages.add(email.id);
@@ -2060,7 +2078,9 @@ public abstract class Application.EmailCommand : Command {
         Gee.Collection<Geary.Folder> removed
     ) {
         return (
-            this.location in removed
+            Geary.InboxCategoryFolder.get_actual_folder(
+                this.location
+            ) in removed
             ? StateChangePolicy.REMOVE
             : StateChangePolicy.IGNORE
         );
@@ -2082,7 +2102,8 @@ public abstract class Application.EmailCommand : Command {
         Gee.Collection<Geary.EmailIdentifier> targets
     ) {
         StateChangePolicy ret = IGNORE;
-        if (this.location == location) {
+        if (Geary.InboxCategoryFolder.get_actual_folder(this.location) ==
+            Geary.InboxCategoryFolder.get_actual_folder(location)) {
             // Any removed email should have already been removed from
             // their conversations by the time we here, so just remove
             // any conversations that don't have any messages left.

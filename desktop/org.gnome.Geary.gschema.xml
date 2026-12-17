@@ -39,6 +39,13 @@
         <description>True if we should display a short preview of each message.</description>
       </key>
 
+    <key name="inbox-categories" type="a{sv}">
+        <default>{}</default>
+        <summary>Inbox category shown for each account</summary>
+        <description>The last inbox category chosen, by the id of the
+        account. Accounts showing their whole inbox are left out.</description>
+    </key>
+
     <key name="unset-html-colors" type="b">
       <default>false</default>
       <summary>Override colors in HTML emails</summary>

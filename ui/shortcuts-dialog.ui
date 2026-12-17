@@ -150,6 +150,18 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Next inbox category</property>
+            <property name="accelerator">&lt;Control&gt;Tab</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Previous inbox category</property>
+            <property name="accelerator">&lt;Control&gt;&lt;Shift&gt;Tab</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
             <property name="title" translatable="yes" context="shortcut window">Zoom in</property>
             <property name="accelerator">&lt;Control&gt;plus</property>
           </object>
@@ -390,6 +402,18 @@
           <object class="AdwShortcutsItem">
             <property name="title" translatable="yes" context="shortcut window">Select next conversation</property>
             <property name="accelerator">j</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Next inbox category</property>
+            <property name="accelerator">grave</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes" context="shortcut window">Previous inbox category</property>
+            <property name="accelerator">asciitilde</property>
           </object>
         </child>
       </object>

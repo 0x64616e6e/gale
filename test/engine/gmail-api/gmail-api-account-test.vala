@@ -1885,6 +1885,13 @@ class Geary.GmailApi.AccountTest : TestCase {
         var social = get_category(SOCIAL);
         assert_true(primary.category == InboxCategory.PRIMARY);
         assert_true(primary.inbox == get_folder("INBOX"));
+        assert_true(
+            InboxCategoryFolder.get_actual_folder(primary) == primary.inbox
+        );
+        assert_true(
+            InboxCategoryFolder.get_actual_folder(primary.inbox) == primary.inbox
+        );
+        assert_null(InboxCategoryFolder.get_actual_folder(null));
         assert_equal<int?>(primary.used_as, Geary.Folder.SpecialUse.INBOX);
         assert_false(primary.path.equal_to(primary.inbox.path));
         assert_true(this.account.get_folder(primary.path) == primary);
