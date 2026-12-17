@@ -79,7 +79,7 @@ internal class ConversationInvitationCard : Adw.Bin, Geary.BaseInterface {
         this.config = config;
         this.cancellable = cancellable;
 
-        this.addresses = account.information.sender_mailboxes;
+        this.addresses = Util.Email.list_senders(account);
         this.attendee = invitation.find_attendee(this.addresses);
         if (this.attendee != null) {
             this.response = this.attendee.response;

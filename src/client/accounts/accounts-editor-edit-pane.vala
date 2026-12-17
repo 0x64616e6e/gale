@@ -37,6 +37,10 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
 
     [GtkChild] private unowned Adw.PreferencesGroup signature_group;
 
+    [GtkChild] private unowned Gtk.ListBox service_signature_list;
+
+    [GtkChild] private unowned Adw.SwitchRow service_signature_row;
+
     private SignatureWebView signature_preview;
     // The signature as last loaded or committed, null if still loading
     private string? signature_html = null;
@@ -117,6 +121,11 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
         this.signature_group.add(this.signature_preview);
         this.signature_preview.load_html(
             Geary.HTML.smart_escape(account.signature)
+        );
+        this.service_signature_list.visible = account.should_use_gmail_api;
+        update_service_signature();
+        this.service_signature_row.notify["active"].connect(
+            on_service_signature_changed
         );
 
         if (!(account.prefetch_period_days in this.prefetch_periods)) {
@@ -289,7 +298,29 @@ internal class Accounts.EditorEditPane : EditorPane, AccountPane, CommandPane {
         }
     }
 
+    private void update_service_signature() {
+        // The account's own signature is always preferred
+        bool is_active = (
+            this.account.should_use_gmail_api &&
+            this.account.use_service_signature &&
+            !this.account.use_signature
+        );
+        this.signature_preview.visible = !is_active;
+        this.service_signature_row.active = is_active;
+    }
+
+    private void on_service_signature_changed() {
+        bool is_active = this.service_signature_row.active;
+        if (is_active == this.signature_preview.visible) {
+            this.commands.execute.begin(
+                new ServiceSignatureCommand(this.account, is_active),
+                this.op_cancellable
+            );
+        }
+    }
+
     private void on_account_changed() {
+        update_service_signature();
         update_display_name();
         update_prefetch_period();
     }
@@ -664,6 +695,57 @@ internal class Accounts.SignatureChangedCommand : Application.Command {
 
     private inline void update_account_signature(string sig, bool enabled) {
         this.account.signature = sig;
+        this.account.use_signature = enabled;
+        this.account.changed();
+    }
+
+}
+
+
+internal class Accounts.ServiceSignatureCommand : Application.Command {
+
+
+    private Geary.AccountInformation account;
+
+    private bool old_service_enabled;
+    private bool old_enabled;
+
+    private bool new_service_enabled;
+    private bool new_enabled;
+
+
+    public ServiceSignatureCommand(Geary.AccountInformation account,
+                                   bool enable) {
+        this.account = account;
+
+        this.old_service_enabled = account.use_service_signature;
+        this.old_enabled = account.use_signature;
+
+        this.new_service_enabled = enable;
+        this.new_enabled = (
+            !enable && !Geary.String.is_empty_or_whitespace(
+                Geary.HTML.html_to_text(
+                    Geary.HTML.smart_escape(account.signature)
+                )
+            )
+        );
+
+        // Translators: Label used as the undo tooltip after changing
+        // whether the signature from Gmail is used for an account
+        this.undo_label = _("Undo signature changes");
+    }
+
+    public async override void execute(GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        update_account(this.new_service_enabled, this.new_enabled);
+    }
+
+    public async override void undo(GLib.Cancellable? cancellable) {
+        update_account(this.old_service_enabled, this.old_enabled);
+    }
+
+    private void update_account(bool service_enabled, bool enabled) {
+        this.account.use_service_signature = service_enabled;
         this.account.use_signature = enabled;
         this.account.changed();
     }

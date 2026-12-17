@@ -31,6 +31,9 @@ public class Util.Email.Test : TestCase {
         add_test("text_op_multiple_me_terms", text_op_multiple_me_terms);
         add_test("boolean_op_terms", boolean_op_terms);
         add_test("invalid_op_terms", invalid_op_terms);
+        add_test("merge_senders", merge_senders_test);
+        add_test("default_sender", default_sender);
+        add_test("sender_for_reply", sender_for_reply);
     }
 
     public override void set_up() {
@@ -46,6 +49,156 @@ public class Util.Email.Test : TestCase {
     public override void tear_down() {
         this.config = null;
         this.account = null;
+    }
+
+    public void merge_senders_test() throws GLib.Error {
+        this.account.append_sender(
+            new Geary.RFC822.MailboxAddress(null, "Alias@example.com")
+        );
+        var merged = merge_senders(
+            this.account.sender_mailboxes, new_service_senders()
+        );
+        assert_equal<int?>(merged.size, 3);
+        // Own name wins, missing ones are taken from the service
+        assert_equal(merged[0].to_rfc822_string(), "test <test@example.com>");
+        assert_equal(
+            merged[1].to_rfc822_string(), "Service Alias <Alias@example.com>"
+        );
+        assert_equal(
+            merged[2].to_rfc822_string(), "Support <support@example.net>"
+        );
+
+        // Not supported by the service
+        merged = merge_senders(
+            this.account.sender_mailboxes,
+            Gee.List.empty<Geary.SendAsAddress>()
+        );
+        assert_equal<int?>(merged.size, 2);
+        assert_null(merged[1].name);
+    }
+
+    public void default_sender() throws GLib.Error {
+        var service = new_service_senders();
+        assert_equal(
+            choose_default_sender(
+                merge_senders(this.account.sender_mailboxes, service), service
+            ).address,
+            "support@example.net"
+        );
+
+        // The user's order is more important
+        this.account.insert_sender(
+            0, new Geary.RFC822.MailboxAddress(null, "alias@example.com")
+        );
+        assert_equal(
+            choose_default_sender(
+                merge_senders(this.account.sender_mailboxes, service), service
+            ).address,
+            "alias@example.com"
+        );
+
+        assert_equal(
+            choose_default_sender(
+                this.account.sender_mailboxes,
+                Gee.List.empty<Geary.SendAsAddress>()
+            ).address,
+            "alias@example.com"
+        );
+    }
+
+    public void sender_for_reply() throws GLib.Error {
+        var senders = merge_senders(
+            this.account.sender_mailboxes, new_service_senders()
+        );
+        senders.add(new Geary.RFC822.MailboxAddress(null, "a.person@gmail.com"));
+
+        assert_equal(
+            find_for_reply(senders, "x@example.org, ALIAS@example.com", null),
+            "alias@example.com"
+        );
+        assert_equal(
+            find_for_reply(senders, "x@example.org", "support@example.net"),
+            "support@example.net"
+        );
+        // Any exact match is better than others
+        assert_equal(
+            find_for_reply(
+                senders, "test+shop@example.com", "support@example.net"
+            ),
+            "support@example.net"
+        );
+        assert_equal(
+            find_for_reply(senders, "support+shop@example.net", null),
+            "support@example.net"
+        );
+        assert_equal(
+            find_for_reply(senders, "aperson+x@googlemail.com", null),
+            "a.person@gmail.com"
+        );
+        assert_equal(
+            find_for_reply(
+                senders, "list@example.org", null, "alias@example.com"
+            ),
+            "alias@example.com"
+        );
+        // Dots matter elsewhere
+        assert_null(find_for_reply(senders, "al.ias@example.com", null));
+        assert_null(find_for_reply(senders, "list@example.org", null));
+        assert_null(find_for_reply(senders, null, null));
+    }
+
+    private string? find_for_reply(
+        Gee.List<Geary.RFC822.MailboxAddress> senders,
+        string? to,
+        string? cc,
+        string? delivered_to = null
+    ) throws GLib.Error {
+        var email = new_email(
+            new Geary.RFC822.MailboxAddress(null, "from@example.org"),
+            null,
+            null
+        );
+        email.set_receivers(
+            (to != null)
+            ? new Geary.RFC822.MailboxAddresses.from_rfc822_string(to) : null,
+            (cc != null)
+            ? new Geary.RFC822.MailboxAddresses.from_rfc822_string(cc) : null,
+            null
+        );
+        if (delivered_to != null) {
+            email.set_message_header(
+                new Geary.RFC822.Header(
+                    new Geary.Memory.StringBuffer(
+                        "Delivered-To: %s\r\n\r\n".printf(delivered_to)
+                    )
+                )
+            );
+        }
+        Geary.RFC822.MailboxAddress? sender = find_sender_for_reply(
+            senders, email
+        );
+        return sender != null ? sender.address : null;
+    }
+
+    private Gee.List<Geary.SendAsAddress> new_service_senders() {
+        return new Gee.ArrayList<Geary.SendAsAddress>.wrap({
+            new Geary.SendAsAddress(
+                new Geary.RFC822.MailboxAddress("Service", "TEST@example.com"),
+                null, true, false
+            ),
+            new Geary.SendAsAddress(
+                new Geary.RFC822.MailboxAddress(
+                    "Service Alias", "alias@example.com"
+                ),
+                null, false, false
+            ),
+            new Geary.SendAsAddress(
+                new Geary.RFC822.MailboxAddress(
+                    "Support", "support@example.net"
+                ),
+                null, false, true
+            )
+        });
     }
 
     public void null_originator() throws GLib.Error {

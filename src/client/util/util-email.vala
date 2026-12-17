@@ -98,7 +98,161 @@ namespace Util.Email {
     }
 
     /**
-     * Returns a shortened recipient list suitable for display.
+     * Returns the addresses a service allows an account to send from.
+     *
+     * This is empty if the service doesn't provide them.
+     */
+    public Gee.List<Geary.SendAsAddress>
+        list_service_senders(Geary.Account account) {
+        var send_as = account as Geary.AccountSupport.SendAs;
+        return (send_as != null)
+            ? send_as.list_send_as_addresses()
+            : Gee.List.empty<Geary.SendAsAddress>();
+    }
+
+    /**
+     * Returns all mailboxes email can be sent from by an account.
+     *
+     * These are the ones from its settings, followed by others from
+     * the service.
+     */
+    public Gee.List<Geary.RFC822.MailboxAddress>
+        list_senders(Geary.Account account) {
+        return merge_senders(
+            account.information.sender_mailboxes,
+            list_service_senders(account)
+        );
+    }
+
+    internal Gee.List<Geary.RFC822.MailboxAddress>
+        merge_senders(Gee.List<Geary.RFC822.MailboxAddress> own,
+                      Gee.List<Geary.SendAsAddress> service) {
+        var merged = new Gee.ArrayList<Geary.RFC822.MailboxAddress>();
+        foreach (var mailbox in own) {
+            // Use the name from the settings, if there is one
+            if (!mailbox.has_distinct_name()) {
+                foreach (var sender in service) {
+                    if (sender.mailbox.equal_to(mailbox) &&
+                        sender.mailbox.has_distinct_name()) {
+                        mailbox = new Geary.RFC822.MailboxAddress(
+                            sender.mailbox.name, mailbox.address
+                        );
+                        break;
+                    }
+                }
+            }
+            if (!merged.contains(mailbox)) {
+                merged.add(mailbox);
+            }
+        }
+        foreach (var sender in service) {
+            if (!merged.contains(sender.mailbox)) {
+                merged.add(sender.mailbox);
+            }
+        }
+        return merged;
+    }
+
+    /** Returns the mailbox new email from an account is sent from. */
+    public Geary.RFC822.MailboxAddress
+        get_default_sender(Geary.Account account) {
+        return choose_default_sender(
+            list_senders(account), list_service_senders(account)
+        );
+    }
+
+    internal Geary.RFC822.MailboxAddress
+        choose_default_sender(Gee.List<Geary.RFC822.MailboxAddress> senders,
+                              Gee.List<Geary.SendAsAddress> service) {
+        // If something else than the main address is the first one in
+        // the settings then this is what the user wants, regardless of
+        // what the service says
+        bool is_service_first = service.any_match(
+            (sender) => sender.is_primary && sender.mailbox.equal_to(senders[0])
+        );
+        if (is_service_first) {
+            foreach (var sender in service) {
+                if (sender.is_default) {
+                    foreach (var mailbox in senders) {
+                        if (mailbox.equal_to(sender.mailbox)) {
+                            return mailbox;
+                        }
+                    }
+                }
+            }
+        }
+        return senders[0];
+    }
+
+    /**
+     * Returns the sender an email was sent to, for replying to it.
+     *
+     * Returns null if the email doesn't say so, e.g. when received
+     * from a mailing list.
+     */
+    public Geary.RFC822.MailboxAddress?
+        find_sender_for_reply(Gee.List<Geary.RFC822.MailboxAddress> senders,
+                              Geary.Email email) {
+        Geary.RFC822.MailboxAddresses?[] referred = {
+            email.to, email.cc, email.bcc,
+            // Might be one sent by the account itself
+            email.from
+        };
+        if (email.header != null) {
+            // Helps if it was sent using Bcc, or via a mailing list
+            string? delivered_to = email.header.get_header("Delivered-To");
+            if (delivered_to != null) {
+                try {
+                    referred += new Geary.RFC822.MailboxAddresses.from_rfc822_string(
+                        delivered_to
+                    );
+                } catch (Geary.RFC822.Error err) {
+                    debug("Invalid Delivered-To header: %s", err.message);
+                }
+            }
+        }
+
+        foreach (var addresses in referred) {
+            if (addresses != null) {
+                foreach (var sender in senders) {
+                    if (addresses.contains_normalized(sender.address)) {
+                        return sender;
+                    }
+                }
+            }
+        }
+        foreach (var addresses in referred) {
+            if (addresses != null) {
+                foreach (var sender in senders) {
+                    string expected = get_delivery_address(sender);
+                    foreach (var address in addresses) {
+                        if (get_delivery_address(address) == expected) {
+                            return sender;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Returns the address variants of an address are delivered to. */
+    private string get_delivery_address(Geary.RFC822.MailboxAddress address) {
+        string mailbox = address.mailbox.casefold();
+        string domain = address.domain.casefold();
+        int tag = mailbox.index_of_char('+');
+        if (tag > 0) {
+            mailbox = mailbox.substring(0, tag);
+        }
+        if (domain == "gmail.com" || domain == "googlemail.com") {
+            mailbox = mailbox.replace(".", "");
+            domain = "gmail.com";
+        }
+        return "%s@%s".printf(mailbox, domain);
+    }
+
+    /**
+     * Returns the subject for an email stripped of prefixes. suitable for display.
      *
      * This is useful in case there are a lot of recipients, or there
      * is little room for the display.
