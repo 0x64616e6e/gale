@@ -149,6 +149,7 @@ src/engine/api/geary-abstract-local-folder.vala
 src/engine/api/geary-account-information.vala
 src/engine/api/geary-account-supports-inbox-categories.vala
 src/engine/api/geary-account-supports-labels.vala
+src/engine/api/geary-account-supports-remote-search.vala
 src/engine/api/geary-account-supports-send-as.vala
 src/engine/api/geary-account.vala
 src/engine/api/geary-aggregated-folder-properties.vala

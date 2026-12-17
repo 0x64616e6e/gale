@@ -13,7 +13,7 @@
  */
 internal class Geary.GmailApi.Account : Geary.Account,
     AccountSupport.InboxCategories, AccountSupport.Labels,
-    AccountSupport.SendAs {
+    AccountSupport.RemoteSearch, AccountSupport.SendAs {
 
 
     private static GLib.VariantType email_id_type = new GLib.VariantType(
@@ -431,6 +431,44 @@ internal class Geary.GmailApi.Account : Geary.Account,
         return yield this.local.search_async(
             query, limit, offset, folder_blacklist, search_ids, cancellable
         );
+    }
+
+    /** {@inheritDoc} */
+    public bool can_search_remote(SearchQuery query) {
+        return (
+            this.is_online &&
+            this.information.prefetch_period_days >= 0 &&
+            to_gmail_query(query) != null
+        );
+    }
+
+    /** {@inheritDoc} */
+    public async void fetch_matching_email(SearchQuery query,
+                                           int count,
+                                           string? page,
+                                           GLib.Cancellable? cancellable,
+                                           out string? next_page)
+        throws GLib.Error {
+        next_page = null;
+        string? gmail_query = to_gmail_query(query);
+        if (gmail_query != null) {
+            next_page = yield this.synchronizer.fetch_matching(
+                gmail_query, count, page,
+                // Not searched by default, see App.SearchFolder
+                !query.get_folder_terms(false).is_empty,
+                cancellable
+            );
+        }
+    }
+
+    private string? to_gmail_query(SearchQuery query) {
+        return Search.to_query(query.expression, (path) => {
+                Folder? folder = this.api_folders.get(path);
+                if (folder == null || folder.label_id == null) {
+                    return null;
+                }
+                return this.labels.get(folder.label_id);
+            });
     }
 
     /** {@inheritDoc} */

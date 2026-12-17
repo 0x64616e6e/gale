@@ -2508,6 +2508,57 @@ internal class Geary.GmailApi.Synchronizer : BaseObject, Logging.Source {
         return now_there - already_there;
     }
 
+    /**
+     * Downloads mail found by a Gmail search that isn't stored yet.
+     *
+     * Only looks for mail from before the download window, since the
+     * rest gets downloaded anyway. Returns the token for the next page
+     * of results, or null if there are no more.
+     */
+    public async string? fetch_matching(string query,
+                                        int count,
+                                        string? page,
+                                        bool include_spam_trash,
+                                        GLib.Cancellable? cancellable)
+        throws GLib.Error {
+        int days = this.account.information.prefetch_period_days;
+        string[] params = {
+            "maxResults", count.to_string(),
+            "includeSpamTrash", include_spam_trash.to_string(),
+            "q", query + " " + before_query(days)
+        };
+        if (page != null) {
+            params += "pageToken";
+            params += page;
+        }
+        Json.Node? root = yield this.client.call(
+            "GET", "messages", params, null, cancellable
+        );
+        string? next_page = null;
+        var ids = new Gee.ArrayList<string>();
+        if (root != null && root.get_node_type() == Json.NodeType.OBJECT) {
+            Json.Object obj = root.get_object();
+            if (obj.has_member("messages")) {
+                foreach (var node in obj.get_array_member("messages").get_elements()) {
+                    ids.add(node.get_object().get_string_member("id"));
+                }
+            }
+            if (obj.has_member("nextPageToken")) {
+                next_page = obj.get_string_member("nextPageToken");
+            }
+        }
+        var known = yield this.store.get_by_gmail_ids(ids, cancellable);
+        var unknown = new Gee.ArrayList<string>();
+        foreach (string id in ids) {
+            if (!known.has_key(id)) {
+                unknown.add(id);
+            }
+        }
+        debug("Found %d messages, %d not stored", ids.size, unknown.size);
+        yield fetch_and_store(unknown, false, cancellable);
+        return next_page;
+    }
+
     /** Re-downloads a message's content, e.g. if it is incomplete. */
     public async void refetch(EmailIdentifier id, GLib.Cancellable? cancellable)
         throws GLib.Error {

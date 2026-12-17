@@ -226,6 +226,8 @@ test_integration_bin = executable('test-integration',
 test(
   'engine-tests',
   test_engine_bin,
+  # Some wait for time to pass, for example for a request to be retried
+  timeout: 120,
   depends: [ engine_lib ]
 )
 test(

@@ -23,6 +23,15 @@ public class Geary.App.SearchFolder :
     /** The canonical name of the search folder. */
     public const string MAGIC_BASENAME = "$GearyAccountSearchFolder$";
 
+    // Number of messages to ask the server for at a time, and the
+    // number of times to do so for a query
+    private const int REMOTE_COUNT = 50;
+    private const int REMOTE_MAX_PAGES = 10;
+
+    // Time without the query changing before asking the server, so
+    // that it isn't asked about each letter being typed
+    private const uint REMOTE_DELAY_MS = 750;
+
     private const Folder.SpecialUse[] EXCLUDE_TYPES = {
         DRAFTS,
         JUNK,
@@ -105,6 +114,27 @@ public class Geary.App.SearchFolder :
     /** The query being evaluated by this folder, if any. */
     public SearchQuery? query { get; protected set; default = null; }
 
+    /**
+     * Determines if the server is being asked for more results.
+     *
+     * Local results are available before that.
+     */
+    public bool is_searching_remote { get; private set; default = false; }
+
+    /**
+     * {@inheritDoc}
+     *
+     * If so, some will be fetched when listing email up to the end.
+     */
+    public override bool may_have_older_email {
+        get { return this.has_more_remote && !this.is_searching_remote; }
+    }
+
+    // Progress made getting results from the server for the query
+    private bool has_more_remote = false;
+    private string? next_remote_page = null;
+    private int remote_pages = 0;
+
     // Folders that should be excluded from search
     private Gee.HashSet<FolderPath?> exclude_folders =
         new Gee.HashSet<FolderPath?>();
@@ -161,6 +191,7 @@ public class Geary.App.SearchFolder :
             this.executing = new GLib.Cancellable();
 
             this.query = query;
+            reset_remote();
             this.update.begin();
         }
     }
@@ -175,6 +206,7 @@ public class Geary.App.SearchFolder :
         this.executing = new GLib.Cancellable();
 
         this.query = null;
+        reset_remote();
         var old_ids = this.ids;
 
         this.entries = new_entry_set();
@@ -236,6 +268,7 @@ public class Geary.App.SearchFolder :
 
         debug("Listing email");
         var engine_ids = new Gee.LinkedList<EmailIdentifier>();
+        var query = this.query;
 
         if (Folder.ListFlags.OLDEST_TO_NEWEST in flags) {
             EmailEntry? oldest = null;
@@ -314,6 +347,15 @@ public class Geary.App.SearchFolder :
 
         if (list_error != null) {
             throw list_error;
+        }
+
+        if (engine_ids.size < count &&
+            !(Folder.ListFlags.OLDEST_TO_NEWEST in flags) &&
+            this.may_have_older_email &&
+            this.query == query) {
+            // Not waited for, so that what is here already is shown.
+            // Others are added to the folder when they arrive.
+            this.fetch_remote.begin(0, this.executing);
         }
 
         return results;
@@ -424,7 +466,7 @@ public class Geary.App.SearchFolder :
                 cancellable
             );
             try {
-                if (!this.exclude_folders.contains(folder.path)) {
+                if (!get_exclusions().contains(folder.path)) {
                     yield do_search_async(ids, null, cancellable);
                 }
             } catch (GLib.Error error) {
@@ -465,6 +507,93 @@ public class Geary.App.SearchFolder :
             // all good
         } catch (GLib.Error mutex_err) {
             warning("Error acquiring lock: %s", mutex_err.message);
+        }
+
+        var remote = this.account as AccountSupport.RemoteSearch;
+        if (remote != null &&
+            !cancellable.is_cancelled() &&
+            this.query != null &&
+            remote.can_search_remote(this.query)) {
+            yield fetch_remote(REMOTE_DELAY_MS, cancellable);
+        }
+    }
+
+    private void reset_remote() {
+        this.has_more_remote = false;
+        this.next_remote_page = null;
+        this.remote_pages = 0;
+        this.is_searching_remote = false;
+    }
+
+    /** Gets the next results from the server and adds them. */
+    private async void fetch_remote(uint delay, GLib.Cancellable cancellable) {
+        var remote = this.account as AccountSupport.RemoteSearch;
+        var query = this.query;
+        if (remote == null || query == null || this.is_searching_remote) {
+            return;
+        }
+
+        this.is_searching_remote = true;
+        if (delay > 0) {
+            GLib.Timeout.add(delay, this.fetch_remote.callback);
+            yield;
+        }
+
+        string? next_page = null;
+        bool is_failed = false;
+        if (!cancellable.is_cancelled()) {
+            try {
+                string? found_page;
+                yield remote.fetch_matching_email(
+                    query,
+                    REMOTE_COUNT,
+                    this.next_remote_page,
+                    cancellable,
+                    out found_page
+                );
+                next_page = found_page;
+            } catch (GLib.IOError.CANCELLED err) {
+                // all good
+            } catch (GLib.Error err) {
+                // Not worth bothering the user with, they get what
+                // can be found without a network connection
+                debug("Unable to search the server: %s", err.message);
+                is_failed = true;
+            }
+        }
+        if (cancellable.is_cancelled()) {
+            // There is a new query already
+            return;
+        }
+
+        if (!is_failed) {
+            try {
+                int token = yield this.result_mutex.claim_async(cancellable);
+                try {
+                    // Only add to these, since otherwise unread mail
+                    // would disappear while it is being read if
+                    // looking for that
+                    yield do_search_async(null, null, cancellable, true);
+                } catch (GLib.Error err) {
+                    debug("Unable to add results: %s", err.message);
+                }
+                this.result_mutex.release(ref token);
+            } catch (GLib.IOError.CANCELLED err) {
+                return;
+            } catch (GLib.Error err) {
+                warning("Error acquiring lock: %s", err.message);
+            }
+        }
+        if (!cancellable.is_cancelled()) {
+            this.remote_pages++;
+            this.next_remote_page = next_page;
+            this.has_more_remote = (
+                next_page != null && this.remote_pages < REMOTE_MAX_PAGES
+            );
+            this.is_searching_remote = false;
+            if (this.has_more_remote) {
+                notify_property("may-have-older-email");
+            }
         }
     }
 
@@ -516,7 +645,8 @@ public class Geary.App.SearchFolder :
     // and will be removed.
     private async void do_search_async(Gee.Collection<EmailIdentifier>? add_ids,
                                        Gee.Collection<EmailIdentifier>? remove_ids,
-                                       GLib.Cancellable? cancellable)
+                                       GLib.Cancellable? cancellable,
+                                       bool keep_existing = false)
         throws GLib.Error {
         debug("Processing search results");
         var entries = new_entry_set();
@@ -541,12 +671,17 @@ public class Geary.App.SearchFolder :
                     this.query,
                     MAX_RESULT_EMAILS,
                     0,
-                    this.exclude_folders,
+                    get_exclusions(),
                     add_ids, // If null, will search all local email
                     cancellable
                 );
 
-            if (id_results != null) {
+            if (id_results == null) {
+                // No matches, so any from the last query must go
+                id_results = new Gee.ArrayList<EmailIdentifier>();
+            }
+
+            if (!id_results.is_empty || !ids.is_empty) {
                 // Fetch email to get the received date for
                 // correct ordering in the search folder
                 Gee.Collection<Email> email_results =
@@ -556,7 +691,7 @@ public class Geary.App.SearchFolder :
                         cancellable
                     );
 
-                if (add_ids == null) {
+                if (add_ids == null && !keep_existing) {
                     // Not appending new email, so remove any not
                     // found in the results. Add to a set first to
                     // avoid O(N^2) lookup complexity.
@@ -644,6 +779,25 @@ public class Geary.App.SearchFolder :
 
     private void exclude_folder(Folder folder) {
         this.exclude_folders.add(folder.path);
+    }
+
+    /** Returns folders to exclude, except those being asked for. */
+    private Gee.Collection<FolderPath?> get_exclusions() {
+        var exclusions = new Gee.HashSet<FolderPath?>();
+        exclusions.add_all(this.exclude_folders);
+        if (this.query != null) {
+            foreach (var term in this.query.get_folder_terms(false)) {
+                if (term.is_anywhere) {
+                    exclusions.clear();
+                    exclusions.add(null);
+                    break;
+                }
+                foreach (var path in term.folders) {
+                    exclusions.remove(path);
+                }
+            }
+        }
+        return exclusions;
     }
 
     private void exclude_orphan_emails() {
