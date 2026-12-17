@@ -19,6 +19,7 @@ class Geary.App.ConversationMonitorTest : TestCase {
     public ConversationMonitorTest() {
         base("Geary.App.ConversationMonitorTest");
         add_test("start_stop_monitoring", start_stop_monitoring);
+        add_test("released_after_stopping", released_after_stopping);
         add_test("open_error", open_error);
         add_test("close_during_open_error", close_during_open_error);
         add_test("close_after_open_error", close_after_open_error);
@@ -97,6 +98,36 @@ class Geary.App.ConversationMonitorTest : TestCase {
         assert_true(saw_scan_started, "scan_started not fired");
         assert_true(saw_scan_completed, "scan_completed not fired");
 
+        this.base_folder.assert_expectations();
+    }
+
+    public void released_after_stopping() throws GLib.Error {
+        // Usually outlives the monitor, e.g. that of the main window
+        var cancellable = new GLib.Cancellable();
+        var monitor = new ConversationMonitor(
+            this.base_folder, Email.Field.NONE, 10
+        );
+        GLib.WeakRef released = GLib.WeakRef(monitor);
+
+        this.base_folder.expect_call("open_async");
+        this.base_folder.expect_call("list_email_by_id_async");
+        this.base_folder.expect_call("close_async");
+
+        monitor.start_monitoring.begin(
+            NONE, cancellable, this.async_completion
+        );
+        monitor.start_monitoring.end(async_result());
+        while (this.main_loop.pending()) {
+            this.main_loop.iteration(true);
+        }
+        monitor.stop_monitoring.begin(null, this.async_completion);
+        monitor.stop_monitoring.end(async_result());
+        monitor = null;
+        while (this.main_loop.pending()) {
+            this.main_loop.iteration(true);
+        }
+
+        assert_true(released.get() == null, "Monitor was not released");
         this.base_folder.assert_expectations();
     }
 
