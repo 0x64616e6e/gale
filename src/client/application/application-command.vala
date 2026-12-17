@@ -414,10 +414,10 @@ public class Application.CommandStack : GLib.Object {
     // applications can get notified when they change.
 
     /** Determines if there are any commands able to be un-done. */
-    public bool can_undo { get; private set; }
+    public bool can_undo { get; protected set; }
 
     /** Determines if there are any commands available to be re-done. */
-    public bool can_redo { get; private set; }
+    public bool can_redo { get; protected set; }
 
 
     /** Stack of commands that can be undone. */

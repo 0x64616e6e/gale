@@ -12,6 +12,11 @@ public class Application.CommandTest : TestCase {
 
         public string log = "";
         public bool should_fail = false;
+        public bool is_undoable = true;
+
+        public override bool can_undo {
+            get { return this.is_undoable; }
+        }
 
         public TestCommand(Geary.Folder location) {
             base(
@@ -58,6 +63,7 @@ public class Application.CommandTest : TestCase {
         add_test("last_redoable", last_redoable);
         add_test("grouped", grouped);
         add_test("grouped_failure", grouped_failure);
+        add_test("grouped_partly_undoable", grouped_partly_undoable);
         add_test("grouped_account_removed", grouped_account_removed);
     }
 
@@ -155,11 +161,27 @@ public class Application.CommandTest : TestCase {
         }
     }
 
+    public void grouped_partly_undoable() throws GLib.Error {
+        var a = new TestCommand(this.folder_a);
+        var b = new TestCommand(this.folder_b);
+        b.is_undoable = false;
+        var stack = new CommandStack();
+        execute(stack, new_grouped(a, b));
+        undo(stack);
+        redo(stack);
+        undo(stack);
+        assert_equal(a.log, "euru");
+        // Must not be done a second time
+        assert_equal(b.log, "e");
+    }
+
     public void grouped_account_removed() throws GLib.Error {
         var a = new TestCommand(this.folder_a);
         var b = new TestCommand(this.folder_b);
         var command = new_grouped(a, b);
+        assert_true(command.is_for(this.account_a));
         assert_true(command.account_removed(this.account_a) == IGNORE);
+        assert_false(command.is_for(this.account_a));
         assert_equal<int?>(command.commands.size, 1);
         assert_true(Geary.Collection.first(command.commands) == b);
         assert_true(command.account_removed(this.account_b) == REMOVE);

@@ -2145,6 +2145,8 @@ internal class Application.ControllerCommandStack : CommandStack {
                 }
             }
         }
+        this.can_undo = !this.undo_stack.is_empty;
+        this.can_redo = !this.redo_stack.is_empty;
     }
 
     /**
@@ -2355,6 +2357,7 @@ internal class Application.GroupedEmailCommand : Command {
         public EmailCommand command;
         public GLib.Cancellable? cancellable;
         public GLib.Error? error = null;
+        public bool is_undone = false;
 
         public Part(EmailCommand command, GLib.Cancellable? cancellable) {
             this.command = command;
@@ -2391,6 +2394,13 @@ internal class Application.GroupedEmailCommand : Command {
      */
     public signal void failed(EmailCommand command, GLib.Error error);
 
+
+    /** Determines if any of the commands are for the given account. */
+    public bool is_for(Geary.Account account) {
+        return Geary.traverse(this.parts).any(
+            (part) => part.command.location.account == account
+        );
+    }
 
     /**
      * Adds the command for an account.
@@ -2533,10 +2543,15 @@ internal class Application.GroupedEmailCommand : Command {
             case UNDO:
                 if (part.command.can_undo) {
                     yield part.command.undo(part.cancellable);
+                    part.is_undone = true;
                 }
                 break;
             case REDO:
-                yield part.command.redo(part.cancellable);
+                // Not all servers support undoing everything
+                if (part.is_undone) {
+                    yield part.command.redo(part.cancellable);
+                    part.is_undone = false;
+                }
                 break;
             }
         } catch (GLib.Error err) {

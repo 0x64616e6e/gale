@@ -428,6 +428,13 @@ public class Application.MainWindow :
         this.controller.shared_commands.executed.connect(on_command_execute);
         this.controller.shared_commands.undone.connect(on_command_undo);
         this.controller.shared_commands.redone.connect(on_command_redo);
+        // Also changes when an account is removed
+        this.controller.shared_commands.notify["can-undo"].connect(
+            update_command_actions
+        );
+        this.controller.shared_commands.notify["can-redo"].connect(
+            update_command_actions
+        );
 
         this.application.engine.account_available.connect(
             on_engine_accounts_changed
@@ -761,7 +768,6 @@ public class Application.MainWindow :
             debug("Merged view selected: %s", to_select.to_string());
 
             update_merged_monitors();
-            update_merged_list_page();
 
             yield this.controller.process_pending_composers();
         }
@@ -818,6 +824,7 @@ public class Application.MainWindow :
     /** Updates the window after something else was selected. */
     private void update_for_selected() {
         update_title();
+        update_command_actions();
         update_conversation_actions(NONE);
         update_trash_action();
 
@@ -1336,6 +1343,9 @@ public class Application.MainWindow :
             add_folders(added);
             this.accounts.add(to_add);
             update_merged_monitors();
+            if (this.merged_view == SEARCH) {
+                start_merged_search(this.search_bar.entry.text);
+            }
         }
     }
 
@@ -1836,18 +1846,29 @@ public class Application.MainWindow :
     /**
      * Returns the stack whose command should be un- or re-done next.
      *
-     * That is the selected account's. When looking at all accounts, it
-     * is the one of them with the last command.
+     * That is the selected account's, or the shared one if its last
+     * command was also for that account. When looking at all accounts,
+     * it is the one of them with the last command.
      */
     private CommandStack? get_command_stack(bool is_redo) {
+        CommandStack shared = this.controller.shared_commands;
+        var stacks = new Gee.LinkedList<CommandStack>();
         if (this.merged_view == NONE) {
             AccountContext? selected = get_selected_account_context();
-            return selected != null ? selected.commands : null;
-        }
-        var stacks = new Gee.LinkedList<CommandStack>();
-        stacks.add(this.controller.shared_commands);
-        foreach (var context in this.controller.get_account_contexts()) {
-            stacks.add(context.commands);
+            if (selected != null) {
+                stacks.add(selected.commands);
+                var grouped = (
+                    is_redo ? shared.peek_redo() : shared.peek_undo()
+                ) as GroupedEmailCommand;
+                if (grouped != null && grouped.is_for(selected.account)) {
+                    stacks.add(shared);
+                }
+            }
+        } else {
+            stacks.add(shared);
+            foreach (var context in this.controller.get_account_contexts()) {
+                stacks.add(context.commands);
+            }
         }
         return (
             is_redo
@@ -2732,6 +2753,13 @@ public class Application.MainWindow :
         get_window_action(ACTION_SELECT_ALL_INBOXES).set_enabled(
             this.can_merge_accounts
         );
+        if (this.merged_view != NONE &&
+            !this.can_merge_accounts &&
+            !this.is_closing) {
+            // The other account never got opened, so it wasn't closed
+            // like any other
+            select_first_inbox(false);
+        }
     }
 
     [GtkCallback]
@@ -2867,8 +2895,18 @@ public class Application.MainWindow :
         EmailCommand? email = command as EmailCommand;
         GroupedEmailCommand? grouped = command as GroupedEmailCommand;
         if (grouped != null) {
+            EmailCommand? shown = Geary.traverse(
+                grouped.commands
+            ).first_matching(
+                (part) => this.selected_actual_folder == part.location
+            );
+            if (shown != null) {
+                // No need to go anywhere else to see the result
+                this.show_conversations.begin(
+                    this.selected_folder, shown.conversations, false
+                );
             // Search results may be those of another query by now
-            if (this.can_merge_accounts &&
+            } else if (this.can_merge_accounts &&
                 !Geary.traverse(grouped.commands).any(
                     (part) => part.location.used_as != INBOX
                 )) {
@@ -2876,10 +2914,12 @@ public class Application.MainWindow :
             }
         } else if (email != null) {
             Geary.Folder location = email.location;
-            if (this.selected_folder ==
-                Geary.InboxCategoryFolder.get_actual_folder(location)) {
+            Geary.Folder actual =
+                Geary.InboxCategoryFolder.get_actual_folder(location);
+            if (this.selected_folder == actual ||
+                get_merged_monitor(actual) != null) {
                 // Any category is also part of the whole inbox
-                location = this.selected_folder;
+                location = actual;
             }
             if (!email.is_selection && shows_folder(location)) {
                 // It wasn't selected before, so leave that alone
