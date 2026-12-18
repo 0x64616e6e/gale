@@ -1,3 +1,26 @@
+Gale (unreleased)
+~~~~~~~~~~~~~~~~~
+
+Gale is a fork of Geary 51. Changes since the fork:
+
+ * Gmail accounts use the Gmail API instead of IMAP and SMTP, signing
+   in with the app's own Google OAuth client
+ * Gmail labels with their colours, as chips and in a label picker
+ * Inbox category tabs for Gmail accounts
+ * All Inboxes, a single list for the inboxes of all accounts
+ * Search filter chips, Gmail search operators and server-side search
+ * Archive, trash, star and mark as read from the conversation list
+   by pointing or swiping, with undo
+ * Gmail aliases and signatures in the composer
+ * One-click unsubscribe from mailing lists
+ * Meeting invitations, answered with calendars from Evolution Data
+   Server
+ * The user interface is ported to GTK 4 and libadwaita
+ * Accounts, settings and saved passwords are copied from Geary on
+   first run
+
+The entries below are Geary's.
+
 Version 51.0
 ~~~~~~~~~~~~
 Released: 2026-12-09

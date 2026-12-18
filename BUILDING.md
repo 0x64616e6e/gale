@@ -14,7 +14,7 @@ To build Gale, run the following commands from the top-level
 directory of the source code repository:
 
 ```
-meson build
+meson setup build
 ninja -C build
 ```
 
@@ -48,7 +48,7 @@ the name of the application, icon and other visual elements.
 
 These can be set at build configuration time using the Meson `setup`
 and `configure` commands, using the standard `-Dprofile=…` option. See
-the `profile` option in `meson_options.txt` for the current list of
+the `profile` option in `meson.options` for the current list of
 supported types.
 
 Maintainers must use the `release` build profile when packaging Gale,
@@ -66,8 +66,9 @@ Dependencies
 
 Building Gale requires the following major libraries and tools:
 
- * GTK 3
- * WebKitGTK (Specifically the API 4.1 variant)
+ * GTK 4 (4.18 or later)
+ * libadwaita (1.8 or later)
+ * WebKitGTK (the API 6.0 variant)
  * SQLite 3
  * Vala
 
@@ -80,7 +81,8 @@ Gale requires SQLite is built with both FTS3 and FTS5 support. Ensure
 script.
 
 All required libraries and tools are available from major Linux
-distribution's package repositories:
+distribution's package repositories, in releases that ship GNOME 49
+or later.
 
 Installing dependencies on Fedora
 ---------------------------------
@@ -88,15 +90,18 @@ Installing dependencies on Fedora
 Install them by running this command:
 
 ```
-sudo dnf install meson vala desktop-file-utils enchant2-devel \
-    folks-devel gcr3-devel glib2-devel gmime30-devel \
-    gnome-online-accounts-devel gspell-devel gsound-devel \
-    gtk3-devel iso-codes-devel itstool json-glib-devel \
-    libgee-devel libhandy1-devel \
-    libpeas-devel libsecret-devel libicu-devel libstemmer-devel \
+sudo dnf install meson vala desktop-file-utils appstream \
+    enchant2-devel folks-devel gcr-devel glib2-devel gmime30-devel \
+    gnome-online-accounts-devel gsound-devel gtk4-devel \
+    iso-codes-devel itstool json-glib-devel libadwaita-devel \
+    libgee-devel libicu-devel libpeas-devel libsecret-devel \
+    libsoup3-devel libspelling-devel libstemmer-devel \
     libunwind-devel libxml2-devel libytnef-devel sqlite-devel \
-    webkitgtk4.1-devel
+    webkitgtk6.0-devel
 ```
+
+Meeting invitations also need `evolution-data-server-devel` and
+`libical-glib-devel`. Without them, pass `-Dcalendar=disabled`.
 
 Installing dependencies on Ubuntu/Debian
 ----------------------------------------
@@ -105,20 +110,67 @@ Install them by running this command:
 
 ```
 sudo apt-get install meson build-essential valac \
-    desktop-file-utils iso-codes gettext itstool \
-    libenchant-2-dev libfolks-dev \
-    libgcr-3-dev libgee-0.8-dev libglib2.0-dev libgmime-3.0-dev \
-    libgoa-1.0-dev libgspell-1-dev libgsound-dev libgtk-3-dev \
-    libjson-glib-dev libhandy-1-dev libicu-dev libpeas-dev \
-    libsecret-1-dev libsqlite3-dev libstemmer-dev libunwind-dev \
-    libwebkit2gtk-4.1-dev libxml2-dev libytnef0-dev
+    desktop-file-utils appstream iso-codes gettext itstool \
+    libenchant-2-dev libfolks-dev libgck-2-dev libgcr-4-dev \
+    libgee-0.8-dev libglib2.0-dev libgmime-3.0-dev libgoa-1.0-dev \
+    libgsound-dev libgtk-4-dev libadwaita-1-dev libicu-dev \
+    libjson-glib-dev libpeas-2-dev libsecret-1-dev libsoup-3.0-dev \
+    libspelling-1-dev libsqlite3-dev libstemmer-dev libunwind-dev \
+    libwebkitgtk-6.0-dev libxml2-dev libytnef0-dev
 ```
 
-And for Ubuntu Messaging Menu integration:
+Meeting invitations also need `libecal2.0-dev`,
+`libedataserver1.2-dev` and `libical-dev`.
+
+Gmail sign-in
+-------------
+
+Gale signs in to Gmail with a Google OAuth client. A build has none
+unless one is given at build time, so to use Gmail accounts with your
+own build, create a client in your own Google Cloud project:
+
+ 1. In the [Google Cloud console](https://console.cloud.google.com/),
+    create a project and enable the **Gmail API** for it.
+ 2. Under **Google Auth Platform**, configure the consent screen. For
+    a Google Workspace domain choose the Internal audience. Otherwise
+    choose External, leave it in Testing, and add your Gmail addresses
+    as test users. Google then asks you to sign in again every 7 days.
+ 3. Under **Clients**, create an OAuth client of type **Desktop app**
+    and download its JSON file.
+ 4. Save the file as `~/.config/gale/google-oauth-client.json`.
+
+Then add a Gmail account in Gale. It opens your browser to sign in.
+
+Distributors with a client of their own can compile it in instead:
 
 ```
-sudo apt-get install libmessaging-menu-dev
+meson setup build \
+    -Dgoogle_oauth_client_id=XXXX.apps.googleusercontent.com \
+    -Dgoogle_oauth_client_secret=GOCSPX-XXXX
 ```
+
+See [docs/gmail-api-design.md](docs/gmail-api-design.md) for how
+sign-in works, and
+[docs/google-oauth-verification.md](docs/google-oauth-verification.md)
+for getting such a client verified by Google.
+
+Testing the user interface
+--------------------------
+
+`test/ui/run.py` runs the built app on a private display against a
+fake Gmail server with made-up mail, drives it with keys and clicks,
+and saves screenshots. It needs `Xvfb`, `xdotool` and Python 3, and
+touches nothing in your home directory:
+
+```
+test/ui/run.py --build build --out /tmp/shots --more-mail \
+    size:1280x800 idle:20 click:500,200 idle:10 shot:main
+```
+
+Run it with `--help` for the full list of steps and options.
+
+`test/live/run-live.sh` tests against real Gmail, by sending mail
+between two accounts of your own. Read the script before using it.
 
 Updating DarkReader plugin
 --------------------------
@@ -138,3 +190,4 @@ curl https://cdn.jsdelivr.net/npm/darkreader/darkreader.js --output ui/darkreade
 ---
 Copyright © 2016 Software Freedom Conservancy Inc.
 Copyright © 2018-2020 Michael Gratton <mike@vee.net>
+Copyright © 2026 Gale contributors
