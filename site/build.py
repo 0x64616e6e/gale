@@ -52,5 +52,7 @@ PAGE = """<!DOCTYPE html>
 """
 body = markdown.markdown((root / "PRIVACY.md").read_text(encoding="utf-8"))
 (out / "privacy.html").write_text(PAGE.format(body=body), encoding="utf-8")
+# The custom domain GitHub Pages serves the site on
+(out / "CNAME").write_text("gale.cloudsolutions.consulting\n")
 # No Jekyll processing on GitHub Pages
 (out / ".nojekyll").write_text("")

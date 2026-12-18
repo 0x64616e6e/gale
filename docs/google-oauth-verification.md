@@ -22,17 +22,15 @@ built-in client still work with a user's own client file, see
 
 - **App name** on the consent screen and website: **Gale Mail**. The
   app, repository and binary stay "Gale".
-- **Homepage**: <https://dragosboca.github.io/gale/>, built from
+- **Homepage**: <https://gale.cloudsolutions.consulting/>, built from
   `site/` by `.github/workflows/pages.yml`.
-- **Privacy policy**: <https://dragosboca.github.io/gale/privacy.html>,
+- **Privacy policy**: <https://gale.cloudsolutions.consulting/privacy.html>,
   generated from `PRIVACY.md`. Edit only `PRIVACY.md`.
 - **Logo**: `site/logo-120.png` (120×120, Gale's own icon).
-- **Authorised domain**: `dragosboca.github.io`. Google wants it
-  verified in Search Console. Verifying the whole host needs a file at
-  its root, which is served by a repository named
-  `dragosboca.github.io`, not by this one. If Google does not accept a
-  `github.io` address, attach a custom domain to the same Pages site;
-  nothing else changes.
+- **Authorised domain**: `cloudsolutions.consulting`, verified in
+  Google Search Console with a DNS TXT record. The site is the same
+  GitHub Pages site, reached through a CNAME record from
+  `gale.cloudsolutions.consulting` to `dragosboca.github.io`.
 
 Ready-made answers for the forms are at the end of this file.
 
@@ -132,9 +130,9 @@ message data.
 
 **App name**: Gale Mail
 
-**Application home page**: https://dragosboca.github.io/gale/
+**Application home page**: https://gale.cloudsolutions.consulting/
 
-**Privacy policy link**: https://dragosboca.github.io/gale/privacy.html
+**Privacy policy link**: https://gale.cloudsolutions.consulting/privacy.html
 
 **What the app does** (short description):
 
