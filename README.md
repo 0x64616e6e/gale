@@ -12,6 +12,8 @@ disabled IMAP.
 
 ![Gale showing an inbox with category tabs, label chips and a meeting invitation](docs/screenshots/main.png)
 
+Website: <https://dragosboca.github.io/gale/>
+
 Gale is a fork of [Geary](https://gitlab.gnome.org/GNOME/geary), the
 GNOME email application. It is not affiliated with or endorsed by the
 GNOME Foundation or the Geary developers. Please report problems with

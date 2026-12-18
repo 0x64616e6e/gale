@@ -18,6 +18,24 @@ in, and each sees an "unverified app" warning. Builds without a
 built-in client still work with a user's own client file, see
 `gmail-api-design.md`.
 
+## Decisions so far
+
+- **App name** on the consent screen and website: **Gale Mail**. The
+  app, repository and binary stay "Gale".
+- **Homepage**: <https://dragosboca.github.io/gale/>, built from
+  `site/` by `.github/workflows/pages.yml`.
+- **Privacy policy**: <https://dragosboca.github.io/gale/privacy.html>,
+  generated from `PRIVACY.md`. Edit only `PRIVACY.md`.
+- **Logo**: `site/logo-120.png` (120×120, Gale's own icon).
+- **Authorised domain**: `dragosboca.github.io`. Google wants it
+  verified in Search Console. Verifying the whole host needs a file at
+  its root, which is served by a repository named
+  `dragosboca.github.io`, not by this one. If Google does not accept a
+  `github.io` address, attach a custom domain to the same Pages site;
+  nothing else changes.
+
+Ready-made answers for the forms are at the end of this file.
+
 ## 1. Cloud project
 
 - [ ] Create a dedicated Google Cloud project for the release client,
@@ -109,3 +127,68 @@ message data.
 - [ ] Keep the project's contact email monitored. Google sends policy
       notices and re-verification requests there, and ignoring them
       can get the client disabled.
+
+## Texts for the forms
+
+**App name**: Gale Mail
+
+**Application home page**: https://dragosboca.github.io/gale/
+
+**Privacy policy link**: https://dragosboca.github.io/gale/privacy.html
+
+**What the app does** (short description):
+
+> Gale Mail is a free, open-source desktop email client for Linux
+> (GNOME). Users add their Gmail account and read, search, organise,
+> write and send their mail in the app. It is a native application
+> that runs on the user's computer. There is no server component:
+> the app talks directly to the Gmail API, and all mail and tokens
+> are stored only on the user's device.
+
+**Justification for `https://mail.google.com/`**:
+
+> Gale Mail is a full email client, and email is its only function.
+> It needs to read messages, threads, labels and settings (send-as
+> addresses and signatures) to display the mailbox; to create, update
+> and send drafts and messages; to modify labels for archiving,
+> starring, marking as read, labelling and moving to Trash; and to
+> permanently delete messages when the user empties the Trash or Spam
+> folder (users.messages.batchDelete) or deletes a message from
+> Trash. Permanent deletion is not possible with gmail.modify or any
+> narrower scope, which is why the app requests
+> https://mail.google.com/. The data is used only to provide these
+> user-facing email features. It is stored only on the user's device
+> and is never transferred to the developer or any third party.
+
+**Justification for `openid` and `email`**:
+
+> Used once at sign-in, to check that the Google account the user
+> signed in to is the account they are adding in the app.
+
+**Security assessment (CASA) question**:
+
+> The application is a native desktop app distributed as source code
+> and Linux packages. It has no backend. Google user data is accessed
+> only from the user's own device and stored only there (a local
+> SQLite database for mail, the desktop keyring for OAuth tokens).
+> The developer operates no server that can access, receive or store
+> Google user data.
+
+**Demo video script** (unlisted YouTube video, English, 2 to 3
+minutes; record the whole screen):
+
+1. Show the Gale Mail homepage and the privacy policy link.
+2. Start Gale Mail with no accounts. Choose Add Account → Gmail,
+   type the address, press Next.
+3. The browser opens Google's sign-in. Keep the address bar visible
+   and pause on it so the `client_id` in the URL can be read. Sign in.
+4. Pause on the consent screen showing "Gale Mail" and the requested
+   access. Allow.
+5. Back in the app: the inbox loads. Open a conversation (reading).
+6. Search for a word (reading).
+7. Write and send a message to yourself (sending).
+8. Apply a label to a conversation, then archive one (modifying).
+9. Move a conversation to Trash, open Trash, choose Empty Trash and
+   confirm (permanent deletion, the reason for the full scope).
+10. Say or caption that all data stays on this computer and that
+    there is no server.
