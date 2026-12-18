@@ -40,7 +40,7 @@ jobs:
             sqlite-devel vala webkitgtk6.0-devel \
             xorg-x11-server-Xvfb
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Configure
         run: meson setup --buildtype=debug -Dprofile=development -Dvaladoc=disabled _build
