@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright 2026 Gale contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
 # Runs gmail-live-test with two accounts the app is signed in to.
 #
 #   run-live.sh BUILDDIR CLIENT-JSON ID-A ADDRESS-A ID-B ADDRESS-B

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 Gale contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
 """A fake network monitor portal, to take the app offline in UI tests.
 
 It runs only on the private bus run.py creates. The network goes away and

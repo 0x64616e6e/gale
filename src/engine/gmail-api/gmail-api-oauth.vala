@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Geary contributors
+ * Copyright 2026 Gale contributors
  *
  * This software is licensed under the GNU Lesser General Public License
  * (version 2.1 or later). See the COPYING file in this distribution.
