@@ -188,7 +188,7 @@ minutes; record the whole screen):
 6. Search for a word (reading).
 7. Write and send a message to yourself (sending).
 8. Apply a label to a conversation, then archive one (modifying).
-9. Move a conversation to Trash, open Trash, choose Empty Trash and
+9. Move a conversation to Trash, open Trash, press Empty and
    confirm (permanent deletion, the reason for the full scope).
 10. Say or caption that all data stays on this computer and that
     there is no server.
