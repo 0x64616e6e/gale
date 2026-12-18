@@ -1,9 +1,9 @@
 Privacy policy
 ==============
 
-Gale is an email application that runs on your computer. This policy
-describes what it does with your data. It applies to builds made from
-this source code without changes.
+Gale Mail ("Gale") is an email application that runs on your
+computer. This policy describes what it does with your data. It
+applies to builds made from Gale's source code without changes.
 
 In short: your mail goes between your computer and your mail
 provider, and nowhere else. The Gale project runs no servers and
@@ -68,6 +68,15 @@ Gale's use and transfer of information received from Google APIs
 adheres to the
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements.
+
+How long data is kept
+---------------------
+
+Gale keeps your mail on your computer for as long as the account is
+set up in Gale, within the period chosen under "Download Mail" in the
+account's settings; older mail is removed from your computer, not
+from your mail provider. Since the Gale project receives no data,
+it keeps none.
 
 Removing your data and revoking access
 --------------------------------------
