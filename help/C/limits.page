@@ -8,14 +8,20 @@
 
   <title>Limitations</title>
 
-  <p>Gale is still in early development. Gale supports IMAP and has
-  been tested with Gmail, Yahoo, and the free Dovecot mail server.
-  Experimental support for Outlook.com is provided.  Gale may not yet
-  work well with some IMAP servers.  At this time Gale is still
-  missing numerous features including offline mode.</p>
+  <p>Gale is under active development and has had no release yet.
+  It is used daily by its developers, but expect rough edges.</p>
 
-  <p>To learn more about the features we're working on and the future
-  of Gale, please visit Gale's <link
-  href="https://github.com/dragosboca/gale">wiki page</link>.</p>
+  <p>For Gmail accounts, Gale does not offer snoozing, scheduled
+  sending, or editing of filters and the vacation responder. Use
+  Gmail on the web for these.</p>
+
+  <p>Other accounts use IMAP and SMTP, as in Geary, which Gale is
+  based on. This has been tested with Yahoo, Outlook.com and the
+  free Dovecot mail server, and may not work well with some IMAP
+  servers.</p>
+
+  <p>Known problems and planned features are listed in Gale's <link
+  href="https://github.com/dragosboca/gale/issues">issue
+  tracker</link>.</p>
 
 </page>

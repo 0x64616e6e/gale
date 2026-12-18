@@ -4,19 +4,25 @@
 
   <info>
     <link type="guide" xref="index#introduction"/>
+    <link type="next" xref="gmail"/>
   </info>
 
   <title>Overview</title>
 
   <p>Gale is an email application built around conversations, for the
-  GNOME 3 desktop. It allows you to read, find and send email with a
-  straightforward, modern interface.</p>
+  GNOME desktop, with first-class support for Gmail. It allows you to
+  read, find and send email with a straightforward, modern
+  interface.</p>
 
   <p>Conversations allow you to read a complete discussion without
   having to find and click from message to message.</p>
 
   <p>The main Gale window is divided into several areas: The folder
-  list, the conversation list, and the conversation viewer.</p>
+  list, the conversation list, and the conversation viewer. In a
+  narrow window, or on a small screen, Gale shows one of these at a
+  time. Use the back button in the top corner, or press
+  <key>Esc</key>, to go back from a conversation to the list, and
+  from the list to the folders.</p>
 
   <section id="folder-list">
     <title>Folder list</title>
@@ -28,6 +34,14 @@
 
     <p>Select a folder or label to display the conversations it
     contains in the conversation list.</p>
+
+    <p>At the top of the list, <gui>All Inboxes</gui> shows the
+    inboxes of all your accounts as one list, when you have more than
+    one account. Each conversation there is marked with the account
+    it belongs to. Press <keyseq><key>Alt</key><key>0</key></keyseq>
+    to go there, and <keyseq><key>Alt</key><key>1</key></keyseq> to
+    <keyseq><key>Alt</key><key>9</key></keyseq> for the inbox of a
+    single account.</p>
   </section>
 
   <section id="conversation-list">
@@ -47,11 +61,24 @@
     folder. To see more messages, simply scroll down the conversation
     list and Gale will fetch more messages automatically.</p>
 
+    <p>Labels of a conversation are shown as coloured chips below
+    its subject. For Gmail inboxes, a row of category buttons appears
+    above the list; see <link xref="gmail#categories"/>.</p>
+
+    <p>When you point at a conversation, buttons appear on it to mark
+    it as read or unread, star it, archive it and move it to the
+    trash. On a touchpad or touchscreen you can also swipe a
+    conversation sideways: one way archives it, the other marks it as
+    read or unread. Both can be turned off in the <link
+    xref="preferences"/>.</p>
+
     <p>Some commands in Gale can act on a group of conversations. To
     select multiple conversations, hold down the <key>Ctrl</key> key
     and click each conversation in turn in the conversation list.
     Alternatively, click the first conversation in a range, then hold
-    down <key>Shift</key> and click the last conversation.</p>
+    down <key>Shift</key> and click the last conversation. On a touch
+    screen, use the <gui>Select conversations</gui> button above the
+    list.</p>
   </section>
 
   <section id="conversation-viewer">
@@ -75,6 +102,10 @@
     book. If the email address is not already present, you can choose
     to add them to the address book, and update the remote image
     loading preference for that address.</p>
+
+    <p>The labels of the conversation are shown above the first
+    message. Click the cross on a label to remove it from the
+    conversation.</p>
 
     <p>Click the star button present on each message to mark or
     un-mark a message as being starred. Staring a message will mark

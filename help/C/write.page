@@ -10,7 +10,8 @@
     <title>Composing and replying</title>
 
     <p>To start a new email conversation, click the <gui
-    style="button">Compose</gui> button on the toolbar. Type the email
+    style="button">Compose Message</gui> button above the conversation
+    list, or press <keyseq><key>Ctrl</key><key>N</key></keyseq>. Type the email
     address of the people to receive the message in the <gui
     style="input">To</gui> text field, and a subject line in the <gui
     style="input">Subject</gui> field. You can then type your message
@@ -31,12 +32,19 @@
 
     <p>To show the <gui style="input">Cc</gui>, <gui style="input">Bcc</gui>,
     and <gui style="input">Reply-to</gui> fields, click the
-    <gui style="input">More options</gui> button at the end of the
-    <gui style="input">To</gui> field. Cc allows you to send a
+    <gui style="button">Show Cc, Bcc, and Reply-To fields</gui> button
+    at the end of the <gui style="input">To</gui> field. Cc allows you to send a
     copy of the email to other, secondary recipients. Bcc is similar, but the
     Bcc list is hidden from recipients. The Reply-To field specifies an email
     address to reply to, if recipients should reply to a different email
     address than the sender's.</p>
+
+    <p>If you have more than one account, or an account with several
+    sender addresses, choose the address to send from in the <gui
+    style="input">From</gui> field. For Gmail accounts this lists the
+    addresses from Gmail’s <gui>Send mail as</gui> settings, and the
+    signature changes with the address when the account uses the
+    signatures from Gmail.</p>
 
     <p>When entering an email address into any of these fields,
     Gale will provide suggestions from your desktop address book and

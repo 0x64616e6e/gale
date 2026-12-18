@@ -11,18 +11,19 @@
 	<section id="star-messages">
 	<title>Star messages</title>
 	<p>You can star messages to indicate that they're important to you.
-	To mark a conversation with a star, click its star icon in the conversation list. You can star an individual message by clicking the star at the upper right of the message itself.</p>
+	To mark a conversation with a star, point at it in the conversation list and click the star button that appears, or press <keyseq><key>Ctrl</key><key>D</key></keyseq>. You can star an individual message by clicking the star at the upper right of the message itself.</p>
 	<p>With Gmail accounts, starred messages appear in the Starred folder in the folder list.</p>
 	</section>
 	<section id="mark-read-unread">
 	<title>Mark messages as read or unread</title>
 	<p>Gale marks messages as read automatically as you read them.
-	To manually toggle a conversation as read or unread, click the circle icon in the conversation list.</p>
+	To manually toggle a conversation as read or unread, point at it in the conversation list and click the envelope button that appears. On a touchpad or touchscreen, you can also swipe the conversation sideways.</p>
 	
-	<p>Alternately, the <gui>Mark as Unread</gui> in the <gui>Mark</gui> menu on the toolbar can
-	be used to toggle the read status of the selected conversation(s).</p>
+	<p>Alternately, <gui>Mark as Unread</gui> and <gui>Mark as Read</gui> in the <gui>More Actions</gui> menu on the toolbar
+	change the read status of the selected conversation(s), as do <keyseq><key>Ctrl</key><key>U</key></keyseq> and
+	<keyseq><key>Ctrl</key><key>Shift</key><key>U</key></keyseq>.</p>
 	
-	<p>To mark an individual message as read, select <gui>Mark as Read</gui> from the dropdown menu.</p>
+	<p>To mark an individual message as read, select <gui>Mark Read</gui> from the message menu at the upper right of the message.</p>
 	
 	</section>
 </page>

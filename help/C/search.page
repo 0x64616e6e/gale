@@ -9,9 +9,12 @@
     </info>
 	<title>Search</title>
 	
-	<p>Gale supports a per-account full text search.  To start a search, select a folder associated
-	with the account you'd like to search against.  Then click the search box in the toolbar (or
-	press <keyseq><key>Ctrl</key><key>S</key></keyseq>) and start typing.  Results will appear after a brief delay.</p>
+	<p>Gale supports full text search.  To start a search, select a folder of
+	the account you'd like to search, or <gui>All Inboxes</gui> to search all your accounts at once.
+	Then click the <gui>Search</gui> button above the conversation list and start typing.  Results will appear after a brief delay.</p>
+
+	<p>Gale searches the mail it has downloaded to your computer first.  For Gmail accounts it then also asks
+	Gmail for older mail that matches, and adds what it finds to the results.  This needs a network connection.</p>
 	
 	<p>The full text search includes email text, email addresses (to, from, and cc), subject lines and
 	attachment filenames.</p>

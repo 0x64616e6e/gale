@@ -14,6 +14,9 @@ Want to help improve Gale? There are a number of ways you can contribute:
    [BUILDING.md](./BUILDING.md) to get started, then open a pull
    request.
 
+Everyone taking part is expected to follow the
+[code of conduct](./CODE_OF_CONDUCT.md).
+
 Security problems should not be reported in public issues. See
 [SECURITY.md](./SECURITY.md).
 

@@ -10,8 +10,9 @@
   <p>Gale lets you archive messages if your server supports
   it. Clicking the <gui style="button">Archive</gui> toolbar button
   moves the conversation from the current folder to the
-  <gui>Archive</gui> folder for most email services, or to <gui>All
-  Mail</gui> for GMail. Archiving helps keep your email organised by
+  <gui>Archive</gui> folder for most email services. For Gmail it
+  takes the conversation out of the inbox, and it stays in <gui>All
+  Mail</gui>. Archiving helps keep your email organised by
   moving old and replied-to email out of the way.</p>
 
   <p>To move conversations to the <gui>Trash</gui> folder, select them
@@ -21,6 +22,12 @@
   place of the <gui>Trash</gui> button, or open the conversation in
   the <gui>Trash</gui> folder and click <gui
   style="button">Delete</gui> there.</p>
+
+  <p>You can also archive and trash a conversation without opening
+  it. Point at it in the conversation list and click the
+  <gui>Archive</gui> or <gui>Move to Trash</gui> button that appears,
+  or swipe it sideways on a touchpad or touchscreen to archive
+  it.</p>
 
   <note style="tip">
     <title>Undoing changes</title>
