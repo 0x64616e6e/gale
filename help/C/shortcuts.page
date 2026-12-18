@@ -61,6 +61,8 @@
       <tr><td><p>Next and previous inbox category</p></td>
           <td><p><keyseq><key>Ctrl</key><key>Tab</key></keyseq>,
           <keyseq><key>Ctrl</key><key>Shift</key><key>Tab</key></keyseq></p></td></tr>
+      <tr><td><p>Search for conversations</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>S</key></keyseq></p></td></tr>
       <tr><td><p>Find in the current conversation</p></td>
           <td><p><keyseq><key>Ctrl</key><key>F</key></keyseq></p></td></tr>
       <tr><td><p>Open a new window</p></td>
