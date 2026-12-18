@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 Gale contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
 """Runs the app against fake_gmail.py on a private display and takes screenshots.
 
 Everything is isolated: HOME and all XDG directories are temporary, the

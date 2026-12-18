@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 Gale contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
 """A minimal in-memory org.freedesktop.secrets service for UI tests.
 
 Supports what libsecret needs with plain (unencrypted) sessions. It

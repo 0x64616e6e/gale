@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 Gale contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
 """A small in-memory fake of the Gmail REST API and Google's OAuth pages.
 
 Used by run.py to run the app against realistic mail without a network

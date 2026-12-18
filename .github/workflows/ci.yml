@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fedora:
+    name: Build and test (Fedora)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: registry.fedoraproject.org/fedora:latest
+    env:
+      LANG: C.UTF-8
+    steps:
+      - name: Install dependencies
+        run: |
+          dnf install -y --setopt=install_weak_deps=False \
+            appstream dbus-daemon dconf desktop-file-utils \
+            enchant2-devel evolution-data-server-devel folks-devel \
+            gcc gcr-devel git glib-networking glib2-devel \
+            glibc-langpack-en gmime30-devel \
+            gnome-online-accounts-devel gnutls-utils \
+            gsettings-desktop-schemas gsound-devel gtk4-devel \
+            iso-codes-devel itstool json-glib-devel libadwaita-devel \
+            libgee-devel libical-glib-devel libicu-devel libpeas-devel \
+            libsecret-devel libsoup3-devel libspelling-devel \
+            libstemmer-devel libunwind-devel libxml2-devel \
+            libytnef-devel meson ninja-build pinentry-gnome3 \
+            sqlite-devel vala webkitgtk6.0-devel \
+            xorg-x11-server-Xvfb
+
+      - uses: actions/checkout@v5
+
+      - name: Configure
+        run: meson setup --buildtype=debug -Dprofile=development -Dvaladoc=disabled _build
+
+      - name: Build
+        run: meson compile -C _build
+
+      - name: Test
+        env:
+          # WebKit's sandbox needs user namespaces, which the
+          # container does not allow. Tests only load their own pages.
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: 1
+          GIO_USE_PROXY_RESOLVER: dummy
+        run: xvfb-run -a dbus-run-session -- meson test -v --no-stdsplit -t 10 -C _build
+
+      - name: Install
+        run: meson install -C _build
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: meson-logs
+          path: _build/meson-logs
+          retention-days: 7

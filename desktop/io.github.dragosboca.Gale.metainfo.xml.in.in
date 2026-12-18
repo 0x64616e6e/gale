@@ -27,9 +27,11 @@
     <p>Gale’s features include:</p>
     <ul>
       <li>Gmail accounts work through the Gmail API, also where IMAP is disabled</li>
+      <li>Gmail labels with their colours, inbox categories, aliases and signatures</li>
+      <li>All Inboxes: one list for the inboxes of all your accounts</li>
       <li>Shows related messages together in conversations</li>
       <li>Meeting invitations with replies from your calendars</li>
-      <li>Fast, full text and keyword search</li>
+      <li>Fast, full text search with filters and Gmail's search operators</li>
       <li>Full-featured HTML and plain text message composer</li>
       <li>Desktop notification of new mail</li>
       <li>Compatible with Yahoo! Mail, Outlook.com and other IMAP servers</li>
@@ -42,6 +44,18 @@
   <url type="homepage">https://github.com/dragosboca/gale</url>
   <url type="bugtracker">https://github.com/dragosboca/gale/issues</url>
   <url type="vcs-browser">https://github.com/dragosboca/gale</url>
+  <url type="contribute">https://github.com/dragosboca/gale/blob/main/CONTRIBUTING.md</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>An inbox with category tabs, labels and a meeting invitation</caption>
+      <image>https://raw.githubusercontent.com/dragosboca/gale/main/docs/screenshots/main.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>All Inboxes in dark mode</caption>
+      <image>https://raw.githubusercontent.com/dragosboca/gale/main/docs/screenshots/all-inboxes-dark.png</image>
+    </screenshot>
+  </screenshots>
 
   <kudos>
     <kudo>HiDpiIcon</kudo>

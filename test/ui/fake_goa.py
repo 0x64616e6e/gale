@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 Gale contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
 """A minimal GNOME Online Accounts and GNOME Settings for UI tests.
 
 Offers one account with password based mail, on the servers of

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 Gale contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
 """A minimal fake IMAP and SMTP server with a self-signed certificate.
 
 Used by run.py to test adding and editing accounts that don't use the

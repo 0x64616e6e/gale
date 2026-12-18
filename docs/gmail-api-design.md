@@ -1,6 +1,6 @@
 # Gmail REST API backend for Gale — design (v1)
 
-Status: v1 implemented on branch `feature/gmail-api`.
+Status: implemented.
 
 ## Problem
 
@@ -33,8 +33,7 @@ signs in with its own OAuth client (`GmailApi.OAuthTokenSource`,
     (`{"installed": {client_id, client_secret, auth_uri, token_uri, …}}`).
     When the file exists it takes priority over the built-in client, so
     developers and users of builds without one can use their own Cloud
-    project. With the dev launcher the file goes in
-    `~/.local/opt/gale-gmail/profile/config/gale/`. The Cloud project
+    project. The Cloud project
     needs the Gmail API enabled. An Internal consent screen is enough
     for a Workspace domain. An External one in Testing mode only admits
     its listed test users, and expires their sign-ins after 7 days.
@@ -50,7 +49,7 @@ signs in with its own OAuth client (`GmailApi.OAuthTokenSource`,
     command in `GALE_OAUTH_BROWSER` (shell syntax, with the URL
     appended) when that is set. The command gets the account's address
     in `GALE_OAUTH_LOGIN_HINT`, so it can pick the browser profile
-    signed in to that account (the dev launcher does this for Chrome).
+    signed in to that account.
   * Scopes `https://mail.google.com/ openid email`, with
     `access_type=offline` and `prompt=consent`.
   * `login_hint` set to the account's address.
@@ -135,8 +134,7 @@ no client changes beyond account selection.
 
 * the account config has `use_gmail_api=true` in `[Account]`
   (`AccountInformation.use_gmail_api`), or
-* the environment variable `GALE_GMAIL_API=1` is set (the dev
-  launcher `gale-gmail-dev` does this), or
+* the environment variable `GALE_GMAIL_API=1` is set, or
 * a Google OAuth client is available, either built in or from the
   file above (`GmailApi.OAuthClient.is_configured()`).
 

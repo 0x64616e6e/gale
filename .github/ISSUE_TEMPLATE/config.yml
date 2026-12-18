@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/dragosboca/gale/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.
+  - name: Geary
+    url: https://gitlab.gnome.org/GNOME/geary/-/issues
+    about: Problems that also happen in Geary itself are best reported to the Geary project.

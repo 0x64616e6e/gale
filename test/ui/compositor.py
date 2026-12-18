@@ -1,4 +1,6 @@
 """A private, headless Wayland compositor with a touchscreen and a touchpad.
+# Copyright 2026 Gale contributors
+# SPDX-License-Identifier: LGPL-2.1-or-later
 
 Used by run.py --wayland, since the X server it uses otherwise has neither.
 Needs mutter, pipewire, wireplumber and the GStreamer plugin of pipewire.
