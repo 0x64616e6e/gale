@@ -40,7 +40,7 @@ jobs:
             sqlite-devel vala webkitgtk6.0-devel \
             xorg-x11-server-Xvfb
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure
         run: meson setup --buildtype=debug -Dprofile=development -Dvaladoc=disabled _build
@@ -49,6 +49,11 @@ jobs:
         run: meson compile -C _build
 
       - name: Test
+        env:
+          # WebKit's sandbox needs user namespaces, which the
+          # container does not allow. Tests only load their own pages.
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: 1
+          GIO_USE_PROXY_RESOLVER: dummy
         run: xvfb-run -a dbus-run-session -- meson test -v --no-stdsplit -t 10 -C _build
 
       - name: Install
@@ -56,7 +61,7 @@ jobs:
 
       - name: Upload logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: meson-logs
           path: _build/meson-logs
