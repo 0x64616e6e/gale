@@ -123,6 +123,8 @@ public class Application.MainWindow :
             ACTION_SELECT_ALL_INBOXES, { "<ALT>0" }
         );
 
+        owner.add_window_accelerators(ACTION_SEARCH, { "<Ctrl>S" });
+
         // Zoom
         owner.add_window_accelerators(
             ACTION_ZOOM+("('in')"), { "<Ctrl>equal", "<Ctrl>plus" }
@@ -3418,6 +3420,15 @@ public class Application.MainWindow :
     }
 
     private void on_search_activated() {
+        // The accelerator for this is also the attachment list's
+        // for saving the selected attachments, which takes priority
+        // while the list has the focus.
+        Gtk.Widget? focus = get_focus();
+        if (focus != null &&
+            focus.get_ancestor(typeof(Components.AttachmentPane)) != null &&
+            focus.activate_action("cap.save-selected", null)) {
+            return;
+        }
         show_search_bar();
     }
 
