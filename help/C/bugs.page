@@ -42,7 +42,7 @@
     </list>
 
     <p>Log files can be accessed via the Gale Inspector, press
-    <keyseq><key>Alt</key><key>I</key></keyseq> to open it, select and
+    <keyseq><key>Alt</key><key>Shift</key><key>I</key></keyseq> to open it, select and
     save any relevant log files, and attach them to the bug
     report.</p>
   </section>

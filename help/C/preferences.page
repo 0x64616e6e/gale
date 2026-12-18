@@ -11,35 +11,59 @@
 
   <p>Gale allows you to customise how it works via its <gui
   style="group">Preferences</gui> window. To open the window, select
-  <gui style="menuitem">Preferences</gui> from the application menu on
-  the main window's toolbar. You can change the following options:</p>
+  <gui style="menuitem">Preferences</gui> from the main menu above
+  the folder list, or press
+  <keyseq><key>Ctrl</key><key>,</key></keyseq>. You can change the following options:</p>
 
   <terms>
     <item>
-      <title><gui>Automatically select next message</gui></title>
+      <title><gui>Automatically Select Next Message</gui></title>
       <p>When this option is enabled, Gale automatically selects the
       latest message in a folder when you enter the folder. In
-      addition, after archiving a message, Gale automatically selects
-      an adjacent message.</p>
+      addition, after archiving or deleting a conversation, Gale
+      automatically selects an adjacent one.</p>
     </item>
     <item>
-      <title><gui>Display conversation preview</gui></title>
+      <title><gui>Display Conversation Preview</gui></title>
       <p>Enables message previews in the conversation list. Previews
-      show the first few lines of each message.</p>
+      show the beginning of the latest message.</p>
     </item>
     <item>
-      <title><gui>Use single key email shortcuts</gui></title>
-      <p>Enable keyboard shortcuts for email actions that do not
-      require pressing <key>Ctrl</key>. These match the shortcuts used
-      by GMail. See <link xref="shortcuts"/> for details.</p>
+      <title><gui>Always Load Images</gui></title>
+      <p>Shows the remote images of every message without asking.
+      Loading remote images tells the sender that, when and where
+      you opened their message. When this is off, you can still show
+      images for a single message, sender or domain from the message
+      itself.</p>
     </item>
     <item>
-      <title><gui>Watch for new mail when closed</gui></title>
+      <title><gui>Watch for New Mail When Closed</gui></title>
       <p>Gale will watch your accounts for new mail even when the
       main window is not open.  To do this, it will silently start
       when you log in to your computer, and it will continue to run
       after you close all windows.</p>
     </item>
+    <item>
+      <title><gui>Show Quick Actions</gui></title>
+      <p>Shows buttons on a conversation in the list while you point
+      at it, to mark it as read or unread, star it, archive it and
+      move it to the trash.</p>
+    </item>
+    <item>
+      <title><gui>Swipe Conversations</gui></title>
+      <p>Lets you swipe a conversation in the list sideways, on a
+      touchpad or touchscreen, to archive it, or the other way to
+      mark it as read or unread.</p>
+    </item>
+    <item>
+      <title><gui>Use Single Key Email Shortcuts</gui></title>
+      <p>Enable keyboard shortcuts for email actions that do not
+      require pressing <key>Ctrl</key>. These match the shortcuts used
+      by Gmail. See <link xref="shortcuts"/> for details.</p>
+    </item>
   </terms>
+
+  <p>The <gui>Plugins</gui> page lists optional features that can be
+  turned on and off.</p>
 
 </page>

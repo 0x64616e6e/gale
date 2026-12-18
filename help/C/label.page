@@ -4,32 +4,52 @@
 
     <info>
         <link type="guide" xref="index#overview"/>
-        
         <link type="next" xref="preferences"/>
     </info>
+
 	<title>Label or move a conversation</title>
+
 	<section id="label-conversation">
 	<title>Label a conversation</title>
 	<p>Gale lets you apply one or more <em>labels</em> to each conversation.  Gale labels
 	correspond to labels in Gmail, or ordinary folders in other mail services.</p>
+
 	<p>To label one or more conversations, first select the conversation(s), then
 	do either of the following:</p>
 	<list>
-	<item><p>Click the <gui>Label</gui> button on the toolbar and select a label from the resulting
-	drop-down menu.</p></item>
+	<item><p>Click the <gui>Label</gui> button on the toolbar, or press
+	<keyseq><key>Ctrl</key><key>B</key></keyseq>. Tick the labels the conversations should
+	have, untick those they should not, and click <gui>Apply</gui>. Type in the box at the
+	top to find a label. With Gmail accounts, typing a name that does not exist yet
+	lets you create that label.</p></item>
 	<item><p>Hold down the <key>Ctrl</key> key and drag the conversation(s) from the
 	conversation list to the label in the sidebar.</p></item>
 	</list>
+
+	<p>The labels of a conversation are shown as chips in the conversation list and above
+	its messages. To remove a label, click the cross on its chip above the messages.</p>
 	</section>
+
 	<section id="move-conversation">
 	<title>Move a conversation to a folder or label</title>
 	<p>To move one or more conversations to a folder or label, first select the
 	conversation(s), then do either of the following:</p>
 	<list>
-	<item><p>Click the <gui>Move</gui> button on the toolbar and select a folder or label from the resulting
-	drop-down menu.</p></item>
+	<item><p>Click the <gui>Move</gui> button on the toolbar, or press
+	<keyseq><key>Ctrl</key><key>M</key></keyseq>, and select a folder or label from the
+	resulting list.</p></item>
 	<item><p>Drag the conversation(s) from the
 	conversation list to the folder or label in the sidebar.</p></item>
 	</list>
+	<p>If you change your mind, click <gui style="button">Undo</gui> on the notification
+	that appears, or press <keyseq><key>Ctrl</key><key>Z</key></keyseq>.</p>
 	</section>
+
+	<section id="label-colours">
+	<title>Label colours</title>
+	<p>With Gmail accounts, labels have the colours you gave them in Gmail. To change one,
+	right-click the label in the folder list and choose <gui>Change Color…</gui>. The new
+	colour is also used by Gmail on the web.</p>
+	</section>
+
 </page>

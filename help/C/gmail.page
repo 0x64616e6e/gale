@@ -1,0 +1,93 @@
+<page xmlns="http://projectmallard.org/1.0/"
+      type="guide"
+      id="gmail">
+
+  <info>
+    <link type="guide" xref="index#overview"/>
+    <link type="next" xref="accounts"/>
+  </info>
+
+  <title>Gmail</title>
+
+  <p>Gale talks to Gmail the way Gmail’s own apps do, through the
+  Gmail API, and not through IMAP and SMTP. Labels, inbox categories,
+  aliases, signatures and search therefore work as they do in Gmail
+  on the web. IMAP does not need to be turned on for the account,
+  which also makes Gale work with Google Workspace accounts whose
+  administrator has disabled it.</p>
+
+  <section id="sign-in">
+    <title>Signing in</title>
+
+    <p>When you add a Gmail account, Gale opens Google’s sign-in page
+    in your web browser. Sign in there and allow Gale to access your
+    mail, then return to Gale. Gale never sees your password. It
+    keeps the access Google grants it in your desktop’s keyring.</p>
+
+    <p>Now and then Google asks you to sign in again, for example
+    after you change your password. Gale then shows a notice in
+    the main window. Click <gui>Sign In</gui> on it to open the
+    browser again.</p>
+
+    <p>You can take away Gale’s access at any time in your Google
+    account’s settings, in the list of apps that have access to your
+    account.</p>
+
+    <note style="important">
+      <p>Some builds of Gale do not include what is needed to sign in
+      with Google. With those, the Gmail choice asks you to continue
+      in <app>GNOME Settings</app>, or you can provide your own Google
+      OAuth client. The file <file>BUILDING.md</file> in Gale’s source
+      code explains how.</p>
+    </note>
+  </section>
+
+  <section id="categories">
+    <title>Inbox categories</title>
+
+    <p>If your Gmail inbox is sorted into categories, a row of buttons
+    appears above the conversation list when you open the inbox:
+    Primary, Social, Promotions, Updates and Forums, each with its
+    number of unread conversations. Click one to see only that
+    category. The last button shows the whole inbox.</p>
+
+    <p>Press <keyseq><key>Ctrl</key><key>Tab</key></keyseq> and
+    <keyseq><key>Ctrl</key><key>Shift</key><key>Tab</key></keyseq> to
+    go to the next and previous category. Gale remembers the category
+    you last used for each account.</p>
+  </section>
+
+  <section id="labels">
+    <title>Labels</title>
+
+    <p>Gmail’s labels appear in the folder list under
+    <gui>Labels</gui>, and as small coloured chips on the
+    conversations that carry them. The colours are the ones you chose
+    in Gmail. To change a label’s colour from Gale, right-click the
+    label in the folder list and choose <gui>Change Color…</gui>. See
+    <link xref="label"/> for how to apply and remove labels.</p>
+  </section>
+
+  <section id="aliases">
+    <title>Aliases and signatures</title>
+
+    <p>The addresses you set up under <gui>Send mail as</gui> in
+    Gmail’s settings can be chosen in the <gui>From</gui> field when
+    you write a message. Each address can use the signature it has in
+    Gmail. To turn that on or off, open the account in the accounts
+    editor and switch <gui>Use the Signature from Gmail</gui>. See
+    <link xref="accounts"/>.</p>
+  </section>
+
+  <section id="unsubscribe">
+    <title>Unsubscribing from mailing lists</title>
+
+    <p>When a message comes from a mailing list that offers a way to
+    unsubscribe, an <gui>Unsubscribe</gui> button appears next to the
+    sender. Gale always asks before it does anything, and tells you
+    what will happen: a request sent directly to the list, an email
+    sent from your account, or the list’s web page opened in your
+    browser.</p>
+  </section>
+
+</page>

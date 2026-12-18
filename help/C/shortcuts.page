@@ -14,7 +14,7 @@
     <p>Gale has keyboard shortcuts for most common operations. Use
     the built-in help to discover the full list. To open the shortcuts
     help, select <gui style="menuitem">Keyboard Shortcuts</gui> from
-    the application menu on the main window's toolbar, or using the
+    the main menu above the folder list, or using the
     keyboard shortcuts listed below.</p>
 
     <p>The following keyboard shortcuts can be used to access on-line
@@ -33,12 +33,47 @@
     </table>
   </section>
 
+  <section id="common">
+    <title>Common shortcuts</title>
+    <table frame="all" rules="rows">
+      <tr><td><p>Write a new message</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>N</key></keyseq></p></td></tr>
+      <tr><td><p>Reply, reply to all, forward</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>R</key></keyseq>,
+          <keyseq><key>Ctrl</key><key>Shift</key><key>R</key></keyseq>,
+          <keyseq><key>Ctrl</key><key>L</key></keyseq></p></td></tr>
+      <tr><td><p>Archive</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>K</key></keyseq></p></td></tr>
+      <tr><td><p>Move to the trash</p></td>
+          <td><p><key>Delete</key></p></td></tr>
+      <tr><td><p>Label, move</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>B</key></keyseq>,
+          <keyseq><key>Ctrl</key><key>M</key></keyseq></p></td></tr>
+      <tr><td><p>Star, mark as unread</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>D</key></keyseq>,
+          <keyseq><key>Ctrl</key><key>U</key></keyseq></p></td></tr>
+      <tr><td><p>Undo the last action</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>Z</key></keyseq></p></td></tr>
+      <tr><td><p>All Inboxes, inbox of an account</p></td>
+          <td><p><keyseq><key>Alt</key><key>0</key></keyseq>,
+          <keyseq><key>Alt</key><key>1</key></keyseq> to
+          <keyseq><key>Alt</key><key>9</key></keyseq></p></td></tr>
+      <tr><td><p>Next and previous inbox category</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>Tab</key></keyseq>,
+          <keyseq><key>Ctrl</key><key>Shift</key><key>Tab</key></keyseq></p></td></tr>
+      <tr><td><p>Find in the current conversation</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>F</key></keyseq></p></td></tr>
+      <tr><td><p>Open a new window</p></td>
+          <td><p><keyseq><key>Ctrl</key><key>Shift</key><key>N</key></keyseq></p></td></tr>
+    </table>
+  </section>
+
   <section id="single-key-shortcuts">
     <title>Single key shortcuts</title>
 
     <p>You can enable keyboard shortcuts for email actions that do not
     require pressing <key>Ctrl</key>. These match the shortcuts used
-    by GMail. See <link xref="preferences"/> for details.</p>
+    by Gmail. See <link xref="preferences"/> for details.</p>
 
     <p>The full list of single key shortcuts enabled by this
     preference can be found via the keyboard shortcuts help,

@@ -3,6 +3,7 @@ gale_help_pages = [
   'archive.page',
   'bugs.page',
   'contributing.page',
+  'gmail.page',
   'index.page',
   'label.page',
   'limits.page',

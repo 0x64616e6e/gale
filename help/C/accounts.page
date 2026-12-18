@@ -5,6 +5,7 @@
   <info>
     <link type="guide" xref="index#overview"/>
     <link type="next" xref="archive"/>
+    <link type="seealso" xref="gmail"/>
   </info>
 
   <title>Accounts</title>
@@ -34,14 +35,19 @@
     <app>Online Accounts</app>, you will be prompted to add an account
     the first time you run Gale.</p>
 
-    <p>To add additional accounts, open the accounts editor, then
-    choose the appropriate email provider from the list at the bottom
-    of the window. For providers supported by <app>Online
-    Accounts</app>, <app>GNOME Settings</app> will be opened and you
-    will be asked for your account information there. For other email
-    providers, you will be asked for your account information by
-    Gale. Once entered, click <gui>Create</gui> and the account
-    information will be checked and then added.</p>
+    <p>To add additional accounts, open the accounts editor, click
+    <gui>Add an account</gui> and choose your email provider.</p>
+
+    <p>For Gmail, enter your name and email address and click
+    <gui>Next</gui>. Gale opens Google’s sign-in page in your web
+    browser. Once you have signed in there and allowed access, the
+    account is added. See <link xref="gmail#sign-in"/>.</p>
+
+    <p>For other providers, enter your name, email address and
+    password. Gale looks up the server settings for your address. If
+    it cannot find them, it asks you for the names of the servers
+    for receiving and sending mail. Click <gui>Add</gui> and the
+    account information will be checked and then added.</p>
   </section>
 
   <section id="editing-accounts">
@@ -52,6 +58,11 @@
     for the account. From there, you can add and remove additional
     sender email addresses, edit your email signature, and various
     other settings.</p>
+
+    <p>For Gmail accounts, the sender addresses come from Gmail’s
+    <gui>Send mail as</gui> settings. Switch on <gui>Use the Signature
+    from Gmail</gui> to let every address use the signature it has in
+    Gmail’s settings, instead of the one typed here.</p>
 
     <p>The <gui>Download mail</gui> setting allows you to configure
     how much mail Gale will download and store locally. Gale can
@@ -65,14 +76,16 @@
     settings, then update the account. Note that accounts added via
     the <app>Online Accounts</app> panel of <app>GNOME Settings</app>
     cannot have their server name, security, login, or password
-    settings changed.</p>
+    settings changed. Gmail accounts have no server settings to
+    change; they show <gui>Gmail API (no IMAP or SMTP)</gui>
+    instead.</p>
 
-    <p>The <gui>Save draft email on server</gui> checkbox controls
+    <p>The <gui>Save Drafts on Server</gui> switch controls
     whether the composer will save copies of email messages being
     written in the <gui>Drafts</gui> folder. If de-selected, you will
     not be able to save draft messages when closing the composer.</p>
 
-    <p>The <gui>Save sent email on server</gui> checkbox controls
+    <p>The <gui>Save Sent Email on Server</gui> switch controls
     whether Gale will save copies of email that have been sent
     to the <gui>Sent</gui> folder. If de-selected, you will no be able
     to see any email messages you have sent, unless your server
@@ -90,11 +103,13 @@
     <p>To remove an account added via Gale, open the accounts editor
     and choose the account you wish to remove. Gale will display
     settings for the account. Scroll to the bottom of the window and
-    click <gui>Remove Account</gui>. You will be prompted to confirm
+    click <gui>Remove Account…</gui>. You will be prompted to confirm
     removing the account. Once confirmed, if you change your mind you
     can still undo removing the account by clicking <gui>Undo</gui> in
     the popup notification, or by typing
-    <keyseq><key>Ctrl</key><key>U</key></keyseq>.</p>
+    <keyseq><key>Ctrl</key><key>Z</key></keyseq>. Removing an account
+    removes its mail from your computer only. Nothing is deleted from
+    your email provider.</p>
   </section>
 
 </page>
